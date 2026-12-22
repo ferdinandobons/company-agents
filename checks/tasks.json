@@ -1,0 +1,13 @@
+{
+  "excluded_tasks": [
+    {
+      "task": "Pick up a rental item in person",
+      "alternative": {
+        "instructions": "Bring the required identification to the agreed pickup location."
+      }
+    }
+  ],
+  "feedback": {
+    "endpoint": "https://company.example/poppy/feedback"
+  }
+}

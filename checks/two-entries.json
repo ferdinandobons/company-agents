@@ -1,0 +1,42 @@
+{
+  "protocol_version": "1.0",
+  "organization": {
+    "name": "Example Company (protocol control only)",
+    "domain": "company.example"
+  },
+  "auth": {
+    "scopes": {
+      "rental:read": "View your rentals and cases.",
+      "rental:extend": "Extend your rental on the terms you approve."
+    }
+  },
+  "agent": {
+    "protocols": [
+      {
+        "type": "poppy",
+        "endpoint": "https://company.example/support/conversations",
+        "description": "Check the status of your case or ask for help."
+      },
+      {
+        "type": "poppy",
+        "endpoint": "https://company.example/rentals/conversations",
+        "description": "Review the terms and request an extension.",
+        "access": "signed_in"
+      }
+    ]
+  },
+  "apis": [
+    {
+      "type": "mcp",
+      "url": "https://company.example/mcp",
+      "description": "View a rental, request an extension and check the status of your case."
+    }
+  ],
+  "extensions": {
+    "operations": [
+      {
+        "version": "3"
+      }
+    ]
+  }
+}

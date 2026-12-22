@@ -1,0 +1,91 @@
+{
+  "offers": {
+    "A": {
+      "euros": 180,
+      "ready_by_hour": 18,
+      "pickup_required": false,
+      "equivalent_model": false,
+      "split_delivery": false
+    },
+    "B": {
+      "euros": 125,
+      "ready_by_hour": 14,
+      "pickup_required": true,
+      "equivalent_model": false,
+      "split_delivery": false
+    },
+    "C": {
+      "euros": 155,
+      "ready_by_hour": 14,
+      "pickup_required": false,
+      "equivalent_model": true,
+      "split_delivery": false
+    },
+    "D": {
+      "euros": 135,
+      "ready_by_hour": 16,
+      "pickup_required": false,
+      "equivalent_model": false,
+      "split_delivery": true
+    }
+  },
+  "synthetic_profiles": 96,
+  "feasible_with_shared_constraints": 69,
+  "fixed_menus_with_private_filtering": {
+    "1": {
+      "profiles_covered": 48,
+      "best_menus": [
+        "B"
+      ],
+      "all_menus": {
+        "A": 8,
+        "B": 48,
+        "C": 24,
+        "D": 24
+      }
+    },
+    "2": {
+      "profiles_covered": 60,
+      "best_menus": [
+        "BC",
+        "BD"
+      ],
+      "all_menus": {
+        "AB": 52,
+        "AC": 28,
+        "AD": 28,
+        "BC": 60,
+        "BD": 60,
+        "CD": 40
+      }
+    },
+    "3": {
+      "profiles_covered": 68,
+      "best_menus": [
+        "BCD"
+      ],
+      "all_menus": {
+        "ABC": 62,
+        "ABD": 62,
+        "ACD": 42,
+        "BCD": 68
+      }
+    },
+    "4": {
+      "profiles_covered": 69,
+      "best_menus": [
+        "ABCD"
+      ],
+      "all_menus": {
+        "ABCD": 69
+      }
+    }
+  },
+  "only_feasible_offer": {
+    "A": 1,
+    "B": 27,
+    "C": 7,
+    "D": 7
+  },
+  "no_feasible_offer": 27
+}

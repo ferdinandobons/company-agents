@@ -1,0 +1,91 @@
+[
+  {
+    "author": {
+      "type": "agent"
+    },
+    "text": "Can I keep rental N-74 until 17:00 UTC tomorrow?",
+    "context": {
+      "locale": "en",
+      "time_zone": "UTC"
+    }
+  },
+  {
+    "author": {
+      "type": "agent"
+    },
+    "role": "company",
+    "id": "msg_C1",
+    "text": "We can move the return of rental N-74 from 22 to 23 December 2026 at 17:00 UTC. The extra charge is €18 including tax, payable on return. All other terms stay the same.",
+    "extensions": {
+      "operations": {
+        "operation": {
+          "operation_id": "op_P7wXK",
+          "revision": "R1_k5Pa",
+          "terms": {
+            "action": "extend_rental",
+            "rental_id": "N-74",
+            "previous_return": "2026-12-22T17:00:00Z",
+            "new_return": "2026-12-23T17:00:00Z",
+            "extra_minor": 1800,
+            "currency": "EUR",
+            "tax_included": true,
+            "collection": "on_return",
+            "other_changes": false
+          },
+          "summary": "We can move the return of rental N-74 from 22 to 23 December 2026 at 17:00 UTC. The extra charge is €18 including tax, payable on return. All other terms stay the same.",
+          "expires_at": "2026-12-22T15:30:00Z"
+        }
+      }
+    }
+  },
+  {
+    "author": {
+      "type": "agent"
+    },
+    "extensions": {
+      "operations": {
+        "approval": {
+          "operation_id": "op_P7wXK",
+          "revision": "R1_k5Pa",
+          "approver": "user",
+          "approved_at": 1797952800,
+          "input_type": "tap"
+        }
+      }
+    }
+  },
+  {
+    "author": {
+      "type": "agent"
+    },
+    "role": "company",
+    "id": "msg_C2",
+    "text": "We received your approval. We still need to check whether the system recorded the change.",
+    "data": {
+      "case_id": "P-27",
+      "state": "verifying"
+    }
+  },
+  {
+    "author": {
+      "type": "agent"
+    },
+    "text": "What is the status of my case P-27?"
+  },
+  {
+    "author": {
+      "type": "agent"
+    },
+    "role": "company",
+    "id": "msg_C3",
+    "text": "Your extension is confirmed. Please return the item by 17:00 UTC on 23 December and pay the extra €18 on return.",
+    "data": {
+      "case_id": "P-27",
+      "state": "confirmed",
+      "backend_ref": "G-108",
+      "return_at": "2026-12-23T17:00:00Z",
+      "extra_minor": 1800,
+      "currency": "EUR"
+    }
+  }
+]

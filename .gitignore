@@ -1,0 +1,19 @@
+# Local environments and build output
+.DS_Store
+.env
+.env.*
+!.env.example
+node_modules/
+__pycache__/
+.venv/
+*.py[cod]
+/*.zip
+
+# Local research drafts from before the English edition
+/Accessi-pilota.csv
+/Controtesi.md
+/Fonti.csv
+/Pilota.md
+/Registro-pilota.csv
+/Ricerca.md
+/verifica/

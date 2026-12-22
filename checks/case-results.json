@@ -1,0 +1,144 @@
+{
+  "observations": 21,
+  "cases": [
+    {
+      "test": "Different company",
+      "observed": [
+        "denied",
+        0
+      ]
+    },
+    {
+      "test": "Different customer",
+      "observed": [
+        "denied",
+        0
+      ]
+    },
+    {
+      "test": "Revoked permission",
+      "observed": [
+        "denied",
+        0
+      ]
+    },
+    {
+      "test": "Another client reuses the approval",
+      "observed": [
+        "denied",
+        0
+      ]
+    },
+    {
+      "test": "Different revision",
+      "observed": [
+        "new_approval_required",
+        0
+      ]
+    },
+    {
+      "test": "Expired proposal",
+      "observed": [
+        "new_approval_required",
+        0
+      ]
+    },
+    {
+      "test": "Empty terms",
+      "observed": [
+        "new_approval_required",
+        0
+      ]
+    },
+    {
+      "test": "Price change",
+      "observed": [
+        "new_approval_required",
+        0
+      ]
+    },
+    {
+      "test": "User approval required",
+      "observed": [
+        "new_approval_required",
+        0
+      ]
+    },
+    {
+      "test": "32 concurrent submissions of the same operation",
+      "observed": [
+        1,
+        [
+          "confirmed",
+          "G-108"
+        ]
+      ]
+    },
+    {
+      "test": "All concurrent responses have an allowed state",
+      "observed": true
+    },
+    {
+      "test": "Backend write followed by a lost response",
+      "observed": [
+        "verifying",
+        1
+      ]
+    },
+    {
+      "test": "Reopen the ledger and retry without a second write",
+      "observed": [
+        "verifying",
+        1
+      ]
+    },
+    {
+      "test": "Check the recorded change in the backend",
+      "observed": "confirmed"
+    },
+    {
+      "test": "Second client with read access to the same account",
+      "observed": [
+        "confirmed",
+        "G-108"
+      ]
+    },
+    {
+      "test": "Status request without read access",
+      "observed": null
+    },
+    {
+      "test": "Status request for another customer",
+      "observed": null
+    },
+    {
+      "test": "Stop before the write with no proof of the outcome",
+      "observed": [
+        "verifying",
+        "verifying",
+        0
+      ]
+    },
+    {
+      "test": "HTTP 200 with a business rejection",
+      "observed": [
+        "unavailable",
+        0
+      ]
+    },
+    {
+      "test": "Backend records a different amount after approval",
+      "observed": [
+        "human_review",
+        1
+      ]
+    },
+    {
+      "test": "Negative control — restore a stale backup and retry without backend deduplication",
+      "observed": [
+        2,
+        "human_review"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,116 @@
+{
+  "schemas_loaded": 12,
+  "checks": 22,
+  "cases": [
+    {
+      "example": "One conversation endpoint and MCP",
+      "schema": "poppy.schema.json",
+      "accepted": true
+    },
+    {
+      "example": "Protocol control only — two conversation endpoints and MCP",
+      "schema": "poppy.schema.json",
+      "accepted": true
+    },
+    {
+      "example": "Message 1",
+      "schema": "message.schema.json",
+      "accepted": true
+    },
+    {
+      "example": "Message 2",
+      "schema": "message.schema.json",
+      "accepted": true
+    },
+    {
+      "example": "Message 3",
+      "schema": "message.schema.json",
+      "accepted": true
+    },
+    {
+      "example": "Message 4",
+      "schema": "message.schema.json",
+      "accepted": true
+    },
+    {
+      "example": "Message 5",
+      "schema": "message.schema.json",
+      "accepted": true
+    },
+    {
+      "example": "Message 6",
+      "schema": "message.schema.json",
+      "accepted": true
+    },
+    {
+      "example": "Missing domain",
+      "schema": "poppy.schema.json",
+      "accepted": false
+    },
+    {
+      "example": "Unencrypted HTTP endpoint",
+      "schema": "poppy.schema.json",
+      "accepted": false
+    },
+    {
+      "example": "Missing author",
+      "schema": "message.schema.json",
+      "accepted": false
+    },
+    {
+      "example": "Proposal without an expiry time",
+      "schema": "message.schema.json",
+      "accepted": false
+    },
+    {
+      "example": "Approval without a revision",
+      "schema": "message.schema.json",
+      "accepted": false
+    },
+    {
+      "example": "Agent approval with a human tap as the input type",
+      "schema": "message.schema.json",
+      "accepted": false
+    },
+    {
+      "example": "Counterexample 1 — approval for a different revision",
+      "schema": "message.schema.json",
+      "accepted": true
+    },
+    {
+      "example": "Counterexample 2 — empty commercial terms",
+      "schema": "message.schema.json",
+      "accepted": true
+    },
+    {
+      "example": "Excluded tasks and feedback endpoint",
+      "schema": "tasks.schema.json",
+      "accepted": true
+    },
+    {
+      "example": "Feedback about an unsupported task",
+      "schema": "feedback-report.schema.json",
+      "accepted": true
+    },
+    {
+      "example": "Unencrypted HTTP feedback endpoint",
+      "schema": "tasks.schema.json",
+      "accepted": false
+    },
+    {
+      "example": "Missing description",
+      "schema": "feedback-report.schema.json",
+      "accepted": false
+    },
+    {
+      "example": "Task over the 200-character limit",
+      "schema": "feedback-report.schema.json",
+      "accepted": false
+    },
+    {
+      "example": "Counterexample 3 — identifying reference in feedback",
+      "schema": "feedback-report.schema.json",
+      "accepted": true
+    }
+  ]
+}

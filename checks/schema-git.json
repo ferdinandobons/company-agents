@@ -1,0 +1,14 @@
+{
+  "tasks.schema.json": "a344bcaa4adcce90d8e56a32599fe477dc20c09b",
+  "skill-index.schema.json": "55ce6330fa28e021d3c1315f41ee34634a9e6ae7",
+  "feedback-report.schema.json": "218ca79aa4dffa6e7b37b3e118e16b10428c816a",
+  "poppy.schema.json": "1cf9a2af3b6d385e64c77c053c8121b5e5658e98",
+  "message.schema.json": "ece8ce0cd28280325f74b8f4558bfbd244e4f88d",
+  "operations-content.schema.json": "3be86a42ded63d59b3bc24b6702ad67c64c7bfdc",
+  "operation.schema.json": "7c591cbec613e5a2dcec6c3de3217afdea4895cb",
+  "approval.schema.json": "a1e520caf5e15ee158755d93bf3029e9a13a5568",
+  "approval-declined.schema.json": "2f467a4d0ca75865d8dcde78845ffbebb902c9ee",
+  "alternative.schema.json": "59efb5657748e1cb61b1367b55e2f1912162fa2e",
+  "disclosures-content.schema.json": "27c7cc841e6ea0ad74272ff7c348efadd458211d",
+  "links-content.schema.json": "00d5d8398b13b03239c8535b9c1ef32157a9bed5"
+}
