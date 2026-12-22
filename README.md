@@ -2,19 +2,19 @@
 
 Company Agent is a project to build an open-source AI agent that businesses can run on their own systems to answer questions and handle requests from other agents.
 
-A business chooses what its agent can do and which records it can use. Customers, suppliers, and partners contact the same agent on the business’s domain. They can ask for a result without knowing which department handles it.
+For example, a customer could ask their assistant to change a delivery. The assistant would contact the supplier’s agent at an address on the supplier’s domain. The supplier decides which records its agent can read, what it can change, and when it needs approval. Customers, suppliers, and partners could all use the same address.
 
 **What works today** — You can prepare a local configuration, review a list of possible integrations, and run offline tests with sample data. The software does not yet serve requests, run a model, or change business records.
 
 ## Try the setup tool
 
-Use Python 3.10 or later. Run this command from the project directory. It needs no API key, server, or extra Python packages.
+Download the project and open its folder. If you use a coding assistant, you can start with the [request in the setup guide](SETUP.md). To try it yourself, run this command in a terminal with Python 3.10 or later. It needs no API key, server, or extra Python packages.
 
 ```sh
 python3 -m company_agent plan company.example
 ```
 
-The command prints a draft in JSON. It creates no files and makes no network requests. Replace `company.example` with the exact host where you plan to identify your business. You can try it before you have a domain.
+The command shows a draft in JSON. It does not save the draft or contact the website. Look for `discovery_url` to see where assistants would find the business. You can try the example before you have a domain.
 
 To try a business with several systems, run the following command.
 
@@ -25,9 +25,9 @@ python3 -m company_agent plan company.example --runtime-host agent.company.examp
   --source examples/billing.views.json
 ```
 
-You should see five possible operations, none enabled. The program reads descriptions of the systems. It does not open a database or call any tools.
+You should see `"candidate_count": 5` and `"enabled_operations": []`. The examples describe two catalog operations, two delivery tools, and one way to look up an invoice. All five stay disabled. The program reads only the example files.
 
-To save and check a draft, see [Setup instructions](SETUP.md). You can also ask a coding assistant to read that file and prepare the draft for you.
+The [setup guide](SETUP.md) explains how to save and check a draft, use your own domain, and describe the systems your business already uses.
 
 ## What the agent is designed to do
 
@@ -52,3 +52,14 @@ The original order stays in place while the buyer decides. After approval, the a
 The [offline checks](checks/README.md) cover message formats, repeated requests after a failure, and how much a customer can do with a fixed set of offers. All results use synthetic data.
 
 The project license is still undecided. The protocol schemas have their own [upstream license](checks/schemas/LICENSE).
+
+## Project documents
+
+| If you want to understand | Read |
+| --- | --- |
+| How to prepare a draft or ask a coding assistant to do it | [Setup guide](SETUP.md) |
+| How the proposed agent would work and what it could cost | [Product research](Research.md) |
+| When an existing business tool might be enough | [Risks and alternatives](Challenges.md) |
+| How to test the idea with a business | [Field test plan](Pilot.md) |
+
+For an offline copy with interactive cost examples, open [Dossier.html](Dossier.html) in a browser from your local checkout. The [source list](Sources.csv) records the references used in the documents.

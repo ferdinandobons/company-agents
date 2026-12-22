@@ -1,0 +1,194 @@
+﻿checked_on,source,domain,url,sections
+2026-12-22,Codex,learn.chatgpt.com,https://learn.chatgpt.com/docs/agent-configuration/agents-md,Setup · Ask a coding assistant
+2026-12-22,Grok Build,docs.grok.com,https://docs.grok.com/build/features/project-rules,Setup · Ask a coding assistant
+2026-12-22,Claude Code,code.claude.com,https://code.claude.com/docs/en/memory,Setup · Ask a coding assistant
+2026-12-22,"Poppy discovery rules / Personal Agent Protocol, or Poppy / Poppy section 9 / Poppy section 8.2 / Poppy specification / protocol / Poppy 1.0 specification",personalagentprotocol.org,https://personalagentprotocol.org/docs/1.0/spec,"Setup · 1. Start with the domain | Product research · 04 · Which protocols do we need? | Product research · 08 · Control, trust, and portability | Local checks · 1. What the schema can check"
+2026-12-22,OpenAPI 3,spec.openapis.org,https://spec.openapis.org/oas/latest.html,Setup · 2. Describe the systems you want to use
+2026-12-22,tools/list,modelcontextprotocol.io,https://modelcontextprotocol.io/specification/latest/server/tools,Setup · 2. Describe the systems you want to use
+2026-12-22,Docker Compose,docs.docker.com,https://docs.docker.com/compose/intro/compose-application-model/,Setup · How a live installation would work
+2026-12-22,Caddy,caddyserver.com,https://caddyserver.com/docs/automatic-https,Setup · How a live installation would work
+2026-12-22,outbound tunnel,developers.cloudflare.com,https://developers.cloudflare.com/tunnel/,Setup · How a live installation would work | Product research · 10 · What the business runs and pays for
+2026-12-22,Ollama,docs.ollama.com,https://docs.ollama.com/faq,Setup · How a live installation would work | Product research · 10 · What the business runs and pays for
+2026-12-22,mounted secrets,docs.docker.com,https://docs.docker.com/compose/how-tos/use-secrets/,Setup · How a live installation would work
+2026-12-22,The Muse Network announcement,about.fb.com,https://about.fb.com/news/2026/12/muse-network-connect-your-muses-and-get-more-done-together/,Product research · 01 · The product in one request
+2026-12-22,Business Agent on WhatsApp and Messenger / Meta,about.fb.com,https://about.fb.com/news/2026/06/meta-business-agent/,Product research · 01 · The product in one request | Product research · 05 · What could a company use instead?
+2026-12-22,Fin,fin.ai,https://fin.ai/integrations/connectors/personal-agents,Product research · 01 · The product in one request | Product research · 05 · What could a company use instead?
+2026-12-22,Datalayer / Datalayer Agent Runtimes,github.com,https://github.com/datalayer/agent-runtimes/blob/main/agent_runtimes/poppy/company.py#L5-L28,Product research · 01 · The product in one request | Product research · 05 · What could a company use instead?
+2026-12-22,Poppy / Muse,muse.ai,https://muse.ai/blog/poppy-personal-agent-protocol,Product research · 01 · The product in one request | Product research · 03 · How customers reach the business agent
+2026-12-22,"Lorikeet, 30 September–8 October",lorikeetcx.ai,https://www.lorikeetcx.ai/content/the-agent-economy/read,Product research · 02 · How much demand is there?
+2026-12-22,"Fin, November",fin.ai,https://fin.ai/blog/personal-agents-are-here,Product research · 02 · How much demand is there?
+2026-12-22,"Cresta, 4 December",cresta.com,https://cresta.com/blog/the-customer-is-always-right-the-customer-is-also-increasingly-ai,Product research · 02 · How much demand is there?
+2026-12-22,"Invoca, 1 September–1 December",invoca.com,https://www.invoca.com/reports/the-rise-of-personal-ai-agent-calls,Product research · 02 · How much demand is there?
+2026-12-22,"Microsoft Clarity, 18–30 November",clarity.microsoft.com,https://clarity.microsoft.com/blog/ai-agents-black-friday-cyber-monday/,Product research · 02 · How much demand is there?
+2026-12-22,"Alibaba, Lunar New Year 2026",alibabagroup.com,https://www.alibabagroup.com/en-US/document-1971445322303406080,Product research · 02 · How much demand is there?
+2026-12-22,"Istat, 15 December",istat.it,https://www.istat.it/comunicato-stampa/imprese-e-ict-anno-2026/,Product research · 02 · How much demand is there?
+2026-12-22,Politecnico di Milano’s OCX Observatory,osservatori.net,https://www.osservatori.net/comunicato/omnichannel-customer-experience/customer-experience-intelligenza-artificiale/,Product research · 02 · How much demand is there?
+2026-12-22,Travel Innovation survey,osservatori.net,https://www.osservatori.net/comunicato/travel-innovation/turismo-mercato-comportamenti-viaggiatori/,Product research · 02 · How much demand is there?
+2026-12-22,Meta announced Muse for adults in the EU on 7 December,about.fb.com,https://about.fb.com/news/2026/12/meet-muse-your-personal-ai-agent-now-in-the-eu/,Product research · 02 · How much demand is there?
+2026-12-22,Wix Engineering / Wix,wix.engineering,https://www.wix.engineering/post/how-we-made-millions-of-wix-businesses-discoverable-by-ai-agents-in-a-single-day,Product research · 02 · How much demand is there? | Product research · 05 · What could a company use instead?
+2026-12-22,Cloudflare diagnostics,developers.cloudflare.com,https://developers.cloudflare.com/agent-readiness/features/diagnostics/,Product research · 02 · How much demand is there?
+2026-12-22,Sierra,sierra.ai,https://sierra.ai/blog/releasing-poppy,Product research · 03 · How customers reach the business agent
+2026-12-22,Connector rules,platform.muse.ai,https://platform.muse.ai/docs,Product research · 03 · How customers reach the business agent
+2026-12-22,Claude,support.claude.com,https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp,Product research · 03 · How customers reach the business agent
+2026-12-22,Claude Duet,support.claude.com,https://support.claude.com/en/articles/17631495-get-started-with-claude-duet,Product research · 03 · How customers reach the business agent
+2026-12-22,ChatGPT and dots,help.openai.com,https://help.openai.com/it-it/articles/20001530-getting-started-with-your-dot,Product research · 03 · How customers reach the business agent
+2026-12-22,MCP testing,developers.openai.com,https://developers.openai.com/plugins/deploy/connect-chatgpt,Product research · 03 · How customers reach the business agent
+2026-12-22,public review,developers.openai.com,https://developers.openai.com/plugins/deploy/app-review,Product research · 03 · How customers reach the business agent
+2026-12-22,Directory rules,developers.openai.com,https://developers.openai.com/plugins/plugin-guidelines,Product research · 03 · How customers reach the business agent
+2026-12-22,Gemini Apps,support.google.com,https://support.google.com/gemini/answer/17209137?hl=en,Product research · 03 · How customers reach the business agent
+2026-12-22,Connected Apps,developers.google.com,https://developers.google.com/connected-apps/,Product research · 03 · How customers reach the business agent
+2026-12-22,OpenClaw,docs.openclaw.ai,https://docs.openclaw.ai/tools/mcp,Product research · 03 · How customers reach the business agent
+2026-12-22,Grok Bot,docs.grok.com,https://docs.grok.com/grok-bot/computer-and-apps,Product research · 03 · How customers reach the business agent
+2026-12-22,Perplexity Computer,perplexity.ai,https://www.perplexity.ai/changelog/what-we-shipped---march-13-2026,Product research · 03 · How customers reach the business agent
+2026-12-22,Pickle,sierra.ai,https://sierra.ai/blog/pickle-joins-poppy,Product research · 03 · How customers reach the business agent
+2026-12-22,Himalayas tested Muse,himalayas.app,https://himalayas.app/docs/muse,Product research · 03 · How customers reach the business agent
+2026-12-22,ChatGPT instructions,himalayas.app,https://himalayas.app/docs/chatgpt,Product research · 03 · How customers reach the business agent
+2026-12-22,Wayza,wayza.com,https://wayza.com/notes/poppy-muse-sign-in/,Product research · 03 · How customers reach the business agent
+2026-12-22,changelog,personalagentprotocol.org,https://personalagentprotocol.org/docs/changelog,Product research · 04 · Which protocols do we need?
+2026-12-22,OAuth and the Poppy profile / Poppy platform guide,personalagentprotocol.org,https://personalagentprotocol.org/docs/1.0/guides,"Product research · 04 · Which protocols do we need? | Product research · 08 · Control, trust, and portability"
+2026-12-22,Operations v3 / Operations §8.1 / Operations v3 extension,personalagentprotocol.org,https://personalagentprotocol.org/docs/1.0/extensions/operations,"Product research · 04 · Which protocols do we need? | Product research · 08 · Control, trust, and portability | Local checks · 1. What the schema can check"
+2026-12-22,MCP,modelcontextprotocol.io,https://modelcontextprotocol.io/specification/2026-07-28/server/tools,Product research · 04 · Which protocols do we need?
+2026-12-22,July release,blog.modelcontextprotocol.io,https://blog.modelcontextprotocol.io/posts/2026-07-28/,Product research · 04 · Which protocols do we need?
+2026-12-22,A2A 1.x,a2a-protocol.org,https://a2a-protocol.org/v1.0.0/specification/,Product research · 04 · Which protocols do we need?
+2026-12-22,UCP,ucp.dev,https://ucp.dev/documentation/announcements/,Product research · 04 · Which protocols do we need?
+2026-12-22,ACP,github.com,https://github.com/agentic-commerce-protocol/agentic-commerce-protocol,Product research · 04 · Which protocols do we need?
+2026-12-22,AP2,ap2-protocol.org,https://ap2-protocol.org/ap2/specification/,Product research · 04 · Which protocols do we need?
+2026-12-22,Poppy UCP extension,personalagentprotocol.org,https://personalagentprotocol.org/docs/1.0/extensions/ucp,Product research · 04 · Which protocols do we need?
+2026-12-22,WebMCP,developer.chrome.com,https://developer.chrome.com/docs/modern-web-guidance/guides/webmcp/webmcp,Product research · 04 · Which protocols do we need?
+2026-12-22,NLWeb,github.com,https://github.com/nlweb-ai/NLWeb,Product research · 04 · Which protocols do we need?
+2026-12-22,RFC 9727,rfc-editor.org,https://www.rfc-editor.org/rfc/rfc9727.html,Product research · 04 · Which protocols do we need?
+2026-12-22,IETF DAWN,datatracker.ietf.org,https://datatracker.ietf.org/wg/dawn/about/,Product research · 04 · Which protocols do we need?
+2026-12-22,Poppy roadmap,personalagentprotocol.org,https://personalagentprotocol.org/docs/introduction,Product research · 04 · Which protocols do we need? | Risks and alternatives · D · What happens when a conversation ends?
+2026-12-22,ChatGPT MCP Events,developers.openai.com,https://developers.openai.com/plugins/build/mcp-events,Product research · 04 · Which protocols do we need?
+2026-12-22,Google Actions Center,developers.google.com,https://developers.google.com/actions-center/verticals/local-services/e2e/integration-steps/implement-booking-server,Product research · 04 · Which protocols do we need?
+2026-12-22,Stripe,docs.stripe.com,https://docs.stripe.com/agentic-commerce/sellers/use-cases/booking,Product research · 04 · Which protocols do we need?
+2026-12-22,Google,developers.google.com,https://developers.google.com/merchant/ucp/guides/overview,Product research · 04 · Which protocols do we need?
+2026-12-22,ChatGPT Get Quote,developers.openai.com,https://developers.openai.com/plugins/guides/local-services-request-quote-conversion-spec,Product research · 04 · Which protocols do we need?
+2026-12-22,Restaurant reservations,developers.openai.com,https://developers.openai.com/plugins/guides/restaurant-reservation-conversion-spec,Product research · 04 · Which protocols do we need?
+2026-12-22,BSD 3-Clause code,github.com,https://github.com/datalayer/agent-runtimes/blob/main/LICENSE,Product research · 05 · What could a company use instead?
+2026-12-22,local code path reviewed,github.com,https://github.com/datalayer/agent-runtimes/blob/main/agent_runtimes/poppy/company.py#L704-L730,Product research · 05 · What could a company use instead?
+2026-12-22,SDK / Datalayer SDK,github.com,https://github.com/datalayer/personal-agent-protocol,Product research · 05 · What could a company use instead? | Product research · 07 · From request to verified result
+2026-12-22,sample company,personal-agent-protocol.datalayer.tech,https://personal-agent-protocol.datalayer.tech/guides/company/,Product research · 05 · What could a company use instead?
+2026-12-22,runtime examples,github.com,https://github.com/datalayer/agent-runtimes/tree/main/examples/personal-agent-protocol,Product research · 05 · What could a company use instead?
+2026-12-22,Omnia,omnia.altairalabs.ai,https://omnia.altairalabs.ai/how-to/agents/publish-poppy-discovery/,Product research · 05 · What could a company use instead?
+2026-12-22,licensing guide,omnia.altairalabs.ai,https://omnia.altairalabs.ai/explanation/platform/licensing/,Product research · 05 · What could a company use instead?
+2026-12-22,Agno AgentOS,docs.agno.com,https://docs.agno.com/agent-os/introduction,Product research · 05 · What could a company use instead?
+2026-12-22,Langflow,docs.langflow.org,https://docs.langflow.org/a2a-server,Product research · 05 · What could a company use instead?
+2026-12-22,ContextForge,ibm.github.io,https://ibm.github.io/mcp-context-forge/latest/,Product research · 05 · What could a company use instead?
+2026-12-22,NAVISTRI,wordpress.org,https://wordpress.org/plugins/navistri-pap/,Product research · 05 · What could a company use instead?
+2026-12-22,Allowfy,wordpress.org,https://wordpress.org/plugins/allowfy-for-woocommerce/,Product research · 05 · What could a company use instead?
+2026-12-22,Chatwoot,chatwoot.com,https://www.chatwoot.com/features/chatbots,Product research · 05 · What could a company use instead?
+2026-12-22,Intercom,intercom.com,https://www.intercom.com/help/en/articles/14077835-procedures-vs-tasks-vs-workflows,Product research · 05 · What could a company use instead?
+2026-12-22,Sierra,sierra.ai,https://sierra.ai/product/personal-agents,Product research · 05 · What could a company use instead?
+2026-12-22,Decagon,decagon.ai,https://decagon.ai/blog/hertz-opens-a-direct-line-to-muse-with-decagons-personal-agent-gateway,Product research · 05 · What could a company use instead?
+2026-12-22,Switchy,switchy.build,https://switchy.build/,Product research · 05 · What could a company use instead?
+2026-12-22,US dollar price list,switchy.build,https://switchy.build/pricing,Product research · 05 · What could a company use instead?
+2026-12-22,Wayza,wayza.com,https://wayza.com/for/business/,Product research · 05 · What could a company use instead?
+2026-12-22,ServiceFront,servicefront.ai,https://servicefront.ai/,Product research · 05 · What could a company use instead?
+2026-12-22,Salespeak,salespeak.ai,https://salespeak.ai/agent-interaction-platform/,Product research · 05 · What could a company use instead?
+2026-12-22,Lorikeet,lorikeetcx.ai,https://www.lorikeetcx.ai/blog/personal-agent-protocol,Product research · 05 · What could a company use instead?
+2026-12-22,Cognigy,docs.cognigy.com,https://docs.cognigy.com/ai/agents/deploy/endpoint-reference/personal-agent-protocol,Product research · 05 · What could a company use instead?
+2026-12-22,Start plan,lorikeetcx.ai,https://www.lorikeetcx.ai/pricing,Product research · 05 · What could a company use instead?
+2026-12-22,Shopify,community.shopify.dev,https://community.shopify.dev/t/how-will-personal-agent-protocol-sessions-surface-to-apps/38467/3,Product research · 05 · What could a company use instead?
+2026-12-22,WooCommerce,developer.woocommerce.com,https://developer.woocommerce.com/2026/12/17/woocommerce-11-4-release-notes/,Product research · 05 · What could a company use instead?
+2026-12-22,booking flow / Wix Bookings,support.wix.com,https://support.wix.com/en/article/wix-bookings-booking-through-ai-agents,Product research · 05 · What could a company use instead? | Product research · 09 · Testing the idea across industries
+2026-12-22,OpenAI,openai.com,https://openai.com/index/introducing-businesses-chatgpt/,Product research · 05 · What could a company use instead?
+2026-12-22,Google Business Agent,support.google.com,https://support.google.com/merchants/answer/16410382?hl=en,Product research · 05 · What could a company use instead?
+2026-12-22,Microsoft Copilot Studio,learn.microsoft.com,https://learn.microsoft.com/en-us/microsoft-copilot-studio/agents-experience/publication-channels-mcp-agent-to-agent,Product research · 05 · What could a company use instead?
+2026-12-22,Salesforce Agentforce,developer.salesforce.com,https://developer.salesforce.com/docs/platform/hosted-mcp-servers/guide/agentforce.html,Product research · 05 · What could a company use instead?
+2026-12-22,Poppy gateway,salesforce.com,https://www.salesforce.com/blog/personal-agent-protocol-gateway/,Product research · 05 · What could a company use instead?
+2026-12-22,Prismatic,prismatic.io,https://prismatic.io/platform/mcp-for-ai-agents/,Product research · 05 · What could a company use instead?
+2026-12-22,Descope,docs.descope.com,https://docs.descope.com/agentic-identity-hub/agent-login/personal-agent-protocol,Product research · 05 · What could a company use instead?
+2026-12-22,Clerk,clerk.com,https://clerk.com/docs/guides/ai/personal-agent-protocol,Product research · 05 · What could a company use instead?
+2026-12-22,BPilot,bpilot.it,https://www.bpilot.it/,Product research · 05 · What could a company use instead?
+2026-12-22,DNAFactory,dnafactory.it,https://www.dnafactory.it/intelligenza-artificiale/sviluppo-agenti-ai,Product research · 05 · What could a company use instead?
+2026-12-22,Sierra’s account of departmental handoffs,sierra.ai,https://sierra.ai/blog/ship-the-experience-not-the-org-chart,Product research · 06 · How one agent can work across departments
+2026-12-22,Google Calendar FreeBusy,developers.google.com,https://developers.google.com/workspace/calendar/api/v3/reference/freebusy/query,Product research · 06 · How one agent can work across departments
+2026-12-22,Cal.com slot reservation,cal.com,https://cal.com/docs/api-reference/v2/slots/reserve-a-slot,Product research · 06 · How one agent can work across departments
+2026-12-22,Cal.com,cal.com,https://cal.com/mcp,Product research · 06 · How one agent can work across departments
+2026-12-22,Cutapp,cutapp.it,https://www.cutapp.it/servizi/xcutai/,Product research · 06 · How one agent can work across departments
+2026-12-22,Calendix,calendix.it,https://calendix.it/lista-d-attesa,Product research · 06 · How one agent can work across departments
+2026-12-22,official Poppy company kit / deployment validator,personalagentprotocol.org,https://personalagentprotocol.org/kit/company,Product research · 07 · From request to verified result | Local checks · 1. What the schema can check
+2026-12-22,OAuth security guidance,rfc-editor.org,https://www.rfc-editor.org/rfc/rfc9700.html,"Product research · 08 · Control, trust, and portability"
+2026-12-22,agent security,cheatsheetseries.owasp.org,https://cheatsheetseries.owasp.org/cheatsheets/AI_Agent_Security_Cheat_Sheet.html,"Product research · 08 · Control, trust, and portability"
+2026-12-22,tenant isolation,cheatsheetseries.owasp.org,https://cheatsheetseries.owasp.org/cheatsheets/Multi_Tenant_Security_Cheat_Sheet.html,"Product research · 08 · Control, trust, and portability"
+2026-12-22,OWASP logging guidance,cheatsheetseries.owasp.org,https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html,"Product research · 08 · Control, trust, and portability"
+2026-12-22,Italian data protection authority’s summary,garanteprivacy.it,https://www.garanteprivacy.it/home/principi-fondamentali-del-trattamento,"Product research · 08 · Control, trust, and portability"
+2026-12-22,European Data Protection Board,edpb.europa.eu,https://www.edpb.europa.eu/sme/learn-the-basics/data-controller-or-data-processor_en,"Product research · 08 · Control, trust, and portability"
+2026-12-22,European Commission,digital-strategy.ec.europa.eu,https://digital-strategy.ec.europa.eu/en/faqs/transparency-obligations-under-article-50-ai-act,"Product research · 08 · Control, trust, and portability"
+2026-12-22,Article 50,ai-act-service-desk.ec.europa.eu,https://ai-act-service-desk.ec.europa.eu/en/ai-act/article-50,"Product research · 08 · Control, trust, and portability"
+2026-12-22,Article 2,ai-act-service-desk.ec.europa.eu,https://ai-act-service-desk.ec.europa.eu/en/ai-act/article-2,"Product research · 08 · Control, trust, and portability"
+2026-12-22,Cyber Resilience Act,digital-strategy.ec.europa.eu,https://digital-strategy.ec.europa.eu/en/policies/cra-open-source,"Product research · 08 · Control, trust, and portability"
+2026-12-22,Wix’s Universal Scheduling Protocol,github.com,https://github.com/wix/universal-scheduling-protocol,Product research · 09 · Testing the idea across industries
+2026-12-22,OCTO,docs.octo.travel,https://docs.octo.travel/getting-started/endpoints-and-capabilities,Product research · 09 · Testing the idea across industries
+2026-12-22,Alayan,alayanrentals.com,https://alayanrentals.com/it/faq/,Product research · 09 · Testing the idea across industries
+2026-12-22,Bike & Hike,bikeandhike.it,https://www.bikeandhike.it/it/faq/,Product research · 09 · Testing the idea across industries
+2026-12-22,Bici & Baci,bicibaci.com,https://bicibaci.com/faq/,Product research · 09 · Testing the idea across industries
+2026-12-22,CFadda,cfadda.com,https://www.cfadda.com/faq-noleggio-attrezzi,Product research · 09 · Testing the idea across industries
+2026-12-22,Leroy Merlin,leroymerlin.it,https://www.leroymerlin.it/servizi/noleggio/noleggio-attrezzature.html,Product research · 09 · Testing the idea across industries
+2026-12-22,Booqable v4 API documentation on order price recalculations,developers.booqable.com,https://developers.booqable.com/,Product research · 09 · Testing the idea across industries
+2026-12-22,Tokama,tokama.it,https://www.tokama.it/it/rma,Product research · 09 · Testing the idea across industries
+2026-12-22,Mach Power,machpower.it,https://www.machpower.it/it/rmadoa,Product research · 09 · Testing the idea across industries
+2026-12-22,SiComputer,sicomputer.freshdesk.com,https://sicomputer.freshdesk.com/support/solutions/articles/5000359592-come-faccio-a-richiedere-un-rma-,Product research · 09 · Testing the idea across industries
+2026-12-22,Claimlane,support.claimlane.com,https://support.claimlane.com/en/articles/11137150-how-does-claimlane-work-for-b2b-businesses,Product research · 09 · Testing the idea across industries
+2026-12-22,vendor-published case study,claimlane.com,https://www.claimlane.com/resources/case-studies/konges-slojd,Product research · 09 · Testing the idea across industries
+2026-12-22,Emissar,emissar.ai,https://emissar.ai/use-cases/it-vendor-support,Product research · 09 · Testing the idea across industries
+2026-12-22,OCA returns module for Odoo 19,github.com,https://github.com/OCA/rma/blob/19.0/rma/__manifest__.py,Product research · 09 · Testing the idea across industries
+2026-12-22,creation,github.com,https://github.com/OCA/rma/blob/19.0/rma/models/rma.py#L707-L725,Product research · 09 · Testing the idea across industries
+2026-12-22,initial state,github.com,https://github.com/OCA/rma/blob/19.0/rma/models/rma.py#L167-L183,Product research · 09 · Testing the idea across industries
+2026-12-22,confirmation,github.com,https://github.com/OCA/rma/blob/19.0/rma/models/rma.py#L936-L968,Product research · 09 · Testing the idea across industries
+2026-12-22,module,github.com,https://github.com/OCA/rma/blob/19.0/rma/README.rst,Product research · 09 · Testing the idea across industries
+2026-12-22,Odoo 19 JSON-2 API,odoo.com,https://www.odoo.com/documentation/19.0/developer/reference/external_api.html,Product research · 09 · Testing the idea across industries
+2026-12-22,Odoo 20’s native MCP server,odoo.com,https://www.odoo.com/documentation/20.0/applications/productivity/ai/mcp_server.html,Product research · 09 · Testing the idea across industries
+2026-12-22,Italian Odoo directory,odoo.com,https://www.odoo.com/it_IT/partners/country/italia-106,Product research · 09 · Testing the idea across industries
+2026-12-22,Odoo Italia association,odoo-italia.org,https://www.odoo-italia.org/partners?country_all=True,Product research · 09 · Testing the idea across industries
+2026-12-22,STeSI Consulting,odoo.com,https://www.odoo.com/partners/stesi-consulting-2649749,Product research · 09 · Testing the idea across industries
+2026-12-22,Sign in with ChatGPT,developers.openai.com,https://developers.openai.com/siwc/token-sharing-open-source,Product research · 10 · What the business runs and pays for
+2026-12-22,terms in sections 1 and 3.1,openai.com,https://openai.com/policies/sign-in-with-chatgpt-terms/,Product research · 10 · What the business runs and pays for
+2026-12-22,eligible Pro and Business subscribers,developers.openai.com,https://developers.openai.com/api/docs/guides/chatgpt-api-credits,Product research · 10 · What the business runs and pays for
+2026-12-22,Plus is excluded from this offer,help.openai.com,https://help.openai.com/en/articles/20001626-api-credits-benefit-for-eligible-chatgpt-subscriptions,Product research · 10 · What the business runs and pays for
+2026-12-22,OpenAI Services Agreement,openai.com,https://openai.com/policies/services-agreement/,Product research · 10 · What the business runs and pays for
+2026-12-22,Sign in with Claude,platform.claude.com,https://platform.claude.com/docs/en/manage-claude/oauth-apps/sign-in-with-claude,Product research · 10 · What the business runs and pays for
+2026-12-22,Claude Agent SDK billing guide,support.claude.com,https://support.claude.com/en/articles/15036540-use-the-claude-agent-sdk-with-your-claude-plan,Product research · 10 · What the business runs and pays for
+2026-12-22,SDK terms,code.claude.com,https://code.claude.com/docs/en/agent-sdk/overview,Product research · 10 · What the business runs and pays for
+2026-12-22,Claude Code conditions,code.claude.com,https://code.claude.com/docs/en/legal-and-compliance,Product research · 10 · What the business runs and pays for
+2026-12-22,"Max, Ultra, and Team credits",support.claude.com,https://support.claude.com/en/articles/17154008-monthly-api-credits-for-max-ultra-and-team-plans,Product research · 10 · What the business runs and pays for
+2026-12-22,Linked billing,platform.claude.com,https://platform.claude.com/docs/en/manage-claude/oauth-apps/linked-billing,Product research · 10 · What the business runs and pays for
+2026-12-22,GPT-6 Luna,developers.openai.com,https://developers.openai.com/api/docs/pricing,Product research · 10 · What the business runs and pays for
+2026-12-22,Claude Haiku 5.5,platform.claude.com,https://platform.claude.com/docs/en/about-claude/pricing,Product research · 10 · What the business runs and pays for
+2026-12-22,Apache 2.0,apache.org,https://www.apache.org/licenses/LICENSE-2.0,Product research · 10 · What the business runs and pays for
+2026-12-22,"AGPL 3.0, section 13",opensource.org,https://opensource.org/license/agpl-3.0,Product research · 10 · What the business runs and pays for
+2026-12-22,the Open Source Definition,opensource.org,https://opensource.org/osd,Product research · 10 · What the business runs and pays for
+2026-12-22,Coolify,coolify.io,https://coolify.io/docs/core/selfhosted-cloud-comparison,Product research · 10 · What the business runs and pays for
+2026-12-22,Chatwoot,chatwoot.com,https://www.chatwoot.com/open-source,Product research · 10 · What the business runs and pays for
+2026-12-22,Langfuse,langfuse.com,https://langfuse.com/resources/engineering/self-hosted-vs-cloud,Product research · 10 · What the business runs and pays for
+2026-12-22,Cal.com,cal.com,https://cal.com/blog/cal-diy-open-source-to-closed-source,Product research · 10 · What the business runs and pays for
+2026-12-22,upstream JSON schemas / Personal Agent Protocol kit,github.com,https://github.com/personal-agent-protocol/personal-agent-protocol/tree/main/skills/implement-personal-agent-protocol/schemas,Product research · 11 · What we tested locally | Local checks · 1. What the schema can check
+2026-12-22,live service validator,github.com,https://github.com/personal-agent-protocol/personal-agent-protocol/blob/main/skills/implement-personal-agent-protocol/validate/README.md,Product research · 11 · What we tested locally
+2026-12-22,"Meta’s earnings call, page 11",s21.q4cdn.com,https://s21.q4cdn.com/399680738/files/content_files/META-Q3-2026-Earnings-Call-Transcript.pdf#page=11,Risks and alternatives · A · Five assumptions to test
+2026-12-22,December account of Muse Network,muse.ai,https://muse.ai/blog/how-we-built-muse-network,Risks and alternatives · A · Five assumptions to test
+2026-12-22,Mirai,mirai.com,https://www.mirai.com/blog/mirai-connects-hotels-direct-channel-to-chatgpt/,Risks and alternatives · A · Five assumptions to test
+2026-12-22,Blastness,blastness.com,https://www.blastness.com/it/news/direct-booker,Risks and alternatives · A · Five assumptions to test
+2026-12-22,Booking.com and Instinct,news.booking.com,https://news.booking.com/bookingcom-and-instinct-partner-to-offer-bookings-by-text/,Risks and alternatives · A · Five assumptions to test
+2026-12-22,ARC,arcreport.ai,https://www.arcreport.ai/protocols/pap,Risks and alternatives · A · Five assumptions to test
+2026-12-22,Web Data Commons,webdatacommons.org,https://webdatacommons.org/structureddata/2024-12/stats/schema_org_subsets.html,Risks and alternatives · A · Five assumptions to test
+2026-12-22,Google removed the sitelinks search box,developers.google.com,https://developers.google.com/search/blog/2024/10/sitelinks-search-box,Risks and alternatives · A · Five assumptions to test
+2026-12-22,WhatsApp,about.fb.com,https://about.fb.com/news/2025/04/ways-to-manage-your-businesses-chats-on-whatsapp/,Risks and alternatives · B · Why a business might keep its current process
+2026-12-22,IPP §4.2.3,rfc-editor.org,https://www.rfc-editor.org/rfc/rfc8011.html#section-4.2.3,Risks and alternatives · D · What happens when a conversation ends?
+2026-12-22,iTIP §3.4.7,rfc-editor.org,https://www.rfc-editor.org/rfc/rfc5546.html#section-3.4.7,Risks and alternatives · D · What happens when a conversation ends?
+2026-12-22,GS1 Digital Link,ref.gs1.org,https://ref.gs1.org/standards/resolver/,Risks and alternatives · D · What happens when a conversation ends?
+2026-12-22,"Italian pool’s instructions, page 7",bimbipiuacquatici.it,https://www.bimbipiuacquatici.it/wp-content/uploads/2025/03/TUTORIAL-E-COMMERCE-SPORTRICK.pdf#page=7,Risks and alternatives · D · What happens when a conversation ends?
+2026-12-22,TO.M.M.YS.,tommysgest.com,https://www.tommysgest.com/software-gestionale-per-palestre-piscine-centri-fitness/,Risks and alternatives · D · What happens when a conversation ends?
+2026-12-22,Choco,choco.com,https://choco.com/us/faq,Risks and alternatives · E · Twelve ways the idea could develop
+2026-12-22,supplier ordering system,choco.com,https://choco.com/us/stories/suppliers/introducing-the-choco-voice-agent-built-by-choco-in-collaboration-with-openai,Risks and alternatives · E · Twelve ways the idea could develop
+2026-12-22,Property Meld,help.propertymeld.com,https://help.propertymeld.com/hc/en-us/articles/45585920412563-Estimates-Overview-Resident,Risks and alternatives · E · Twelve ways the idea could develop
+2026-12-22,Rentman,support.rentman.io,https://support.rentman.io/hc/it/articles/360013845340-Subnoleggia-da-altri-utenti-Rentman,Risks and alternatives · E · Twelve ways the idea could develop
+2026-12-22,GearShare,gearsource.com,https://gearsource.com/blog/gearshare-syncd-rentman-api-launch,Risks and alternatives · E · Twelve ways the idea could develop
+2026-12-22,"PluriShop guide, page 2",pluriservice.it,https://pluriservice.it/wp-content/uploads/2022/09/Istruzioni-RMA-09-2022.pdf#page=2,Risks and alternatives · F · What can go wrong in a field test?
+2026-12-22,UN/EDIFACT RETINS,service.unece.org,https://service.unece.org/trade/untdid/d17a/trmd/retins_c.htm,Risks and alternatives · F · What can go wrong in a field test?
+2026-12-22,Zendesk,developer.zendesk.com,https://developer.zendesk.com/api-reference/ticketing/tickets/sharing_agreements/,Risks and alternatives · F · What can go wrong in a field test?
+2026-12-22,Ingram Micro,developer.ingrammicro.com,https://developer.ingrammicro.com/reseller/mcp-server/tool-kbas,Risks and alternatives · F · What can go wrong in a field test?
+2026-12-22,Revers.io,revers.io,https://www.revers.io/journeys/supplier-returns,Risks and alternatives · F · What can go wrong in a field test?
+2026-12-22,portal automation,revers.io,https://www.revers.io/feature/after-sales-ecosystem,Risks and alternatives · F · What can go wrong in a field test?
+2026-12-22,SAP Agent Gateway,architecture.learning.sap.com,https://architecture.learning.sap.com/news/2026/10/27/a2a-agent-gateway-interoperability,Risks and alternatives · F · What can go wrong in a field test?
+2026-12-22,Tally,blog.tally.so,https://blog.tally.so/how-our-users-help-tally-grow/,Risks and alternatives · G · How would another business hear about it?

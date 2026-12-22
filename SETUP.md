@@ -2,7 +2,7 @@
 
 The setup tool creates a draft for one business. It can read a list of existing operations and prepare a preview of the public address. You can try it without servers, accounts, API keys, DNS changes, or a running model.
 
-**Current limit.** The tool stops after checking the draft. It cannot install a public service, grant access, or make changes to your systems. The last section describes what a working installation would need.
+**The tool stops after checking the draft.** It cannot install a public service, grant access, or make changes to your business systems. The last section describes what a working installation would need.
 
 ## Ask a coding assistant
 
@@ -10,7 +10,7 @@ Open this project in your coding assistant and give it the following instruction
 
 > Read SETUP.md. Prepare a local plan for Example Supply at company.example. Use the three files in examples as sample inputs. Tell me where other agents would find the business, what information would be public, what needs my decision, and what is missing. Save a draft and check it. Keep all operations disabled.
 
-The same steps work from a terminal. The assistant can explain the choices in your language. You can close the coding assistant when the work is done. It has no role in serving customer requests.
+With these files, the assistant should find five possible operations and leave all five disabled. It should tell you where it saved the draft and whether the check passed. You can ask for that explanation in your language. The same steps work from a terminal. You can close the coding assistant when setup is done.
 
 [Codex](https://learn.chatgpt.com/docs/agent-configuration/agents-md) and [Grok Build](https://docs.grok.com/build/features/project-rules) support project instructions in [AGENTS.md](AGENTS.md). [Claude Code](https://code.claude.com/docs/en/memory) can also use this file in supported versions and configurations. Asking the assistant to read this guide directly avoids relying on automatic file discovery.
 
@@ -76,7 +76,7 @@ python3 -m company_agent doctor \
   --source examples/billing.views.json
 ```
 
-The example finds **five candidates** across three systems. It enables zero operations. A simple lookup and a change to an order both require a review before they can be exposed.
+Both commands should report `"candidate_count": 5`, `"enabled_operations": []`, and `"ready_for_traffic": false`. These values mean the planner found five possible operations and left all of them disabled. The business still needs to decide who can look up an invoice or change a delivery.
 
 - `plan` prints a preview and writes no configuration files.
 - `init` creates a new `.company-agent/` folder. It refuses to overwrite an existing folder.
