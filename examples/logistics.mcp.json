@@ -1,0 +1,36 @@
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "result": {
+    "tools": [
+      {
+        "name": "getDeliveryOptions",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "orderId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "orderId"
+          ]
+        }
+      },
+      {
+        "name": "rescheduleDelivery",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "proposalId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "proposalId"
+          ]
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "views": [
+    {
+      "name": "invoice_status",
+      "columns": [
+        "order_id",
+        "account_id",
+        "status",
+        "currency_code"
+      ]
+    }
+  ]
+}
