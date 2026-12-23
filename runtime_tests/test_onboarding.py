@@ -14,6 +14,7 @@ from mcp import Client, StdioServerParameters
 from pydantic import ValidationError
 
 from company_runtime import assistant, bridge, onboarding, preparation
+from company_runtime.discovery import Routes
 from company_runtime.models import Problem
 from company_runtime.onboarding import Setup
 from company_runtime.storage import HOME, STATE, private_dir
@@ -52,6 +53,21 @@ class SetupFlow(unittest.TestCase):
         self.assertNotIn("setup-mcp", prompt)
         self.assertEqual(proposal["planned"], ["opening_hours"])
         self.assertEqual(onboarding.status(self.store)["customer_tools"], [])
+
+    def test_setup_examples_match_main_website_and_runtime_hosts_only(self):
+        website = "www.company.example"
+        for agent in (website, "agent." + website):
+            preview = self.prepare({**START, "preview": True, "domain": website, "runtime_host": agent})
+            routes = Routes().addresses(website, agent)
+            self.assertEqual(preview["discovery_url"], routes["ard"])
+            self.assertEqual(preview["poppy_manifest_url"], routes["manifest"])
+            self.assertEqual(preview["agent_card_url"], routes["agent_card"])
+            self.assertEqual(preview["assistant_guide_url"], routes["guide"])
+            self.assertEqual(preview["conversation_url"], routes["customer_messages"])
+            self.assertIn("main agent", preview["address_note"])
+            self.assertIn("--agent-path", preview["address_note"])
+            self.assertFalse(preview["published"])
+            self.assertFalse(self.store.folder.exists())
 
     def test_preview_and_missing_answers_never_write_or_invent_facts(self):
         draft = self.prepare({**START, "preview": True})

@@ -20,13 +20,15 @@ const examples = [
 ]
 
 for (const [domain, service, flags] of examples) {
-  const result = JSON.parse(execFileSync(process.env.PYTHON || 'python3',
-    ['-m', 'company_agent', 'plan', domain, ...flags],
+  const result = JSON.parse(execFileSync('./companyagents',
+    ['plan', domain, ...flags],
     { cwd: path.join(__dirname, '..'), encoding: 'utf8' }))
   const preview = result.preview
   assert.ok(validate(preview), ajv.errorsText(validate.errors))
   assert.equal(preview.organization.domain, domain)
-  assert.equal(result.discovery_url, 'https://' + domain + '/.well-known/poppy.json')
+  assert.equal(result.discovery_url, 'https://' + domain + '/.well-known/ard.json')
+  assert.equal(result.poppy_manifest_url, 'https://' + domain + '/.well-known/poppy.json')
+  assert.equal(result.assistant_guide_url, 'https://' + service + '/agent')
   assert.equal(result.agent_card_url, 'https://' + domain + '/.well-known/agent-card.json')
   assert.equal(result.conversation_url, 'https://' + service + '/agent/message:send')
   assert.equal(preview.agent.protocols.length, 1)

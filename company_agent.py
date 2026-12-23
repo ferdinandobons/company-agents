@@ -176,6 +176,21 @@ def build(domain, name, runtime, model, sources):
     return draft, preview
 
 
+def address_preview(host, runtime):
+    """Setup cannot infer a department route or whether the site is live."""
+    return {
+        "address_note": (
+            "Examples for the main agent. Check the hosting plan before publishing. "
+            "A department needs its own --agent-path."
+        ),
+        "discovery_url": f"https://{host}/.well-known/ard.json",
+        "poppy_manifest_url": f"https://{host}/.well-known/poppy.json",
+        "assistant_guide_url": f"https://{runtime}/agent",
+        "agent_card_url": f"https://{host}/.well-known/agent-card.json",
+        "conversation_url": f"https://{runtime}/agent/message:send",
+    }
+
+
 def report(draft, preview):
     host = draft["business"]["domain"]
     count = sum(len(source["items"]) for source in draft["inventory"])
@@ -192,9 +207,7 @@ def report(draft, preview):
     ]
     return {
         "status": "offline_draft", "published": False, "ready_for_traffic": False,
-        "discovery_url": f"https://{host}/.well-known/poppy.json",
-        "agent_card_url": f"https://{host}/.well-known/agent-card.json",
-        "conversation_url": f"https://{draft['runtime_host']}/agent/message:send",
+        **address_preview(host, draft["runtime_host"]),
         "inference": draft["inference"], "candidate_count": count,
         "enabled_operations": [], "next_steps": steps,
     }
@@ -253,12 +266,21 @@ def run(args):
                 "Draft or source inventory differs. Supply the original exports in order or review a fresh plan.")
         require(read_object(folder / PREVIEW) == preview,
                 "Discovery preview differs from the draft. Review both before proceeding.")
-        return {
+        checked = {
             **report(draft, preview), "action": "checked", "directory": str(folder),
             "verification": "inventory_only" if legacy else "draft_preview_and_exports",
-            "next_command": shlex.join(["./companyagents", "setup", "--draft", str(folder),
-                                        *[x for p in args.source for x in ("--source", str(p))]]),
         }
+        if legacy and args.source:
+            checked["next_steps"].insert(
+                0, "This older plan checks operation names only. Use ./companyagents init in a new "
+                   "directory with the same domain, settings and exports before running setup."
+            )
+        else:
+            checked["next_command"] = shlex.join([
+                "./companyagents", "setup", "--draft", str(folder),
+                *[x for p in args.source for x in ("--source", str(p))],
+            ])
+        return checked
 
     draft, preview = build(args.domain, args.name, args.runtime_host, args.model, args.source)
     result = report(draft, preview)
@@ -266,7 +288,7 @@ def run(args):
         install(folder, draft, preview)
         result.update(
             action="saved", directory=str(folder),
-            next_command=shlex.join(["python3", "-m", "company_agent", "doctor", "--directory", str(folder),
+            next_command=shlex.join(["./companyagents", "doctor", "--directory", str(folder),
                                      *[x for p in args.source for x in ("--source", str(p))]]),
         )
     else:
@@ -307,11 +329,13 @@ def main():
         print(f"Draft {result['action']}. Local only. No operations enabled.")
         if "directory" in result:
             print("Folder", result["directory"])
-        print("Discovery", result["discovery_url"])
+        print(result["address_note"])
+        print("Website catalog", result["discovery_url"])
+        print("Agent Card", result["agent_card_url"])
         print("Conversations", result["conversation_url"])
         print("Possible operations", result["candidate_count"])
-        if result.get("verification") == "inventory_only":
-            print("This older draft checks operation names only. Create a fresh draft to compare full exports.")
+        if result.get("verification") == "inventory_only" and "next_command" not in result:
+            print(result["next_steps"][0])
         if "next_command" in result:
             print("Next", result["next_command"])
     else:

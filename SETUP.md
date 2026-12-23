@@ -93,6 +93,8 @@ printf '%s\n' '{"domain":"studio.example","name":"Example Studio","tasks":[{"tem
 
 If you already approved the README example, run `./companyagents -w studio-example readiness`. For an existing business use `./companyagents -w ID setup -` with the current `revision`. For a dashboard request include its `request` and `request_version`. Use `runtime_host` at creation if your company agent runs on a separate approved subdomain.
 
+The addresses in `setup` are examples for the main agent. They do not prove the site is live. A workspace name does not set a public path. For a separate team, check the [department hosting plan](docs/hosting.md#several-agents-on-one-domain) before sharing any address.
+
 `needs_input` lists missing facts without saving. `review` includes the exact proposed services, previous settings and test results. `unchanged` means the tools already match. Skip approval and run `./companyagents -w ID readiness`. `empty` means the workspace has no proposed tasks. Use the actual workspace, `REQUEST` and version `N` returned. To resume, run `./companyagents -w ID review REQUEST`.
 
 Show answers, changed fields, data destination and test results. Confirm the proposed version. For an existing deployed service, plan the restart **before** activation. Only after approval run the returned `after_approval` command and verify. For this example the commands are below.

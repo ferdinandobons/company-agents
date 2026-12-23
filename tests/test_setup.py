@@ -50,7 +50,8 @@ class SetupTests(unittest.TestCase):
 
     def test_domain_only_needs_no_files_or_services(self):
         p = self.cli("plan", "https://WWW.Company.example/")
-        self.assertEqual(p["discovery_url"], "https://www.company.example/.well-known/poppy.json")
+        self.assertEqual(p["discovery_url"], "https://www.company.example/.well-known/ard.json")
+        self.assertEqual(p["poppy_manifest_url"], "https://www.company.example/.well-known/poppy.json")
         self.assertEqual(p["candidate_count"], 0)
         self.assertEqual(p["enabled_operations"], [])
         self.assertFalse(p["ready_for_traffic"])
@@ -92,8 +93,8 @@ class SetupTests(unittest.TestCase):
         checked = self.cli("doctor", *SOURCES)
         self.assertEqual(report["action"],"saved")
         self.assertEqual(checked["action"],"checked")
-        self.assertIn("doctor",report["next_command"])
-        self.assertIn("setup --draft",checked["next_command"])
+        self.assertTrue(report["next_command"].startswith("./companyagents doctor --directory "))
+        self.assertTrue(checked["next_command"].startswith("./companyagents setup --draft "))
         self.assertEqual(checked["verification"],"draft_preview_and_exports")
         self.assertIn("already exists", self.cli("init", "other.example", expected=2)["error"])
         self.assertEqual((self.draft / planner.DRAFT).read_bytes(), original)
@@ -119,7 +120,13 @@ class SetupTests(unittest.TestCase):
         self.assertIn("Source 1 differs", self.cli("doctor", "--source", source, expected=2)["error"])
 
     def test_old_draft_marks_the_limits_of_the_check(self):
-        self.cli("init","company.example",*SOURCES)
+        self.check_old_draft(SOURCES)
+
+    def test_old_plan_without_exports_can_still_continue(self):
+        self.check_old_draft([])
+
+    def check_old_draft(self, sources):
+        self.cli("init","company.example",*sources)
         path=self.draft/planner.DRAFT
         data=json.loads(path.read_text())
         data.pop("source_fingerprints")
@@ -132,7 +139,16 @@ class SetupTests(unittest.TestCase):
             "description":"Ask the business about its available services.",
         }]
         path.write_text(json.dumps(data))
-        self.assertEqual(self.cli("doctor",*SOURCES)["verification"],"inventory_only")
+        original = path.read_bytes()
+        report = self.cli("doctor", *sources)
+        self.assertEqual(report["verification"], "inventory_only")
+        if sources:
+            self.assertNotIn("next_command", report)
+            self.assertIn("./companyagents init", report["next_steps"][0])
+            self.assertIn("new directory", report["next_steps"][0])
+        else:
+            self.assertTrue(report["next_command"].startswith("./companyagents setup --draft "))
+        self.assertEqual(path.read_bytes(), original)
 
     def test_no_accidental_enablement(self):
         self.cli("init", "company.example")
@@ -180,7 +196,8 @@ class SetupTests(unittest.TestCase):
             checked = self.cli("doctor", "--directory", domain, *SOURCES)
             self.assertEqual(checked["candidate_count"], report["candidate_count"])
             self.assertEqual(checked["directory"],domain)
-            self.assertEqual(report["discovery_url"], f"https://{domain}/.well-known/poppy.json")
+            self.assertEqual(report["discovery_url"], f"https://{domain}/.well-known/ard.json")
+            self.assertEqual(report["poppy_manifest_url"], f"https://{domain}/.well-known/poppy.json")
             self.assertEqual(report["candidate_count"], 5)
 
 

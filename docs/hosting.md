@@ -92,6 +92,8 @@ The main website serves the four well-known files. With a separate agent host, t
 
 **For a static main site**, the [Linux bundle](server.md) prepares four files under `website/.well-known/`. Review the paths in `static_files`. Without a bundle, serialize each value of `discovery.primary_files` as JSON at the matching path relative to the public website root. A leading slash describes a URL path. Never write to the root of the server. Keep service files, private settings and `selection.json` out of the website. Merge existing resources before replacing any document. Check that the host serves dot directories and repeat the review on every update.
 
+In `plan`, `init`, `doctor` and `setup`, `discovery_url` points to the main website’s `ard.json` catalog. Use `poppy_manifest_url` for its Poppy manifest. Older offline plans used `discovery_url` for Poppy. If the agent runs on a separate host, that host also serves its own manifest. Check the addresses in the reviewed hosting plan before sharing them.
+
 Inspect `discovery.catalog`. Prefer two to five questions a real customer might ask per agent. Use fictional examples with no private details. Replace the suggested examples by repeating `--example-query` in the plan, for example `--example-query 'Are you open on Saturday?' --example-query 'What time do you open on Monday?'`. Add department examples to the **main** plan with `--list-agent sales`, `--example-query 'sales=Can I get a quote?'` and a second example with the same prefix. Leave these flags off the department’s own `--agent-path sales` command. The catalog describes public services. It does not publish availability or private records.
 
 ### Add a small link on the website
