@@ -1,16 +1,23 @@
 # Why use Company Agent?
 
-Use Company Agent when you want customers to reach your team through their own AI assistants and you want to run the service on your own domain. You decide what the agent can answer, which details it should collect and when staff need to step in.
+Imagine you run a pizzeria in Milan. A customer sends their personal AI assistant a link to your website along with this message.
 
-## What happens on a first visit?
+> Can you check if they have a table for four this Saturday at 8:30 pm? We'll have a stroller, so we need to sit on the ground floor. Don't book anything yet.
 
-> Ask the pizzeria at `pizza.example` for a table for four at 8:30. We'll have a stroller. Can we sit on the ground floor?
+Your booking system shows available times but doesn't say which floor each table is on. You've set up Company Agent to send seating questions to your team.
 
-Keep your booking system for routine reservations. If it cannot answer the seating question, you can publish a service for special requests. Staff could reply that the ground floor is available only after 9. The customer's assistant can check back for that answer and ask whether the later time works.
+1. **The customer's assistant** finds your business agent on your website and asks about a ground-floor table.
+2. **Your agent** sends back the exact question for approval. The customer agrees and their assistant confirms. Your agent saves the question in your team's inbox and returns a private receipt.
+3. **Your team** checks the seating plan and replies, “We have a table upstairs at 8:30 or one on the ground floor at 9.”
+4. **The customer's assistant** uses the receipt to check for a reply, then asks the customer, “They can seat you on the ground floor at 9. Would that work for you?”
 
-**The customer can skip setting up a connection to this pizzeria.** A compatible assistant can find the [A2A Agent Card](https://a2a-protocol.org/latest/topics/agent-discovery/) on the restaurant's website and send a message directly over HTTPS. It needs permission to do both. A browser that only reads pages may get stuck.
+The customer has an answer and can decide whether to book. You keep your existing booking system. **No table has been reserved.**
 
-Finding *a* pizzeria in Milan still depends on search or a directory. Other ways to contact a known business include [WebMCP](https://developer.chrome.com/docs/ai/webmcp) in a compatible browser and [Poppy](https://personalagentprotocol.org/docs/1.0/spec) for assistants that can sign requests.
+## Does the customer need to set anything up?
+
+With a compatible assistant, **the customer can skip installing a connector for your restaurant**. The assistant can find the [A2A Agent Card](https://a2a-protocol.org/latest/topics/agent-discovery/) on your website and send a message directly over HTTPS. It needs permission to do both. A browser that only reads pages may get stuck.
+
+In this example, the customer shared your website. Finding a restaurant in Milan from scratch still depends on search or a directory. Other ways to contact a known business include [WebMCP](https://developer.chrome.com/docs/ai/webmcp) in a compatible browser and [Poppy](https://personalagentprotocol.org/docs/1.0/spec) for assistants that can sign requests.
 
 ## Who decides what?
 
