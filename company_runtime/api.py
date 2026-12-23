@@ -41,7 +41,15 @@ from .models import (
 from .store import ROOT, Store, workspaces
 
 STATIC = Path(__file__).parent / "static"
-ASSETS = {"app.js", "styles.css", "inter.woff2", "mark.svg", "app.js.LEGAL.txt", "inter-license.txt"}
+ASSETS = {
+    "app.js",
+    "styles.css",
+    "inter.woff2",
+    "mark.svg",
+    "customer.svg",
+    "app.js.LEGAL.txt",
+    "inter-license.txt",
+}
 HEADERS = {
     "cache-control": "no-store",
     "x-content-type-options": "nosniff",

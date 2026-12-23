@@ -6,13 +6,13 @@ import {
   ArrowRight,
   BookOpen,
   Boxes,
-  Building2,
   Cable,
   Check,
   ChevronRight,
   ChevronsUpDown,
   CircleHelp,
   Command,
+  Folder,
   History as HistoryIcon,
   Inbox as InboxIcon,
   Layers,
@@ -433,7 +433,7 @@ function App() {
     })),
     {
       name: "Create workspace",
-      icon: Building2,
+      icon: Plus,
       run: () => {
         setCommand(false);
         setCreate(true);
@@ -486,7 +486,7 @@ function App() {
           <button className="workspace" aria-expanded={chooser} onClick={() => setChooser((v) => !v)}>
             <span className="sr">Switch workspace </span>
             <span className="business-icon">
-              <Building2 size={17} />
+              <Folder size={17} />
             </span>
             <span className="workspace-name">
               <strong>{name}</strong> <small>{d.config.business.domain}</small>
@@ -558,7 +558,7 @@ function App() {
               <Menu size={19} />
             </button>
             <span className="divider" />
-            <Building2 size={18} className="phone-brand" />
+            <img className="phone-brand" src="/assets/mark.svg?v=9" alt="" width="22" height="22" />
             <span className="crumb-name">{name}</span>
             <ChevronRight size={13} />
             <strong>{view}</strong>

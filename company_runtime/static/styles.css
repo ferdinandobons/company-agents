@@ -28,10 +28,11 @@
   --focus-ring: #00000013;
   --tap: #0000000c;
 }
-img[src^="/assets/mark.svg"] {
+img[src^="/assets/mark.svg"],
+img[src^="/assets/customer.svg"] {
   color-scheme: light;
 }
-:root:not([data-theme="light"]) img[src^="/assets/mark.svg"] {
+:root:not([data-theme="light"]) :is(img[src^="/assets/mark.svg"], img[src^="/assets/customer.svg"]) {
   filter: invert(1);
 }
 :root {
@@ -1973,7 +1974,7 @@ dd {
   }
   .crumbs .phone-brand {
     display: inline-block;
-    color: var(--primary);
+    flex-shrink: 0;
   }
   .crumbs .crumb-name {
     max-width: none;

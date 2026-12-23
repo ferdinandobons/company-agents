@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-labelledby="name">
+  <title id="name">Customer’s AI agent</title>
+  <style>@media (prefers-color-scheme: dark) { svg { color: #fafafa } }</style>
+  <path fill="currentColor" fill-rule="evenodd"
+    d="M32 4a28 28 0 1 1 0 56a28 28 0 1 1 0-56ZM29 23a4.25 7.65 0 1 1 0 15.3a4.25 7.65 0 1 1 0-15.3ZM46 23a4.25 7.65 0 1 1 0 15.3a4.25 7.65 0 1 1 0-15.3Z"/>
+</svg>

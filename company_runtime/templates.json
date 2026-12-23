@@ -12,7 +12,7 @@
       "customer_question": "Do you work with businesses like mine?",
       "needs": "An approved description of what the company does and who it serves.",
       "label": "About us",
-      "icon": "Building2",
+      "icon": "Info",
       "pattern": "\\b(?:about us|about (?:the |our )?(?:company|business)|company profile|chi siamo)\\b",
       "description": "Explain what the business does and who it serves.",
       "prompt": "Help customers understand what we do and who we serve. Ask for the approved company description.",

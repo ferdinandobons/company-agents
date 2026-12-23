@@ -186,7 +186,10 @@ function Ask({ actions: a, close }: { actions: Actions; close: () => void }) {
         {status?.active === false && <p>Start a new session in Settings.</p>}
         {status?.active && !status.remaining && <p>Model limit reached. You can still use direct tools.</p>}
         <label className="stack ask-field">
-          <span>Customer question</span>
+          <span className="row">
+            <img src="/assets/customer.svg" alt="" width="20" height="20" />
+            Customer question
+          </span>
           <textarea
             autoComplete="off"
             spellCheck={false}
@@ -235,7 +238,10 @@ function Ask({ actions: a, close }: { actions: Actions; close: () => void }) {
           {result && (
             <section className="agent-reply stack">
               <div className="row spread">
-                <h3>{result.title ?? "More details needed"}</h3>
+                <h3 className="row">
+                  <img src="/assets/mark.svg?v=9" alt="" width="20" height="20" />
+                  {result.title ?? "More details needed"}
+                </h3>
                 {result.status === "preview" && <span className="state">Preview</span>}
               </div>
               {!!result.fields && !!Object.keys(result.fields).length && (

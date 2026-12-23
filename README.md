@@ -1,18 +1,12 @@
-[![Company Agents. Let customers check stock or request a booking through their own AI agent.](docs/brand/banner.png)](https://companyagents.org/)
+[![Company Agents. Let customers do business with you through their own AI agent.](docs/brand/banner.png)](https://companyagents.org/)
 
 [See the demo](https://companyagents.org/#examples) · [How it works](https://companyagents.org/#how-it-works) · [Setup prompt](#set-up-your-business) · [Technical guides](docs/README.md)
 
-**Company Agents is free and open source.** You run it on your own server under the [Apache License 2.0](LICENSE). Hosting, AI services and custom connections may cost extra.
+Your company agent answers questions and takes requests from your customers’ AI agents. Customers can get a reply in the same chat. You decide what your company agent can share and do.
 
-> Where can I rent two projectors this weekend?
+**Company Agents is free and open source** under the [Apache License 2.0](LICENSE). You run it on your own server. Hosting, AI services and custom connections may cost extra.
 
-1. **The customer’s AI agent** looks for a local shop. If it finds yours, it can contact your company agent through your website.
-2. **Your company agent** checks the stock list you share and asks the customer to confirm the item, dates and quantity.
-3. **Your team** gets one request. You can suggest other dates, and the customer’s AI agent can bring your reply back to the same chat.
-
-**A request does not reserve anything.** The [demo](https://companyagents.org/#examples) shows what a custom connection to a rental system can add. It simulates an order and sends back an order number.
-
-Customers with a [compatible AI agent](https://companyagents.org/#compatibility) can reach you without setting up a separate connection to your business. [Compare Company Agents with forms, chatbots and MCP](WHY_THIS_AGENT.md).
+Customers with a [compatible AI agent](https://companyagents.org/#compatibility) can reach you through your website without setting up a separate connection to your business. [Compare Company Agents with forms, chatbots and MCP](WHY_THIS_AGENT.md).
 
 ## Set up your business
 
@@ -48,7 +42,7 @@ Verify the result and prepare my project for future changes.
 - Check a stock list you choose to share. You decide how long the information stays valid.
 - Collect requests for quotes, rentals or appointments. Your team decides whether to accept.
 
-To reserve a time, take a payment or look up a private record, you need a [connection to the right business system](docs/connections.md).
+**A request does not reserve anything.** To automate a booking, you need a [connection to your booking system](docs/connections.md). In the [simulated rental demo](https://companyagents.org/#examples), the system creates an order after the customer approves and sends back the order number.
 
 ## Change something later
 

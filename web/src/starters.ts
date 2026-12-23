@@ -1,5 +1,5 @@
 import {
-  Building2,
+  Info,
   Mail,
   MapPin,
   MessageSquare,
@@ -34,7 +34,7 @@ type Starter = {
 );
 
 const icons = {
-  Building2,
+  Info,
   Mail,
   MapPin,
   MessageSquare,
