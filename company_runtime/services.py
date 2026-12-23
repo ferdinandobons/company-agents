@@ -75,7 +75,9 @@ def unit(
     return "\n".join(lines)
 
 
-def generate(store: Store, plan: Json, args: Namespace) -> Json:
+def generate(store: Store, plan: Json, flags: Namespace) -> Json:
+    record = hosting.SavedSelection.model_validate(plan["selection_record"])
+    args = record.selection
     user = args.service_user or ""
     if not re.fullmatch("[a-z_][a-z0-9_-]{0,30}", user) or user in {"root", "nobody"}:
         raise Problem("Choose the dedicated Linux service account with --service-user.")
@@ -137,18 +139,29 @@ def generate(store: Store, plan: Json, args: Namespace) -> Json:
         files[model_file] = unit(user, store.key + " model", model, credential=credential)
     elif args.key_source or args.model or args.limit is not None:
         raise Problem("Select --questions local or deepseek before adding a model service.")
-    files[title + "-customer.service"] = unit(user, store.key + " customer", customer, model=model_file)
+    selection = record.model_dump_json(indent=2) + "\n"
+    files[title + "-customer.service"] = hosting.selection_marker(selection.encode()) + unit(
+        user, store.key + " customer", customer, model=model_file
+    )
     if args.include_admin:
         admin = shlex.split(plan["after_approval"]["optional_admin"])[1:]
         files[title + "-admin.service"] = unit(user, store.key + " admin", admin)
     for host, settings in plan["https_routes"].items():
         if not settings["optional"] or args.include_admin:
             files[host + ".nginx"] = hosting.nginx(plan, host) + "\n"
-    directory: Path = args.bundle
+    directory: Path = flags.bundle
     if directory.exists() or directory.is_symlink():
         raise Problem("Choose a new directory for the hosting review. Existing files are unchanged.")
     if not directory.parent.is_dir():
         raise Problem("Choose a directory under an existing private parent.")
+    changed = None
+    if flags.reuse is not None:
+        changed = [
+            name
+            for name, body in files.items()
+            if hosting.bundle_file(flags.reuse, name) != body.encode()
+        ]
+    files["selection.json"] = selection
     directory.mkdir(mode=0o700)
     for name, body in files.items():
         with (directory / name).open("x", encoding="utf-8") as output:
@@ -160,6 +173,8 @@ def generate(store: Store, plan: Json, args: Namespace) -> Json:
         "revision": plan["revision"],
         "directory": str(directory),
         "files": list(files),
+        "reused_revision": plan["reused_revision"],
+        "changed_service_files": changed,
         "user": user,
         "public_tools": plan["customer_tools"],
         "provider": provider,
@@ -167,5 +182,5 @@ def generate(store: Store, plan: Json, args: Namespace) -> Json:
         "encrypted_credential": credential,
         "admin_included": args.include_admin,
         "website_link": plan["website_link"],
-        "next": "Review the files with the owner. Check server paths, permissions, credentials, DNS, rate limits and HTTPS before installation. Follow docs/server.md.",
+        "next": "Compare the files with the running services. Review access, costs and changes with the owner before installation. Keep the approved bundle for hosting --reuse. Follow docs/server.md.",
     }

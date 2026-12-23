@@ -18,7 +18,7 @@ import jwt
 from cryptography.hazmat.primitives.asymmetric import ec
 from starlette.testclient import TestClient
 
-from company_runtime import cli, gateway, identity, onboarding, preparation, website
+from company_runtime import cli, gateway, hosting, identity, onboarding, preparation, services, website
 from company_runtime.exchange import Exposure
 from company_runtime.models import Decision, Problem
 from company_runtime.protocols import AGENT, BASE, CARD, MANIFEST, MIME, SEND
@@ -121,6 +121,23 @@ class Gateway(unittest.TestCase):
             self.assertIn(("studio.example", CARD), requests)
             self.assertIn(("agent.studio.example", MANIFEST), requests)
             self.assertIn(("agent.studio.example", "/agent/tools"), requests)
+            directory = str(self.store.folder.parent / "approved")
+            selection = cli.parser().parse_args(
+                [
+                    "hosting",
+                    "--bundle",
+                    directory,
+                    "--service-user",
+                    "company-agent",
+                    "--expose",
+                    "leave_message",
+                    "--accept-requests",
+                    "--poppy",
+                ]
+            )
+            services.generate(self.store, hosting.plan(self.store, selection), selection)
+            reuse = cli.parser().parse_args(["hosting", "--reuse", directory, "--check"])
+            self.assertEqual(website.customer(self.store, reuse), report)
             self.assertNotIn(SEND, [path for host, path in requests])
             with self.assertRaisesRegex(Problem, "differs"):
                 website.customer(self.store, flags("request_rental"))

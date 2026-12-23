@@ -69,7 +69,7 @@ The customer has five private constraints. The budget ceiling is €125, €135,
 
 <!-- offer-model -->
 
-The [reproducible calculation](checks/README.md) examines every nonempty subset. It gives the supplier an advantage by choosing the best fixed menu of each size with knowledge of the entire grid.
+The [reproducible calculation](../../checks/README.md) examines every nonempty subset. It gives the supplier an advantage by choosing the best fixed menu of each size with knowledge of the entire grid.
 
 | What the business returns | Profiles with at least one feasible offer out of 96 |
 | --- | --- |

@@ -1,6 +1,12 @@
 # Develop and verify Company Agent
 
-The owner installs with `./company install`. The dashboard assets ship in the project. Node and the development environment below are only needed when changing the product.
+The owner starts and resumes with `./company`. The dashboard assets ship in the project. Node and the development environment below are only needed when changing the product.
+
+## Diagnostic commands
+
+`./company` uses the same installation, sample and workspace checks as the test suite. For debugging, `install` checks packaged assets, `try` runs only the disposable example, and `guide --phase N` shows a specific phase. `setup - --preview` is available for tests that must not save a proposal.
+
+All coding assistants use `setup -`. Use `./company` in place of `./company start`. Earlier development commands `assist codex`, `assist claude`, `propose` and `proposal-schema` are retired. For clients using setup MCP, `prepare_workspace` accepts the same payload, including `request`, `request_version` and `revision` for an existing request. It replaces `submit_proposal`. Customer protocols are unchanged.
 
 ## Run tests
 
@@ -43,7 +49,7 @@ After editing `PROMPT.txt`, the shared task catalog or the TypeScript source run
 | `language.py`, `providers.py`, `model_access.py` | Optional model routing and session budgets |
 | `api.py`, `owner.py`, `admin_auth.py`, `web/src`, `company_runtime/static` | Operator dashboard, local enrollment, sign-in and customer guide assets |
 | `verification.py`, `website.py`, `runtime_tests`, `tests`, `scripts`, `web/check.mjs` | Local verification, opt-in HTTPS comparisons and regression tests |
-| `checks` | Earlier independent protocol and product experiments |
+| `docs/research`, `checks` | Earlier product studies and independent experiments |
 
 Python module names after the launcher refer to `company_runtime/`. The source tree has no dependency on private test deployments. Keep production exports, secrets and database files out of the checkout or under a private, ignored data directory.
 
@@ -53,6 +59,6 @@ Each business uses a SQLite file under `$COMPANY_AGENT_HOME/workspaces/ID/`. The
 
 Stop all writers before copying an entire private data directory or restoring a backup. Keep private permissions when moving it. Verify the copy on an isolated host, check the selected business and test sign-in before switching traffic. A configuration export alone cannot recover the inbox, feeds or admin account. Never run two writers against independently restored copies of the same workspace.
 
-Follow the [software update procedure](maintenance.md#update-the-software). Test `./company install` and `./company -w ID verify` on a private copy before opening live data. Recheck the hosting plan before restarting services. The launcher checks the pinned lock on startup. A program that reports a newer database format must be upgraded before opening those workspaces.
+Follow the [software update procedure](maintenance.md#update-the-software). Test `./company` and `./company -w ID verify` on a private copy before opening live data. Recheck the hosting plan before restarting services. The launcher checks the pinned lock on startup. A program that reports a newer database format must be upgraded before opening those workspaces.
 
 To uninstall, remove any dedicated site routes, stop the customer and admin processes, stop model sessions and remove the installation's process supervisor entries. Preserve the private data directory before removing the checkout, its virtual environments or optional Node dependencies. Only erase business records and backups under the owner's retention policy.

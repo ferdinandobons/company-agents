@@ -35,10 +35,11 @@ class SetupTests(unittest.TestCase):
         run = subprocess.run([ROOT / 'company', 'prompt'], cwd=self.root, timeout=10,
                              text=True, capture_output=True, check=True)
         prompt = run.stdout.strip()
-        self.assertIn("> " + prompt + "\n", (ROOT / 'README.md').read_text())
+        self.assertIn("```text\n" + prompt + "\n```", (ROOT / 'README.md').read_text())
         self.assertTrue(prompt.startswith("Install and configure Company Agent"))
         self.assertLess(prompt.index("https://github.com/ferdinandobons/company-agent"), prompt.index("AGENTS.md"))
-        self.assertIn("./company guide", prompt)
+        self.assertEqual(prompt.count("./company"), 1)
+        self.assertIn("run ./company.", prompt)
         self.assertIn("privately", prompt)
         self.assertIn("business memories", prompt)
         self.assertIn("services and connections", prompt)

@@ -12,12 +12,10 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import firstRun from "../../PROMPT.txt";
-import prompts from "../../company_runtime/prompts.json";
 import templates from "../../company_runtime/templates.json";
 import { slug, type Capability, type Details, type Question } from "./api";
 
 export const setupPrompt = firstRun.trim();
-export const extendPrompt = prompts.extend;
 
 type Option = Question & { optional?: boolean };
 type Starter = {

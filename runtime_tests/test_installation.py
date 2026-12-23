@@ -38,17 +38,20 @@ class Installation(unittest.TestCase):
         instructions = (HOME / "AGENTS.md").read_text()
         for n, stage in enumerate(guidance.STAGES, 1):
             self.assertIn(f"## {n}. {stage['name']}", setup)
-            self.assertIn(f"{n}. **{stage['name']}.**", instructions)
+        for phrase in (
+            "inspect TOOL",
+            "setup -",
+            "admin plan",
+            "docs/maintenance.md",
+            "handoff --client",
+        ):
+            self.assertIn(phrase, instructions)
         for name in ("AGENTS.md", "CLAUDE.md"):
             rules = (HOME / name).read_text()
-            for phrase in (
-                "inspect TOOL",
-                "setup - --preview",
-                "admin plan",
-                "docs/maintenance.md",
-                "handoff --client",
-            ):
-                self.assertIn(phrase, rules)
+            self.assertIn("`./company`", rules)
+            self.assertIn("SETUP.md", rules)
+            self.assertNotIn("proposal-schema", rules)
+        self.assertIn("AGENTS.md", (HOME / "CLAUDE.md").read_text())
         self.assertIn("future changes", (HOME / "PROMPT.txt").read_text())
 
     def setUp(self):
@@ -139,7 +142,7 @@ class Installation(unittest.TestCase):
             self.assertNotIn("Other rules", json.dumps(plan))
             self.assertNotIn(str(self.root), json.dumps(plan))
             self.assertIn("studio.example", plan["instruction"])
-            self.assertIn("-w studio context", plan["instruction"])
+            self.assertIn("./company -w studio`", plan["instruction"])
             self.assertIn("docs/maintenance.md", plan["instruction"])
             with self.assertRaises(Problem):
                 handoff(self.store, client, **args, approval="not reviewed")
@@ -199,7 +202,12 @@ class Installation(unittest.TestCase):
         self.assertEqual(len(result["public_tools"]), 1)
         self.assertCountEqual(
             result["files"],
-            ["studio.example.nginx", "agent.studio.example.nginx", "company-studio-customer.service"],
+            [
+                "studio.example.nginx",
+                "agent.studio.example.nginx",
+                "company-studio-customer.service",
+                "selection.json",
+            ],
         )
         body = (self.root / "plan/company-studio-customer.service").read_text()
         self.assertIn('"--revision" "2"', body)
@@ -222,6 +230,88 @@ class Installation(unittest.TestCase):
             self.bundle(expose=False, folder="other")
         self.assertFalse((self.root / "other").exists())
 
+    def reuse(self, source="plan", *options):
+        flags = cli.parser().parse_args(
+            ["-w", "studio", "hosting", "--reuse", str(self.root / source), *options]
+        )
+        plan = hosting.plan(self.store, flags)
+        if not flags.bundle:
+            return plan
+        with patch.object(language, "endpoint", return_value=self.store.folder / "model.sock"):
+            return services.generate(self.store, plan, flags)
+
+    def test_reuse_keeps_public_scope_when_other_tools_are_added(self):
+        self.bundle("--poppy", "--poppy-client", "https://assistant.example/client", "--port", "9224")
+        previous = self.root / "plan"
+        initial = self.reuse()
+        self.assertEqual(initial["reused_revision"], 2)
+        first_files = {f.name: f.read_bytes() for f in previous.iterdir()}
+        changes = onboarding.setup(
+            self.store,
+            onboarding.Setup.model_validate(
+                {
+                    "domain": BASE["domain"],
+                    "revision": 2,
+                    "tasks": [
+                        {"template": "opening_hours", "answer": "Weekdays until 7 pm."},
+                        {"template": "locations", "answer": "West entrance."},
+                    ],
+                }
+            ),
+        )
+        self.assertEqual(self.reuse()["revision"], 2)
+        preparation.review(
+            self.store,
+            changes["request"],
+            preparation.Review(action="approve", version=changes["version"]),
+        )
+        new = self.root / "next"
+        result = self.reuse("plan", "--bundle", str(new))
+        self.assertEqual((result["reused_revision"], result["revision"]), (2, 3))
+        self.assertEqual(result["changed_service_files"], ["company-studio-customer.service"])
+        self.assertEqual([x["id"] for x in result["public_tools"]], ["opening_hours"])
+        self.assertFalse(result["published"])
+        settings = self.reuse("next")["selection_record"]
+        self.assertEqual(settings["selection"], initial["selection_record"]["selection"])
+        self.assertEqual(settings["selection"]["port"], 9224)
+        self.assertEqual(settings["selection"]["poppy_client"], ["https://assistant.example/client"])
+        self.assertEqual(first_files, {f.name: f.read_bytes() for f in previous.iterdir()})
+        self.assertNotIn("West entrance", (new / "selection.json").read_text())
+
+    def test_reuse_never_merges_overrides_or_accepts_a_changed_business_or_file(self):
+        self.bundle("--questions", "deepseek", "--limit", "3", "--key-source", "credential")
+        for flag, value in (
+            ("--expose", "leave_message"),
+            ("--port", "8124"),
+            ("--questions", "off"),
+            ("--limit", "5"),
+        ):
+            with self.assertRaises(Problem):
+                self.reuse("plan", flag, value)
+        self.assertEqual(self.reuse()["selection_record"]["selection"]["limit"], 3)
+        prior = self.store
+        self.store = Store("studio", self.root / "other")
+        new = onboarding.setup(
+            self.store,
+            onboarding.Setup.model_validate(
+                {"domain": "other.example", "tasks": [{"template": "opening_hours", "answer": "Daily."}]}
+            ),
+        )
+        preparation.review(
+            self.store, new["request"], preparation.Review(action="approve", version=new["version"])
+        )
+        with self.assertRaisesRegex(Problem, "this business"):
+            self.reuse()
+        self.store = prior
+        record = self.root / "plan" / "selection.json"
+        record.write_text(record.read_text().replace('"limit": 3', '"limit": 6'))
+        with self.assertRaisesRegex(Problem, "changed"):
+            self.reuse()
+        relocated = record.rename(self.root / "moved.json")
+        record.symlink_to(relocated)
+        with self.assertRaises(Problem):
+            self.reuse()
+
     def test_admin_local_and_remote_services_are_explicit(self):
         secret = secrets.token_urlsafe(25)
         owner.create(self.store, "owner@example.com", secret)
@@ -234,6 +324,10 @@ class Installation(unittest.TestCase):
         local = (self.root / "plan/company-studio-model.service").read_text()
         self.assertIn('"--model" "local/one"', local)
         self.assertNotIn("LoadCredential", local)
+        same = self.reuse("plan", "--bundle", str(self.root / "comparison"))
+        self.assertEqual(same["changed_service_files"], [])
+        self.assertEqual(same["cumulative_limit"], 3)
+        self.assertTrue(same["admin_included"])
         paid = ["--questions", "deepseek", "--limit", "1"]
         with self.assertRaises(Problem):
             self.bundle(*paid, "--key-source", "saved", folder="missing")

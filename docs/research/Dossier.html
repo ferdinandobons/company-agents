@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
-<title>Company Agent · Setup and product research</title>
+<title>Company Agent · Early product research</title>
 <style>*{box-sizing:border-box}
 :root{--ink:#172e29;--text:#253735;--mute:#5a6c64;--line:#d6dbd0;--paper:#fbfaf6;--warm:#f0ede2;--mint:#e6f0e9;--green:#006554;--deep:#113c35;--pale:#cbeaba;--copper:#94411e;--serif:Georgia,"Iowan Old Style",serif;--mono:ui-monospace,SFMono-Regular,Consolas,monospace;--top:68px;--anchor:90px}
 html{background:var(--paper);color:var(--text);-webkit-font-smoothing:antialiased;font-size:17px}
@@ -246,7 +246,7 @@ pre code{font:inherit;color:inherit;padding:0;background:transparent}
       </svg><span>Company Agent</span>
     </a>
     <nav aria-label="Contents" id="tabs">
-      <a href="#overview">Overview</a><a href="#setup">Setup</a><a href="#research">Research</a><a href="#review">Risks</a><a href="#pilot">Pilot</a><a href="#sources">Sources</a>
+      <a href="#overview">Overview</a><a href="#setup">Prototype</a><a href="#research">Research</a><a href="#review">Risks</a><a href="#pilot">Pilot</a><a href="#sources">Sources</a>
     </nav>
     <button id="print" type="button" class="print jsOnly" aria-label="Print all sections">
       <svg viewBox="0 0 24 24" width="17" height="17" stroke="currentColor" fill="none" stroke-width="1.7" aria-hidden="true"><path d="M5 17H2V7H22V17H19M6 7V2H18V7M6 13H18V22H6ZM17 10H20"/></svg> Print
@@ -258,11 +258,11 @@ pre code{font:inherit;color:inherit;padding:0;background:transparent}
   <div class="cover">
     <div class="bound splash">
       <div>
-        <div class="eyebrow"><span class="dot"></span> Setup and product research &nbsp; / &nbsp; 22 Dec 2026</div>
+        <div class="eyebrow"><span class="dot"></span> Early product research &nbsp; / &nbsp; 22 Dec 2026</div>
         <h1>Company<br><em>Agent</em></h1>
         <p>A project to build an open-source AI agent that businesses can run on their own systems to answer questions and handle requests from other agents.</p>
         <div class="actions">
-          <a class="major" href="#setup">Prepare a local draft <span>→</span></a>
+          <a class="major" href="../../README.md#set-up-your-business">Current setup <span>→</span></a>
           <a class="plain" href="#research">Read the research <span>→</span></a>
         </div>
       </div>
@@ -279,11 +279,11 @@ pre code{font:inherit;color:inherit;padding:0;background:transparent}
   </div>
   <div class="bound opening">
     <div class="verdict">
-      <div><div class="eyebrow">Current prototype</div><h2>What you can try today</h2></div>
+      <div><div class="eyebrow">First prototype</div><h2>What we tested</h2></div>
       <p>Use a domain name and sample files to prepare a configuration. Review which services the company could connect and check the draft locally. No account, API key, or public server is needed.</p>
     </div>
     <div class="directions">
-      <a href="#setup"><span class="eyebrow">01 &nbsp; Setup</span><h3>How do I configure it?</h3><p>Start with a domain. Add descriptions of the systems you want to use. Check the result before planning a deployment.</p><span class="accent">See the commands →</span></a>
+      <a href="#setup"><span class="eyebrow">01 &nbsp; Setup</span><h3>How did the prototype work?</h3><p>Start with a domain. Add descriptions of the systems you want to use. Check the result before planning a deployment.</p><span class="accent">See the commands →</span></a>
       <a href="#r06"><span class="eyebrow">02 &nbsp; Design</span><h3>What can the business control?</h3><p>Decide what each caller may ask for, which records the agent may use, and when a person must approve a change.</p><span class="accent">Review the design →</span></a>
       <a href="#r11"><span class="eyebrow">03 &nbsp; Evidence</span><h3>What have we tested?</h3><p>See how the local checks handle a repeated request, a lost reply, and a backup that predates a change.</p><span class="accent">Read the results →</span></a>
     </div>
@@ -307,7 +307,8 @@ pre code{font:inherit;color:inherit;padding:0;background:transparent}
 <section class="page bound book" id="setup">
       <aside class="guide"><nav aria-label="I · Setup"><a class="eyebrow" href="#setup">I · Setup</a><a href="#s01"><i>01</i>Coding assistant</a><a href="#s02"><i>02</i>Domain</a><a href="#s03"><i>03</i>Existing systems</a><a href="#s04"><i>04</i>Save and check</a><a href="#s05"><i>05</i>Live installation</a></nav>
       <label class="jump"><span>Chapters</span><select aria-label="Chapter, I · Setup"><option value="setup">Introduction</option><option value="s01">01 · Coding assistant</option><option value="s02">02 · Domain</option><option value="s03">03 · Existing systems</option><option value="s04">04 · Save and check</option><option value="s05">05 · Live installation</option></select></label></aside>
-      <article><header class="bookintro"><div class="eyebrow">I · Setup</div><h1>Prepare a local configuration</h1>
+      <article><header class="bookintro"><div class="eyebrow">I · Setup</div><h1>The original setup planner</h1>
+<p>This chapter records the early prototype. To install or manage a business, use the <a href="../../README.md#set-up-your-business">current setup request</a>.</p>
 <p>The setup tool creates a draft for one business. It can read a list of existing operations and prepare a preview of the public address. You can try it without servers, accounts, API keys, DNS changes, or a running model.</p>
 <p><strong>The tool stops after checking the draft.</strong> It cannot install a public service, grant access, or make changes to your business systems. The last section describes what a working installation would need.</p>
 </header>
@@ -316,7 +317,7 @@ pre code{font:inherit;color:inherit;padding:0;background:transparent}
 <p>Read SETUP.md. Prepare a local plan for Example Supply at company.example. Use the three files in examples as sample inputs. Tell me where other agents would find the business, what information would be public, what needs my decision, and what is missing. Save a draft and check it. Keep all operations disabled.</p>
 </blockquote>
 <p>With these files, the assistant should find five possible operations and leave all five disabled. It should tell you where it saved the draft and whether the check passed. You can ask for that explanation in your language. The same steps work from a terminal. You can close the coding assistant when setup is done.</p>
-<p><a href="https://learn.chatgpt.com/docs/agent-configuration/agents-md" target="_blank" rel="noopener noreferrer">Codex</a> and <a href="https://docs.grok.com/build/features/project-rules" target="_blank" rel="noopener noreferrer">Grok Build</a> support project instructions in <a href="AGENTS.md">AGENTS.md</a>. <a href="https://code.claude.com/docs/en/memory" target="_blank" rel="noopener noreferrer">Claude Code</a> can also use this file in supported versions and configurations. Asking the assistant to read this guide directly avoids relying on automatic file discovery.</p>
+<p><a href="https://learn.chatgpt.com/docs/agent-configuration/agents-md" target="_blank" rel="noopener noreferrer">Codex</a> and <a href="https://docs.grok.com/build/features/project-rules" target="_blank" rel="noopener noreferrer">Grok Build</a> support project instructions in <a href="../../AGENTS.md">AGENTS.md</a>. <a href="https://code.claude.com/docs/en/memory" target="_blank" rel="noopener noreferrer">Claude Code</a> can also use this file in supported versions and configurations. Asking the assistant to read this guide directly avoids relying on automatic file discovery.</p>
 </section><section class="chapter" id="s02"><h2><i>02</i>Start with the domain</h2><p>Run the following command from the project directory with Python 3.10 or later. Each command below also works on one line.</p>
 <pre><code class="language-sh">python3 -m company_agent plan company.example
 </code></pre>
@@ -360,17 +361,17 @@ pre code{font:inherit;color:inherit;padding:0;background:transparent}
 </thead>
 <tbody><tr>
 <td data-label="Available system">A business application with an API</td>
-<td data-label="What to provide for the preview">An <a href="https://spec.openapis.org/oas/latest.html" target="_blank" rel="noopener noreferrer">OpenAPI 3</a> JSON export with local path entries and unique operation IDs. See <a href="examples/catalog.openapi.json">catalog example</a>.</td>
+<td data-label="What to provide for the preview">An <a href="https://spec.openapis.org/oas/latest.html" target="_blank" rel="noopener noreferrer">OpenAPI 3</a> JSON export with local path entries and unique operation IDs. See <a href="../../examples/catalog.openapi.json">catalog example</a>.</td>
 <td data-label="What still needs work">Connect the API, verify who can act on which record, and test its responses.</td>
 </tr>
 <tr>
 <td data-label="Available system">An MCP server</td>
-<td data-label="What to provide for the preview">A complete saved <a href="https://modelcontextprotocol.io/specification/latest/server/tools" target="_blank" rel="noopener noreferrer">tools/list</a> result, combining pages if needed. See <a href="examples/logistics.mcp.json">logistics example</a>.</td>
+<td data-label="What to provide for the preview">A complete saved <a href="https://modelcontextprotocol.io/specification/latest/server/tools" target="_blank" rel="noopener noreferrer">tools/list</a> result, combining pages if needed. See <a href="../../examples/logistics.mcp.json">logistics example</a>.</td>
 <td data-label="What still needs work">Check the account, permissions, tool behavior, and error handling.</td>
 </tr>
 <tr>
 <td data-label="Available system">A custom database</td>
-<td data-label="What to provide for the preview">An inventory of approved views and their column names. See <a href="examples/billing.views.json">billing example</a>. This small JSON format is local to the planner.</td>
+<td data-label="What to provide for the preview">An inventory of approved views and their column names. See <a href="../../examples/billing.views.json">billing example</a>. This small JSON format is local to the planner.</td>
 <td data-label="What still needs work">A developer confirms what the fields mean, how to restrict access, and which business service can make changes.</td>
 </tr>
 <tr>
@@ -1055,14 +1056,14 @@ python3 -m company_agent doctor \
   </section>
 
 <p>For a possible managed service, 100 installations at EUR 49 would generate EUR 4,900 in monthly revenue before costs. A provider with EUR 9 in monthly costs per installation, EUR 30 hourly support costs, and a 60% target contribution margin would have about 21 minutes of support available per customer. This scenario applies only to a paid service. It does not assume free help for businesses running the software themselves.</p>
-</section><section class="chapter" id="r11"><h2><i>11</i>What we tested locally</h2><p>The <a href="checks/README.md">test files and instructions</a> use synthetic data. They do not measure performance on a real model or service.</p>
+</section><section class="chapter" id="r11"><h2><i>11</i>What we tested locally</h2><p>The <a href="../../checks/README.md">test files and instructions</a> use synthetic data. They do not measure performance on a real model or service.</p>
 <h3>Preparing a configuration</h3>
 <p>The <a href="#setup">setup planner</a> takes a domain and optional descriptions of business systems. With a catalog API, a list of logistics tools, and a billing view, it found five possible operations and enabled none. We checked four discovery previews against the bundled schema, including an installation where the service runs on a subdomain. The checks cover the proposed addresses and document format only. They leave DNS, authentication, deployment, model inference, and live integrations untested.</p>
 <h3>Checking the message format</h3>
-<p>We checked the identity of twelve <a href="https://github.com/personal-agent-protocol/personal-agent-protocol/tree/main/skills/implement-personal-agent-protocol/schemas" target="_blank" rel="noopener noreferrer">upstream JSON schemas</a> and used Ajv to validate sample messages. The <a href="checks/poppy.json">single-agent file</a>, a <a href="checks/two-entries.json">two-entry control</a>, <a href="checks/messages.json">six messages</a>, a <a href="checks/tasks.json">task response</a>, and <a href="checks/feedback.json">feedback</a> passed. The two-entry example tests a protocol option outside our product design.</p>
-<p>Nine malformed examples failed as expected. Three important counterexamples passed the schema even though they referred to the wrong revision, supplied empty business terms, or included a private reference in a report. Application logic has to handle those cases. All <a href="checks/schema-results.json">22 outcomes</a> matched expectations. We did not run the <a href="https://github.com/personal-agent-protocol/personal-agent-protocol/blob/main/skills/implement-personal-agent-protocol/validate/README.md" target="_blank" rel="noopener noreferrer">live service validator</a>.</p>
+<p>We checked the identity of twelve <a href="https://github.com/personal-agent-protocol/personal-agent-protocol/tree/main/skills/implement-personal-agent-protocol/schemas" target="_blank" rel="noopener noreferrer">upstream JSON schemas</a> and used Ajv to validate sample messages. The <a href="../../checks/poppy.json">single-agent file</a>, a <a href="../../checks/two-entries.json">two-entry control</a>, <a href="../../checks/messages.json">six messages</a>, a <a href="../../checks/tasks.json">task response</a>, and <a href="../../checks/feedback.json">feedback</a> passed. The two-entry example tests a protocol option outside our product design.</p>
+<p>Nine malformed examples failed as expected. Three important counterexamples passed the schema even though they referred to the wrong revision, supplied empty business terms, or included a private reference in a report. Application logic has to handle those cases. All <a href="../../checks/schema-results.json">22 outcomes</a> matched expectations. We did not run the <a href="https://github.com/personal-agent-protocol/personal-agent-protocol/blob/main/skills/implement-personal-agent-protocol/validate/README.md" target="_blank" rel="noopener noreferrer">live service validator</a>.</p>
 <h3>Checking what happened after a change</h3>
-<p><a href="checks/case.py">The local simulation</a> uses two SQLite databases to represent a case record and a business system. Here are selected results from <a href="checks/case-results.json">21 observations</a>.</p>
+<p><a href="../../checks/case.py">The local simulation</a> uses two SQLite databases to represent a case record and a business system. Here are selected results from <a href="../../checks/case-results.json">21 observations</a>.</p>
 <table>
 <thead>
 <tr>
@@ -1104,7 +1105,7 @@ python3 -m company_agent doctor \
 </tbody></table>
 <p>These failures were deliberately simulated. A correct local log cannot guarantee a single effect after it has been lost, particularly when the business software cannot recognize a repeated request.</p>
 <h3>Comparing a fixed list with an agent</h3>
-<p><a href="checks/offers.py">A small filter</a> evaluated four rental offers against 96 synthetic customer profiles. Full access to the constraints and a private filter over the same list both found an option for 69 profiles. The best fixed set of three offers covered 68. The <a href="#review">critical review</a> explains why this result follows from the design. Improving the other 27 cases would require a new feasible option or a change the customer accepts.</p>
+<p><a href="../../checks/offers.py">A small filter</a> evaluated four rental offers against 96 synthetic customer profiles. Full access to the constraints and a private filter over the same list both found an option for 69 profiles. The best fixed set of three offers covered 68. The <a href="#review">critical review</a> explains why this result follows from the design. Improving the other 27 cases would require a new feasible option or a change the customer accepts.</p>
 </section><section class="chapter" id="r12"><h2><i>12</i>How to test the product</h2><p>The first test should be small enough to explain. The next one must check whether the same company agent can take on a second role without changing how customers reach it.</p>
 <table>
 <thead>
@@ -1351,7 +1352,7 @@ python3 -m company_agent doctor \
     <button class="restore" type="button" id="offerReset">Reset</button>
   </section>
 
-<p>The <a href="checks/README.md">reproducible calculation</a> examines every nonempty subset. It gives the supplier an advantage by choosing the best fixed menu of each size with knowledge of the entire grid.</p>
+<p>The <a href="../../checks/README.md">reproducible calculation</a> examines every nonempty subset. It gives the supplier an advantage by choosing the best fixed menu of each size with knowledge of the entire grid.</p>
 <table>
 <thead>
 <tr>
@@ -1796,7 +1797,7 @@ python3 -m company_agent doctor \
 <p>Pause affected writes on the first improper access, duplicate effect, unauthorized action or false confirmation. Verify the outcome before resuming. A small incident-free sample cannot establish safety.</p>
 <p>Seek at least 30% less combined effort per verified correct outcome, positive buyer value, no observed decline in correctness and no increase in recontacts. Expand the study when variation or rare events make conclusions uncertain. Keep R if B adds no value. Disable initiative if C fails to improve on B.</p>
 <p>Require an independent second installation from documentation without custom code before claiming repeatability. Require real, independently authorized clients before claiming interoperability. Report spontaneous demand separately. For recurring assistance, seek two paying customers, one renewal on known terms and measured positive contribution. A decision about hosting requires separate evidence.</p>
-<p>See the <a href="#research">research</a>, <a href="#review">challenges to the proposal</a> and <a href="checks/README.md">local checks</a> for alternatives, assumptions and the limits of simulation.</p>
+<p>See the <a href="#research">research</a>, <a href="#review">challenges to the proposal</a> and <a href="../../checks/README.md">local checks</a> for alternatives, assumptions and the limits of simulation.</p>
 </section>
       <div class="continue"><a href="#pilot">Back to the start ↑</a><a href="#sources">Browse sources →</a></div>
       </article></section>
@@ -1805,7 +1806,7 @@ python3 -m company_agent doctor \
   <h1>Sources and files</h1>
   <p>The index lists the links used in each section. Different links can point to the same document. The count represents distinct addresses, including specific sections of a page.</p>
   <div class="toolLinks">
-    <a href="Sources.csv" download>Source list ↓</a><a href="SETUP.md">Setup guide</a><a href="Research.md">Research</a><a href="Challenges.md">Critical review</a><a href="Pilot.md">Field test plan</a><a href="checks/README.md">Local checks</a><a href="Pilot-log.csv" download>Case log ↓</a><a href="Access-log.csv" download>Access log ↓</a>
+    <a href="Sources.csv" download>Source list ↓</a><a href="../../SETUP.md">Setup guide</a><a href="Research.md">Research</a><a href="Challenges.md">Critical review</a><a href="Pilot.md">Field test plan</a><a href="../../checks/README.md">Local checks</a><a href="Pilot-log.csv" download>Case log ↓</a><a href="Access-log.csv" download>Access log ↓</a>
   </div>
   <p class="note">You can read this page and try the examples offline. To use the local files, keep the full project folder together. External links open the original sources.</p>
   <div class="lookup jsOnly">

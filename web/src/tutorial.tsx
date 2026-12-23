@@ -72,7 +72,7 @@ const examples = [
 const steps = [
   {
     title: "Choose a task",
-    text: "Tell Codex or Claude Code what people should be able to do, or pick a template here. Try an example below.",
+    text: "Tell your coding assistant what customers should be able to do. Try an example below.",
   },
   {
     title: "Check the details",

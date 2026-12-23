@@ -271,7 +271,7 @@ def build(
     @app.get("/api/{key}/briefs/{identity}")
     def brief(key: str, identity: str) -> Json:
         item = preparation.details(store(key), identity)
-        return {**item, "prompt": assistant.prompt(key, identity), "assistant": assistant.entry(key)}
+        return {**item, "prompt": assistant.prompt(key, identity)}
 
     @app.post("/api/{key}/briefs/{identity}")
     async def review(key: str, identity: str, request: Request) -> Json:

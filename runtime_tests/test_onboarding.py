@@ -41,21 +41,15 @@ class SetupFlow(unittest.TestCase):
     def test_assistants_use_company_context_without_approving_suggestions(self):
         new = onboarding.workspace(self.store)
         self.assertIn("business memories", new["guidance"])
-        for client in ("claude", "codex"):
-            start = assistant.command(client, self.store.key)[-1]
-            self.assertIn(new["guidance"], start)
-            self.assertIn("Test only the services I choose", start)
+        self.assertIn("business memories", (HOME / "PROMPT.txt").read_text())
         self.assertFalse(self.store.folder.exists())
         proposal = self.prepare({**BUSINESS, "tasks": [HOURS]})
         key = proposal["request"]
-        for prompt in (
-            assistant.prompt(self.store.key, key),
-            assistant.command("claude", self.store.key, key)[-1],
-            assistant.command("codex", self.store.key, key)[-1],
-        ):
-            self.assertIn(key, prompt)
-            self.assertIn("business memories", prompt)
-            self.assertIn("separately", prompt)
+        prompt = assistant.prompt(self.store.key, key)
+        self.assertIn("brief " + key, prompt)
+        self.assertIn("business memories", prompt)
+        self.assertIn("separately", prompt)
+        self.assertNotIn("setup-mcp", prompt)
         self.assertEqual(proposal["planned"], ["opening_hours"])
         self.assertEqual(onboarding.status(self.store)["customer_tools"], [])
 
@@ -77,6 +71,37 @@ class SetupFlow(unittest.TestCase):
         )
         self.assertNotIn("hello@company.example", str(missing))
         self.assertFalse(self.store.folder.exists())
+
+    def test_existing_request_and_direct_changes_share_one_review(self):
+        created = self.prepare(BUSINESS)
+        job = preparation.request(self.store, preparation.Brief(text="Please add hours."))
+        form = {
+            **BUSINESS,
+            "revision": created["revision"],
+            "request": job["id"],
+            "request_version": job["version"],
+            "tasks": [HOURS],
+        }
+        for field in ("revision", "request", "request_version"):
+            with self.assertRaises(ValidationError):
+                self.prepare({k: v for k, v in form.items() if k != field})
+        with self.assertRaises(Problem):
+            self.prepare({**form, "request_version": job["version"] + 1})
+        trial = self.prepare({**form, "preview": True})
+        self.assertEqual(preparation.details(self.store, job["id"])["status"], "waiting")
+        saved = self.prepare(form)
+        self.assertEqual(saved["reports"], trial["reports"])
+        self.assertEqual(saved["request"], job["id"])
+        self.assertEqual(saved["proposed"][0]["answer"], HOURS["answer"])
+        self.assertEqual(saved["active_changes"], 0)
+        with self.assertRaises(Problem):
+            self.prepare(form)
+        self.assertEqual(len(preparation.listing(self.store)), 1)
+        self.assertEqual(onboarding.status(self.store)["customer_tools"], [])
+        preparation.review(
+            self.store, job["id"], preparation.Review(action="approve", version=saved["version"])
+        )
+        self.assertEqual(onboarding.status(self.store)["customer_tools"], ["opening_hours"])
 
     def test_repeated_request_preserves_one_pending_review(self):
         proposal = self.prepare(START)
@@ -193,7 +218,10 @@ class SetupFlow(unittest.TestCase):
         preparation.review(
             self.store, other["request"], preparation.Review(action="approve", version=other["version"])
         )
-        self.assertTrue(onboarding.review(self.store, before["request"])["outdated"])
+        stale = onboarding.review(self.store, before["request"])
+        self.assertTrue(stale["outdated"])
+        self.assertNotIn("after_approval", stale)
+        self.assertIn("retest " + before["request"], stale["next"])
         with self.assertRaises(Problem):
             preparation.review(
                 self.store,
@@ -257,10 +285,6 @@ class CodingSession(unittest.TestCase):
 
     def test_end_to_end_without_a_dashboard(self):
         self.assertEqual(self.tool("context")["status"], "new")
-        for client in ("codex", "claude"):
-            preview = self.tool("assist", client, "--preview")
-            self.assertFalse(preview["launched"])
-            self.assertIn("setup-mcp", preview["command"])
         missing = self.tool("setup", "-", body={**BUSINESS, "tasks": [{"template": "opening_hours"}]})
         self.assertEqual(missing["status"], "needs_input")
         prepared = self.tool("setup", "-", body=START)
@@ -270,7 +294,12 @@ class CodingSession(unittest.TestCase):
         self.tool("decide", prepared["request"], "approve", "--version", "1", code=2)
         self.assertEqual(self.tool("tools"), [])
         decision = ["decide", prepared["request"], "approve", "--version", str(review["version"])]
-        self.assertEqual(self.tool(*decision)["status"], "approved")
+        self.assertEqual(prepared["after_approval"], "./company -w north " + " ".join(decision))
+        self.assertEqual(review["after_approval"], prepared["after_approval"])
+        activated = self.tool(*decision)
+        self.assertEqual(activated["status"], "approved")
+        self.assertEqual(activated["next"], "./company -w north verify")
+        self.assertEqual(activated["external_access"], "unverified")
         self.tool(*decision, code=2)
         self.assertEqual(self.tool("setup", "-", body=START)["status"], "unchanged")
         self.assertEqual(self.tool("test", "opening_hours")["text"], HOURS["answer"])

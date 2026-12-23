@@ -13,7 +13,7 @@ Run `./company templates` to see the fields. Start with about the business, cont
 
 ## A custom request
 
-Use `./company -w studio-example setup - --preview` and supply this object on standard input. A coding assistant can write the JSON for you. The preview should show a successful example. Remove `--preview` to save a proposal, then [review the exact version](../SETUP.md#5-review-and-activation).
+Use `./company -w studio-example setup -` and supply this object on standard input. A coding assistant can write the JSON for you. Check the example in the returned proposal, then [review the exact version](../SETUP.md#5-review-and-activation).
 
 ```json
 {

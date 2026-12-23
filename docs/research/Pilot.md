@@ -118,4 +118,4 @@ Seek at least 30% less combined effort per verified correct outcome, positive bu
 
 Require an independent second installation from documentation without custom code before claiming repeatability. Require real, independently authorized clients before claiming interoperability. Report spontaneous demand separately. For recurring assistance, seek two paying customers, one renewal on known terms and measured positive contribution. A decision about hosting requires separate evidence.
 
-See the [research](Research.md), [challenges to the proposal](Challenges.md) and [local checks](checks/README.md) for alternatives, assumptions and the limits of simulation.
+See the [research](Research.md), [challenges to the proposal](Challenges.md) and [local checks](../../checks/README.md) for alternatives, assumptions and the limits of simulation.

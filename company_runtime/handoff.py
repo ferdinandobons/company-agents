@@ -28,8 +28,8 @@ def note(store: Store, location: str | None) -> str:
     return (
         f"<!-- company-agent:{store.key} -->\n"
         f"### Company Agent for {domain}\n\n"
-        f"For hours, contacts or services, check the existing installation{place} with `./company -w {store.key} context`. "
-        "Confirm the domain, preview with `setup - --preview`, get approval and verify locally and online. "
+        f"For hours, contacts or services, check the existing installation{place} with `./company -w {store.key}`. "
+        "Confirm the domain, prepare a tested change with `setup -`, get approval and verify locally and online. "
         "Use `admin plan` for sign-in. Keep secrets private. "
         f"For connections or upgrades follow `docs/maintenance.md` or the [repository guide]({GUIDE}).\n"
         f"<!-- /company-agent:{store.key} -->"

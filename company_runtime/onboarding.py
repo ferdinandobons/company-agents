@@ -88,11 +88,19 @@ class Setup(Model):
     name: BusinessName | None = None
     runtime_host: Host | None = None
     revision: int | None = Field(default=None, ge=1)
+    request: preparation.BriefId | None = None
+    request_version: int | None = Field(default=None, ge=1)
     tasks: list[Task | preparation.Change] = Field(default_factory=list, max_length=8)
     preview: bool = False
 
     @model_validator(mode="after")
     def unique(self) -> Self:
+        if (self.request is None) != (self.request_version is None) or (
+            self.request is not None and (self.revision is None or not self.tasks)
+        ):
+            raise ValueError(
+                "For an existing request include its ID, request_version, current revision and tasks."
+            )
         names = {task.template if isinstance(task, Task) else task.capability.id for task in self.tasks}
         if len(names) != len(self.tasks):
             raise ValueError("Use a template or custom capability once per proposal.")
@@ -188,6 +196,17 @@ def status(store: Store) -> Json:
 def review(store: Store, request: str) -> Json:
     job = preparation.details(store, request)
     current = store.read()
+    prefix = f"./company -w {store.key} "
+    steps: Json = {}
+    if job["status"] == "review":
+        version = job["version"]
+        if job["outdated"]:
+            steps["next"] = f"{prefix}retest {request} --version {version}"
+        else:
+            steps["next"] = (
+                "Show this version, proposed tools and test results. Agree on any live restart. Wait for the owner's approval."
+            )
+            steps["after_approval"] = f"{prefix}decide {request} approve --version {version}"
     return {
         "workspace": store.key,
         "business": current.config.business.model_dump(),
@@ -200,6 +219,7 @@ def review(store: Store, request: str) -> Json:
         "dialogue": job["dialogue"],
         "feedback": job["feedback"],
         "published": False,
+        **steps,
     }
 
 
@@ -222,6 +242,10 @@ def setup(store: Store, form: Setup) -> Json:
         )
     if form.revision is not None and (not current or current.revision != form.revision):
         raise Problem("Read the current workspace revision before preparing changes.", 409)
+    if form.request is not None:
+        job = preparation.details(store, form.request)
+        if job["status"] != "waiting" or job["version"] != form.request_version:
+            raise Problem("This request changed. Read the current request before continuing.", 409)
     changes = []
     questions = []
     skipped = []
@@ -302,9 +326,26 @@ def setup(store: Store, form: Setup) -> Json:
         return {
             **response,
             "status": "unchanged" if active or existing else "empty",
-            "next": f"./company -w {store.key} " + ("tools" if active else "templates"),
+            "next": (
+                f"The tools already match. Show the current result and ask whether to dismiss request {form.request}."
+                if form.request
+                else f"./company -w {store.key} " + ("tools" if active else "templates")
+            ),
         }
-    key = preparation.prepare_changes(store, current.revision, changes)
+    if form.request is not None and form.request_version is not None:
+        key = form.request
+        preparation.propose(
+            store,
+            preparation.Proposal(
+                request=key,
+                request_version=form.request_version,
+                revision=current.revision,
+                summary=preparation.change_summary(changes),
+                changes=changes,
+            ),
+        )
+    else:
+        key = preparation.prepare_changes(store, current.revision, changes)
     evidence = review(store, key)
     package = evidence["proposal"]
     return {
@@ -314,5 +355,7 @@ def setup(store: Store, form: Setup) -> Json:
         "version": evidence["version"],
         "outdated": evidence["outdated"],
         "reports": package["reports"] if package else [],
-        "next": f"./company -w {store.key} review {key}",
+        "proposed": [change["capability"] for change in package["plan"]["changes"]] if package else [],
+        "next": evidence.get("next", f"./company -w {store.key} review {key}"),
+        **({"after_approval": evidence["after_approval"]} if "after_approval" in evidence else {}),
     }

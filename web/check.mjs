@@ -130,10 +130,11 @@ async function setup() {
   await p.reload();
   await heading(p, "Agent setup").waitFor();
   assert.equal(await modal.count(), 0);
+  await check(p, "new-request");
   await p.setViewportSize({ width: 390, height: 740 });
   await p.locator("#brief").fill("Let customers check stock and request a quote.");
-  await button(p, "Check stock template").waitFor();
-  await button(p, "Quotes template").waitFor();
+  await p.locator(".suggestions").getByText("Check stock", { exact: true }).waitFor();
+  await p.locator(".suggestions").getByText("Quotes", { exact: true }).waitFor();
   await p.waitForFunction(
     () => {
       const action = document.querySelector(".prompt-box .primary").getBoundingClientRect();
@@ -144,13 +145,35 @@ async function setup() {
   );
   await check(p, "setup");
   await p.locator("#brief").fill("What is your email address?");
-  await button(p, "Contact details template").waitFor();
+  await p.locator(".suggestions").getByText("Contact details", { exact: true }).waitFor();
   await p.locator("#brief").fill("");
   await button(p, "Leave a message").click();
-  await button(modal, "Test and review").click();
-  await heading(modal, "Review and enable").waitFor();
+  assert.match(await p.locator("#brief").inputValue(), /message/i);
+  await button(p, "Create request").click();
+  await heading(modal, "Continue with your assistant").waitFor();
+  await check(p, "assistant-request");
+  assert.equal(await modal.getByRole("button", { name: "Claude Code" }).count(), 0);
+  await modal.getByText("Read instructions", { exact: true }).click();
+  const instructions = await modal.locator(".handoff pre").innerText();
+  const w = ["-w", "workshop"];
+  const pending = run([...w, "briefs"]);
+  assert.equal(pending.length, 1);
+  assert(instructions.includes("./company -w workshop brief " + pending[0].id));
+  const context = run([...w, "brief", pending[0].id]);
+  const proposal = run([...w, "setup", "-"], {
+    domain: context.business.domain,
+    revision: context.revision,
+    request: context.request.id,
+    request_version: context.request.version,
+    tasks: [{ template: "leave_message" }],
+  });
+  assert.equal(proposal.request, pending[0].id);
+  assert.equal(run([...w, "briefs"]).length, 1);
+  assert.deepEqual(run([...w, "tools"]), []);
+  await heading(modal, "Review proposal").waitFor({ timeout: 15000 });
   await check(p, "review");
-  await button(modal, "Enable locally").click();
+  await button(modal, "Approve and enable").click();
+  await button(modal, "Confirm and enable").click();
   await modal.waitFor({ state: "hidden" });
   await check(p, "capabilities");
   assert.deepEqual(run(["status"]).customer_tools, ["leave_message", "request_status"]);

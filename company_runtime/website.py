@@ -67,8 +67,9 @@ def admin(store: Store) -> Json:
     }
 
 
-def customer(store: Store, args: Namespace) -> Json:
-    plan = hosting.plan(store, args)
+def customer(store: Store, flags: Namespace) -> Json:
+    plan = hosting.plan(store, flags)
+    args = hosting.SavedSelection.model_validate(plan["selection_record"]).selection
     snapshot = store.read()
     scope = Exposure.select(snapshot, args.expose, args.accept_requests, args.questions)
     business = snapshot.config.business

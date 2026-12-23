@@ -1,13 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
-  Check,
   ChevronDown,
   CircleCheck,
-  Copy,
   FileCheck2,
   MessageSquarePlus,
-  Plus,
   RefreshCw,
   ShieldCheck,
   Terminal,
@@ -17,7 +14,7 @@ import { Alert, Field, Glyph, JsonView, Modal, Snippet, types } from "./ui";
 import { AccessButton } from "./access";
 import { AgentButton } from "./ask";
 import { StarterOptions } from "./guided";
-import { existingTool, extendPrompt, matchingStarters } from "./starters";
+import { existingTool, matchingStarters } from "./starters";
 
 type Brief = {
   tools?: string[];
@@ -44,7 +41,6 @@ type Job = Brief & {
   outdated: boolean;
   dialogue: { role: "operator" | "assistant"; text: string; choices: string[] }[];
   prompt: string;
-  assistant: object;
   proposal: null | {
     plan: { summary: string; revision: number; changes: { capability: Capability }[] };
     reports: Report[];
@@ -57,112 +53,19 @@ const labels = {
   approved: "Approved",
   dismissed: "Dismissed",
 };
-function Handoff({ job, actions: a }: { job: Job; actions: Actions }) {
-  const [client, setClient] = useState<"Codex" | "Claude Code" | "Other">("Codex");
-  const [copied, setCopied] = useState(false);
-  const [manual, setManual] = useState(false);
-  const command =
-    "./company -w " +
-    a.details.workspace +
-    " assist " +
-    (client === "Codex" ? "codex" : "claude") +
-    " " +
-    job.id;
+function Handoff({ job }: { job: Job }) {
   return (
     <div className="stack handoff">
-      <h3>Choose an assistant</h3>
-      <div className="tabs" role="group" aria-label="Coding assistant">
-        {(["Codex", "Claude Code", "Other"] as const).map((item) => (
-          <button key={item} aria-pressed={client === item} onClick={() => setClient(item)}>
-            {item}
-          </button>
-        ))}
-      </div>
-      <div className="stack">
-        <p>
-          Paste into {client === "Other" ? "your assistant" : client} with this project open. Nothing is sent
-          automatically.
-        </p>
-        <button
-          className="primary full"
-          onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(job.prompt);
-              setCopied(true);
-            } catch {
-              setManual(true);
-            }
-          }}
-        >
-          {copied ? <Check size={16} /> : <Copy size={16} />}
-          {copied ? "Instructions copied" : "Copy instructions"}
-        </button>
-        {manual && <Snippet code={job.prompt} />}
-      </div>
-      <details className="json">
-        <summary>
-          Read instructions
-          <ChevronDown size={15} />
-        </summary>
-        <p>{job.prompt}</p>
-      </details>
-      {client !== "Other" && (
-        <details className="json">
-          <summary>
-            <Terminal size={15} />
-            Open a terminal session
-            <ChevronDown size={15} />
-          </summary>
-          <p>Run from the project folder. {client} usage charges may apply.</p>
-          <Snippet code={command} />
-        </details>
-      )}
-      <JsonView
-        title="Setup server for MCP clients"
-        value={{ mcpServers: { company_setup: job.assistant } }}
-      />
+      <h3>Continue with your assistant</h3>
+      <p>
+        Paste these instructions into your project conversation. Your assistant will bring back a tested
+        change for you to review.
+      </p>
+      <Snippet primary code={job.prompt} label="Copy instructions" />
     </div>
   );
 }
 
-function Conversation({ actions: a, close }: { actions: Actions; close: () => void }) {
-  const [client, setClient] = useState<"codex" | "claude">("codex");
-  const key = a.details.workspace;
-  const instructions =
-    "Follow AGENTS.md for workspace " +
-    key +
-    ". " +
-    extendPrompt +
-    " Show the tests here. Wait for my approval of that exact version, then apply it locally and verify the customer tools.";
-  return (
-    <Modal
-      title="Use a coding assistant"
-      subtitle={"Workspace · " + a.details.config.business.name}
-      close={close}
-    >
-      <div className="modal-body stack">
-        <h3>Existing conversation</h3>
-        <p>Paste this with the project open. Add your goal.</p>
-        <Snippet code={instructions} label="Copy instructions" />
-        <h3>New session</h3>
-        <p>Run from the project folder to connect the setup tools.</p>
-        <div className="tabs" role="group" aria-label="Coding assistant">
-          <button aria-pressed={client === "codex"} onClick={() => setClient("codex")}>
-            Codex
-          </button>
-          <button aria-pressed={client === "claude"} onClick={() => setClient("claude")}>
-            Claude Code
-          </button>
-        </div>
-        <Snippet code={"./company -w " + key + " assist " + client} />
-        <small>Your assistant’s permissions and usage charges apply.</small>
-      </div>
-      <div className="modal-foot">
-        <button onClick={close}>Done</button>
-      </div>
-    </Modal>
-  );
-}
 function Evidence({ job }: { job: Job }) {
   const pack = job.proposal!;
   return (
@@ -380,20 +283,7 @@ function RequestModal({
             </div>
           )}
           {job.proposal && <Evidence job={job} />}
-          {waiting &&
-            (job.origin === "assistant" || job.feedback || job.dialogue.length > 0 ? (
-              <>
-                <p>Resume your assistant to continue this request.</p>
-                <details className="json">
-                  <summary>
-                    Continue in another session <ChevronDown size={16} />
-                  </summary>
-                  <Handoff job={job} actions={a} />
-                </details>
-              </>
-            ) : (
-              <Handoff job={job} actions={a} />
-            ))}
+          {waiting && <Handoff job={job} />}
           {job.applied_revision && <p>Saved in version {job.applied_revision}.</p>}
         </div>
       )}
@@ -458,13 +348,12 @@ function RequestModal({
   );
 }
 
-type SetupProps = { actions: Actions; manual: () => void; text: string; setText: (value: string) => void };
-export function Setup({ actions: a, manual, text, setText }: SetupProps) {
+type SetupProps = { actions: Actions; text: string; setText: (value: string) => void };
+export function Setup({ actions: a, text, setText }: SetupProps) {
   const [ready, setReady] = useState<Capability[]>([]);
   const [items, setItems] = useState<Brief[]>([]);
   const [job, setJob] = useState<Job>();
   const [busy, setBusy] = useState(false);
-  const [showAssistant, setShowAssistant] = useState(false);
   const lastRead = useRef(0);
   const promptBox = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<unknown>();
@@ -538,7 +427,6 @@ export function Setup({ actions: a, manual, text, setText }: SetupProps) {
   useEffect(() => {
     if (suggestionCount && promptBox.current?.contains(document.activeElement)) revealPrompt();
   }, [suggestionCount]);
-  const first = !a.details.config.capabilities.length;
   const refresh = (
     <button
       className="ghost compact"
@@ -633,13 +521,11 @@ export function Setup({ actions: a, manual, text, setText }: SetupProps) {
           void submit();
         }}
       >
-        <div>
-          <h2>{first ? "Add your first capability" : "What should your agent do?"}</h2>
-          <p>Choose a template to set up and test a task here.</p>
-        </div>
-        <StarterOptions actions={a} />
         <div className="custom-task">
-          <label htmlFor="brief">Or describe a task for your assistant</label>
+          <h2>
+            <label htmlFor="brief">What should your agent do?</label>
+          </h2>
+          <p>Describe a change for your coding assistant. Review the result before enabling it.</p>
           <div className="prompt-box" ref={promptBox}>
             <textarea
               maxLength={1600}
@@ -657,19 +543,11 @@ export function Setup({ actions: a, manual, text, setText }: SetupProps) {
                 suggestions.map((suggested) => {
                   const existing = existingTool(suggested, a.details);
                   return (
-                    <button
-                      key={suggested.id}
-                      type="button"
-                      className="compact"
-                      aria-label={existing ? "Open " + existing.name : suggested.label + " template"}
-                      onClick={() =>
-                        existing ? a.navigate("Capabilities", existing.id) : a.addCapability(suggested)
-                      }
-                    >
+                    <span key={suggested.id}>
                       <suggested.icon size={15} />
-                      {existing ? "Open " + existing.name : suggested.label}
-                      <ArrowRight size={14} />
-                    </button>
+                      {suggested.label}
+                      {existing ? " · Update" : ""}
+                    </span>
                   );
                 })}
             </div>
@@ -682,17 +560,17 @@ export function Setup({ actions: a, manual, text, setText }: SetupProps) {
             </div>
           </div>
         </div>
+        {!text.trim() && (
+          <StarterOptions
+            choose={(prompt) => {
+              setText(prompt);
+              promptBox.current?.querySelector("textarea")?.focus();
+            }}
+          />
+        )}
       </form>
       <Alert error={error} />
       <div className="setup-links">
-        <button onClick={() => setShowAssistant(true)}>
-          <Terminal size={16} />
-          Use an assistant
-        </button>
-        <button onClick={manual}>
-          <Plus size={16} />
-          Add manually
-        </button>
         <AccessButton actions={a} />
       </div>
       {waiting.length > 0 && (
@@ -722,7 +600,6 @@ export function Setup({ actions: a, manual, text, setText }: SetupProps) {
           approved={setReady}
         />
       )}
-      {showAssistant && <Conversation actions={a} close={() => setShowAssistant(false)} />}
     </div>
   );
 }

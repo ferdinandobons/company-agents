@@ -27,25 +27,21 @@ export function Steps({ step, labels }: { step: number; labels: string[] }) {
   );
 }
 
-export function StarterOptions({ actions }: { actions: Actions }) {
-  const option = (item: Starter) => {
-    const existing = existingTool(item, actions.details);
-    return (
-      <button key={item.id} type="button" onClick={() => actions.addCapability(item)}>
-        <item.icon size={18} />
-        <span>{item.label}</span>
-        {existing && <span className="sr">{existing.enabled ? "Already enabled" : "Draft available"}</span>}
-      </button>
-    );
-  };
+export function StarterOptions({ choose }: { choose: (text: string) => void }) {
+  const option = (item: Starter) => (
+    <button key={item.id} type="button" onClick={() => choose(item.prompt)}>
+      <item.icon size={18} />
+      <span>{item.label}</span>
+    </button>
+  );
   return (
     <div>
-      <div className="starter-options" role="group" aria-label="Common tasks">
+      <div className="starter-options" role="group" aria-label="Example requests">
         {common.map(option)}
       </div>
       <details className="more-templates">
         <summary>
-          More templates
+          More examples
           <ChevronDown size={16} />
         </summary>
         <div className="starter-options extra">{specialized.map(option)}</div>

@@ -134,42 +134,22 @@ def prepare(args: argparse.Namespace) -> Json:
 
 
 def cli(args: argparse.Namespace) -> Any:
+    if args.command is None:
+        from .guidance import start
+
+        return start(args.workspace)
     if args.command == "guide":
         from .guidance import guide
 
         return guide(Store(args.workspace) if args.workspace else None, args.phase)
-    if args.command == "start":
-        entries = workspaces()
-        if not entries:
-            return {
-                "status": "ready",
-                "guide": "./company guide",
-                "next": "./company try",
-                "setup": "./company setup -",
-                "prompt": planner.setup_prompt(),
-            }
-        if len(entries) > 1 and not args.workspace:
-            return {"workspaces": entries, "next": "./company -w ID status"}
-        args.workspace = args.workspace or entries[0]["workspace"]
-        args.command = "status"
     if args.command == "try":
         from .verification import verify
 
         return verify(None)
     if args.command == "install":
-        from .api import STATIC
+        from .guidance import installation
 
-        if not all(
-            (STATIC / f).is_file()
-            for f in ("index.html", "app.js", "styles.css", "guide.css", "webmcp.js", "inter.woff2")
-        ):
-            raise Problem("Restore the dashboard files or run npm ci and npm run build in web/.")
-        return {
-            "status": "installed",
-            "dashboard": "optional",
-            "guide": "./company guide",
-            "next": "./company try",
-        }
+        return installation()
     if args.command == "serve":
         from .api import serve
 
@@ -197,8 +177,6 @@ def cli(args: argparse.Namespace) -> Any:
         return onboarding.Setup.model_json_schema()
     if args.command == "setup":
         return prepare(args)
-    if args.command == "proposal-schema":
-        return preparation.Proposal.model_json_schema()
     if args.command == "feed-schema":
         return FeedData.model_json_schema()
     if not args.workspace and (
@@ -283,7 +261,10 @@ def cli(args: argparse.Namespace) -> Any:
         if args.action in ("answer", "revise"):
             feedback = preparation.Brief.model_validate(input_file(Path("-"))).text
         decision = preparation.Review(action=args.action, version=args.version, feedback=feedback)
-        return preparation.review(store, args.id, decision)
+        result = preparation.review(store, args.id, decision)
+        if result["status"] == "approved":
+            result.update(next=f"./company -w {store.key} verify", external_access="unverified")
+        return result
     if args.command == "model-key":
         from . import language, model_access
 
@@ -318,11 +299,7 @@ def cli(args: argparse.Namespace) -> Any:
         from . import assistant
 
         store.read()
-        return {
-            "mcpServers": {
-                store.key: assistant.entry(store.key, customer=True, with_model=args.with_model)
-            }
-        }
+        return {"mcpServers": {store.key: assistant.entry(store.key, with_model=args.with_model)}}
     if args.command == "context":
         return onboarding.workspace(store)
     if args.command == "admin":
@@ -413,31 +390,6 @@ def cli(args: argparse.Namespace) -> Any:
         return preparation.listing(store)
     if args.command == "brief":
         return preparation.context(store, args.id)
-    if args.command == "propose":
-        return preparation.propose(store, preparation.Proposal.model_validate(input_file(args.file)))
-    if args.command == "assist":
-        from . import assistant
-
-        if args.id and preparation.details(store, args.id)["status"] != "waiting":
-            raise Problem("Choose a setup request waiting for an assistant.")
-        command = assistant.command(args.client, store.key, args.id)
-        if args.preview:
-            return {"directory": str(assistant.HOME), "command": shlex.join(command), "launched": False}
-        if not sys.stdin.isatty():
-            raise Problem("Open an interactive terminal to start a coding assistant.")
-        # Do not forward application keys or Python import overrides to another program.
-        child = {
-            k: v
-            for k, v in os.environ.items()
-            if not k.startswith(("DEEPSEEK_", "AWS_", "PYTHON", "OTEL_"))
-        }
-        try:
-            os.chdir(assistant.HOME)
-            os.execvpe(command[0], command, child)
-        except FileNotFoundError:
-            raise Problem(
-                "Install the selected coding assistant or use Copy instructions in the dashboard."
-            ) from None
     if args.command == "mcp":
         store.read()
         from .bridge import run
@@ -505,15 +457,17 @@ def cli(args: argparse.Namespace) -> Any:
 
 
 def parser() -> argparse.ArgumentParser:
+    from .hosting import Selection
+
     tool = argparse.ArgumentParser(
         description=__doc__,
         prog="company",
-        epilog="Use ./company prompt for the setup request or ./company try for a local example. Offline planning commands are ./company plan, init and doctor. Each accepts --help.",
+        epilog="Start or resume with ./company. Additional offline operations are prompt, plan, init and doctor.",
     )
     tool.add_argument(
         "-w", "--workspace", help="Local workspace ID. Run ./company list to see your workspaces."
     )
-    commands = tool.add_subparsers(dest="command", required=True)
+    commands = tool.add_subparsers(dest="command", metavar="COMMAND")
     phases = commands.add_parser(
         "guide", help="Show the eight setup phases and optional workspace evidence"
     )
@@ -535,7 +489,6 @@ def parser() -> argparse.ArgumentParser:
         "--approve", metavar="REVIEW_ID", help="Save this exact review to the selected instructions file"
     )
     for name, purpose in {
-        "start": "Show the next step for this installation",
         "install": "Check the installation and dashboard assets",
         "try": "Try a fictional business in temporary storage without credentials",
         "verify": "Check MCP and A2A on a disposable copy of the enabled tools",
@@ -559,6 +512,12 @@ def parser() -> argparse.ArgumentParser:
     host = commands.add_parser(
         "hosting", help="Plan HTTPS routes and startup commands without publishing"
     )
+    host.add_argument(
+        "--reuse",
+        type=Path,
+        metavar="BUNDLE",
+        help="Keep the exact public selection from a previous private hosting directory",
+    )
     report = host.add_mutually_exclusive_group()
     report.add_argument(
         "--bundle",
@@ -572,7 +531,7 @@ def parser() -> argparse.ArgumentParser:
         help="Include the separate admin service after owner enrollment",
     )
     host.add_argument("--model", help="Installed model ID for a local model service")
-    host.add_argument("--model-port", type=int, default=11434, help="Local inference port on 127.0.0.1")
+    host.add_argument("--model-port", type=int, help="Local inference port on 127.0.0.1")
     host.add_argument(
         "--limit", type=int, help="Cumulative service attempt allowance for the selected provider"
     )
@@ -587,7 +546,7 @@ def parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Compare the public HTTPS discovery pages and tools with this plan using GET requests",
     )
-    host.add_argument("--admin-port", type=int, default=8123, help="Local admin port behind the proxy")
+    host.add_argument("--admin-port", type=int, help="Local admin port behind the proxy")
     service = commands.add_parser("gateway", help="Serve customer discovery, A2A and WebMCP on loopback")
     service.add_argument(
         "--proxy",
@@ -625,6 +584,8 @@ def parser() -> argparse.ArgumentParser:
             metavar="URL",
             help="Limit signed requests to this client identity URL. Repeat for each client",
         )
+    # Keep explicit choices (including --questions off) distinct from missing ones for --reuse.
+    host.set_defaults(**dict.fromkeys(Selection.model_fields))
     session = commands.add_parser(
         "model-session", help="Connect a local model or a paid DeepSeek session"
     )
@@ -701,7 +662,6 @@ def parser() -> argparse.ArgumentParser:
         "setup-mcp", help="Offer proposal tools to a trusted coding assistant over stdio"
     )
     commands.add_parser("briefs", help="Show setup requests for the operator")
-    commands.add_parser("proposal-schema", help="Show the JSON contract for a proposal")
     commands.add_parser("brief", help="Read a request with its workspace context").add_argument("id")
     request = commands.add_parser("request", help="Describe a desired change for an assistant")
     request.add_argument("text")
@@ -715,9 +675,6 @@ def parser() -> argparse.ArgumentParser:
     ask.add_argument(
         "--choice", action="append", default=[], help="Optional suggested answer, up to four"
     )
-    commands.add_parser(
-        "propose", help="Test proposed capabilities and submit them for review"
-    ).add_argument("file", type=Path)
     sync = commands.add_parser(
         "sync",
         help="Preview a JSON, CSV or SQLite export of public answers. Use - for JSON or CSV on stdin.",
@@ -742,16 +699,6 @@ def parser() -> argparse.ArgumentParser:
         help="Allow future refreshes of these values and stop serving old data",
     )
     sync.add_argument("--approve", metavar="REVIEW_ID", help="Apply this exact preview after approval")
-    assist = commands.add_parser(
-        "assist", help="Open Codex or Claude Code for one setup request in a terminal"
-    )
-    assist.add_argument("client", choices=("codex", "claude"))
-    assist.add_argument(
-        "id", nargs="?", help="Begin from an existing request, or start a new conversation"
-    )
-    assist.add_argument(
-        "--preview", action="store_true", help="Show the session command without starting it"
-    )
     admin = commands.add_parser("admin", help="Set up browser sign-in for one business")
     options = admin.add_subparsers(dest="operation")
     admin.set_defaults(operation="plan")

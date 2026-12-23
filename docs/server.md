@@ -24,9 +24,7 @@ Use a single running instance of each service for a workspace. The current stora
 ```sh
 cd /srv/company-agent
 export COMPANY_AGENT_HOME=/var/lib/company-agent
-./company install
-./company try
-./company list
+./company
 ```
 
 Finish the [business setup](../SETUP.md) on this host. If moving an existing installation, use a protected, tested [backup](development.md#storage-updates-and-removal) with all writers stopped and preserve the original permissions. Never copy a virtual environment from another machine. Verify the selected business and its approved exports. If the owner wants web admin, enroll them privately on the host first. An existing account should stay in place.
@@ -84,7 +82,21 @@ systemctl is-active company-studio-example-customer.service company-studio-examp
 
 3. Expect `active` for the chosen services. For a selected model verify its process and an authorized synthetic query. Treat a missing credential or failed model startup as a separate issue even if direct reads work.
 4. Configure the [website routes](hosting.md#prepare-a-website-change) in the correct HTTPS server blocks. Merge only the reviewed Nginx locations. Preserve existing DNS records, unrelated routes and renewal settings. Issue a valid certificate for each new hostname using the owner's preferred method. Protect requests with rate limits, body limits and appropriate log settings. Keep the upstream ports private. Run `nginx -t` and only reload after a successful check and approval.
-5. Verify the existing homepage, `hosting --check` with the same public selection, `admin check` if included and an external read. Check after a controlled restart. Keep settings, allowlists, service definitions, backup procedures and recovery instructions in the owner's private operations records.
+5. Verify the existing homepage, `hosting --reuse .company-hosting --check`, `admin check` if included and an external read. Check after a controlled restart. Keep settings, allowlists, service definitions, backup procedures and recovery instructions in the owner's private operations records.
+
+## Reuse the public settings
+
+Keep the private directory that matches the installed services. Its `selection.json` records the exact business, ports, public tools, request permissions, model choices, allowance and admin selection. It contains no credentials or customer records. A check against the customer service file detects accidental edits. Verify the source and compare it with the installed services before trusting it. A saved plan alone cannot tell you what is running.
+
+For an hours change, first confirm the current selection and check that a replacement can run. Check access, service limits, available storage and rollback before approving the new settings. After the owner approves the local change, generate a fresh directory for the new revision.
+
+```sh
+./company -w studio-example hosting --reuse .company-hosting --bundle .company-hosting-next
+```
+
+Check `reused_revision`, `revision` and `changed_service_files`. These differences are relative to the previous bundle. For an hours change on the same host, expect only the customer service to change. Check the actual installed files as well. After approval install only the changed definitions, reload systemd and restart the affected services. Run `hosting --reuse .company-hosting-next --check` and try the updated answer. Keep the new directory as the reference for the next update.
+
+Reuse never adds a new service to the public list. If the owner wants a different selection, an old bundle lacks a selection record or a selected tool is disabled, review the installed services and give `hosting` the complete approved choices again. Never mix new settings with `--reuse`.
 
 ## If something fails
 

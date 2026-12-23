@@ -23,7 +23,7 @@ The steps below are for your assistant. It should announce each phase, explain i
 
 1. Use an existing verified checkout if provided. Otherwise get [the project](https://github.com/ferdinandobons/company-agent) in a **new folder**. With an authorized GitHub CLI use `gh repo clone ferdinandobons/company-agent`. With Git and configured access use `git clone https://github.com/ferdinandobons/company-agent.git`. With neither, use the owner's signed-in GitHub **Download ZIP** or the project ZIP supplied by the owner. Extract and enter the directory containing `company`, `AGENTS.md` and `requirements.lock`. Preserve executable permissions or use `chmod u+x company` on the verified launcher.
 2. While the repository is private, access requires a permitted account or the source archive. If access fails, guide the owner through private sign-in or ask for the archive. Never request a token or send an authenticated URL in chat. Continue the business discussion while access is pending.
-3. Read [AGENTS.md](AGENTS.md). Use only relevant business memories, the approved project and available company context. Identify who the business serves and its most frequent requests. Confirm the exact domain including `www`. For missing context ask one short question covering the business, website and main customer requests. If Python is missing, run the launcher in phase 2 before using the planner.
+3. Read [AGENTS.md](AGENTS.md). Use only relevant business memories, the approved project and available company context. Identify who the business serves and its most frequent requests. Confirm the exact domain including `www`. For missing context ask one short question covering the business, website and main customer requests. Let the owner confirm what may be shared.
 
 ### What your assistant should suggest
 
@@ -41,19 +41,15 @@ For a different business choose different questions. Separate confirmed facts fr
 
 Find the existing host, region, website and business systems. Recommend an always-on server with durable local storage and an unprivileged account. Reuse an existing one when suitable. For a static website or an ephemeral host, propose a small persistent Linux server and a route from the website. Explain the cost, maintenance, access and data location before creating anything. A test on a laptop stays local. A public installation needs HTTPS and permission to change the website's routes.
 
-Run on the intended host from the project directory. For a server, set the private [data location](docs/server.md) first. Use the same user and data location in later sessions.
+From the project directory on that host run one command. On a server set the [private data location](docs/server.md) first. Use the same user and data location in later sessions.
 
 ```sh
-./company install
-./company guide
-./company try
-./company list
-./company plan studio.example --summary
+./company
 ```
 
-Replace `studio.example` with the exact business hostname. If still unknown, plan `company.example` only as an example. The offline planner never visits a website. `install` should report `installed`. `try` should report `passed` and leave the business list unchanged. It uses fictional data and no model. `list` shows existing workspaces. Match the exact domain before creating one.
+Missing dependencies are installed automatically. On a new installation expect `first_setup` with `example` set to `passed`. The built-in example runs in temporary storage without any AI or customer data. Follow `next`. If a business exists, the same command returns `resume` for unfinished work or `manage` for active services. With several businesses it returns `choose_business`. Match the exact domain and run `./company -w ID`. If an expected business is missing, check the host, service account and private data directory before proceeding.
 
-The launcher works on macOS, Linux and Linux inside WSL. It uses [uv](https://docs.astral.sh/uv/getting-started/installation/) or Python 3.13 when available. On supported x86-64 and ARM64 systems it can download a pinned, checksum-verified uv into `.company-tools` and prepare Python and locked packages. A minimal system needs a shell, standard system tools, HTTPS certificates, curl, tar and sha256sum or shasum. Use the host's approved package manager for missing prerequisites. Node is unnecessary for setup. If a download fails, check access to the release and package hosts and retry `./company install`. If another project owns `.venv`, use a separate checkout.
+The launcher works on macOS, Linux and Linux inside WSL. It uses [uv](https://docs.astral.sh/uv/getting-started/installation/) or Python 3.13 when available. On supported x86-64 and ARM64 systems it can download a pinned, checksum-verified uv into `.company-tools` and prepare Python and locked packages. A minimal system needs a shell, standard system tools, HTTPS certificates, curl, tar and sha256sum or shasum. Use the host's approved package manager for missing prerequisites. Node is unnecessary for setup. If a download fails, check access to the release and package hosts and retry `./company`. If another project owns `.venv`, use a separate checkout.
 
 ## 3. Business connections
 
@@ -63,7 +59,7 @@ Run `./company templates` and `./company setup-schema`. For an existing business
 - For changing data, follow [the connection guide](docs/connections.md) to create a narrow public export or an adapter to the approved API or database view. Show one successful example, one missing record and one failure.
 - For a staff decision, use an inbox request. Identify who will answer. Call a booking confirmed only after the actual calendar or authorized staff has confirmed it.
 
-Run `./company setup examples/company.json --preview` for a fictional example. For a business send its own JSON to `./company setup - --preview`. Nothing activates. A feed needs an existing workspace. Save just the confirmed name, domain and optional `runtime_host` first, then review the export and add the tool. A missing connector stays explicitly marked as pending.
+Prepare a single proposal as described in phase 5. A feed needs an existing workspace. Save just the confirmed name, domain and optional `runtime_host` first, then review the export and add the tool. A missing connector stays explicitly marked as pending.
 
 ## 4. Model and cost
 
@@ -79,17 +75,18 @@ Select the least complex option that serves the business. The coding assistant u
 
 ## 5. Review and activation
 
-The following example assumes a new fictional studio. For a real setup pipe only approved facts to `setup -`. Include the current `revision` when editing. For a separate public host set `runtime_host` to the approved name, such as `agent.studio.example`.
+The same command prepares new services, edits and requests the owner has already saved. It runs tests, stores a proposal and leaves active services unchanged. Supply the owner's approved facts as JSON on standard input. For example, a fictional studio might use the following.
 
 ```sh
-./company setup examples/company.json --preview
-./company setup examples/company.json
-./company -w studio-example review REQUEST
+printf '%s\n' '{"domain":"studio.example","name":"Example Studio","tasks":[{"template":"opening_hours","answer":"Weekdays, 9 am to 5 pm London time."},{"template":"leave_message"}]}' |
+  ./company setup -
 ```
 
-`needs_input` lists missing facts without saving. `preview` shows the tests. `review` returns the saved request and version. `unchanged` means the tools already match. `empty` means the workspace has no proposed tasks. Use the actual workspace ID, `REQUEST` and version `N` returned. Repeating the same proposal reuses its pending request.
+For an existing business use `./company -w ID setup -` with the current `revision`. For a dashboard request include its `request` and `request_version`. Use `runtime_host` at creation if the agent runs on a separate approved subdomain.
 
-Show answers, changed fields, data destination and test results. Confirm the proposed version. For an existing deployed service, plan the restart **before** activation. Only after approval run the following.
+`needs_input` lists missing facts without saving. `review` includes the exact proposed services, previous settings and test results. `unchanged` means the tools already match. `empty` means the workspace has no proposed tasks. Use the actual workspace, `REQUEST` and version `N` returned. To resume, run `./company -w ID review REQUEST`.
+
+Show answers, changed fields, data destination and test results. Confirm the proposed version. For an existing deployed service, plan the restart **before** activation. Only after approval run the returned `after_approval` command and verify. For this example the commands are below.
 
 ```sh
 ./company -w studio-example decide REQUEST approve --version N
@@ -115,6 +112,6 @@ Review the exact tools, staff inbox, model exposure and domain with the owner. F
 
 ## 8. Verify and hand over
 
-Repeat the same hosting plan with `--check`. Check the addresses from another network, make one harmless read, confirm admin sign-in is protected if enabled and verify after restart. Never create a live booking for a test. Give the owner a short report of what works locally, what is connected, what is verified online, what costs money and what is pending. Include the verified addresses, a customer example, the person handling requests and the recovery path. Avoid sharing private links.
+Keep the approved service files privately and check them with `hosting --reuse DIR --check`. Check the addresses from another network, make one harmless read, confirm admin sign-in is protected if enabled and verify after restart. Never create a live booking for a test. Give the owner a short report of what works locally, what is connected, what is verified online, what costs money and what is pending. Include the verified addresses, a customer example, the person handling requests and the recovery path. Avoid sharing private links.
 
-Offer a [short project note](docs/maintenance.md#keep-the-instructions-with-the-business) for their coding assistant. On a later visit the owner can just say “We now close at 7 on weekdays.” Use `./company -w ID guide` to resume setup or `./company -w ID guide --phase 7` for a single step. A running process or proposed address still needs a fresh external check.
+Offer a [short project note](docs/maintenance.md#keep-the-instructions-with-the-business) for their coding assistant. On a later visit the owner can just say “We now close at 7 on weekdays.” Return to `./company` to resume. A running process or proposed address still needs a fresh external check.

@@ -377,21 +377,21 @@ For a possible managed service, 100 installations at EUR 49 would generate EUR 4
 
 ## 11 · What we tested locally
 
-The [test files and instructions](checks/README.md) use synthetic data. They do not measure performance on a real model or service.
+The [test files and instructions](../../checks/README.md) use synthetic data. They do not measure performance on a real model or service.
 
 ### Preparing a configuration
 
-The [setup planner](SETUP.md) takes a domain and optional descriptions of business systems. With a catalog API, a list of logistics tools, and a billing view, it found five possible operations and enabled none. We checked four discovery previews against the bundled schema, including an installation where the service runs on a subdomain. The checks cover the proposed addresses and document format only. They leave DNS, authentication, deployment, model inference, and live integrations untested.
+The [setup planner](../operations.md#inventory-an-existing-system) takes a domain and optional descriptions of business systems. With a catalog API, a list of logistics tools, and a billing view, it found five possible operations and enabled none. We checked four discovery previews against the bundled schema, including an installation where the service runs on a subdomain. The checks cover the proposed addresses and document format only. They leave DNS, authentication, deployment, model inference, and live integrations untested.
 
 ### Checking the message format
 
-We checked the identity of twelve [upstream JSON schemas](https://github.com/personal-agent-protocol/personal-agent-protocol/tree/main/skills/implement-personal-agent-protocol/schemas) and used Ajv to validate sample messages. The [single-agent file](checks/poppy.json), a [two-entry control](checks/two-entries.json), [six messages](checks/messages.json), a [task response](checks/tasks.json), and [feedback](checks/feedback.json) passed. The two-entry example tests a protocol option outside our product design.
+We checked the identity of twelve [upstream JSON schemas](https://github.com/personal-agent-protocol/personal-agent-protocol/tree/main/skills/implement-personal-agent-protocol/schemas) and used Ajv to validate sample messages. The [single-agent file](../../checks/poppy.json), a [two-entry control](../../checks/two-entries.json), [six messages](../../checks/messages.json), a [task response](../../checks/tasks.json), and [feedback](../../checks/feedback.json) passed. The two-entry example tests a protocol option outside our product design.
 
-Nine malformed examples failed as expected. Three important counterexamples passed the schema even though they referred to the wrong revision, supplied empty business terms, or included a private reference in a report. Application logic has to handle those cases. All [22 outcomes](checks/schema-results.json) matched expectations. We did not run the [live service validator](https://github.com/personal-agent-protocol/personal-agent-protocol/blob/main/skills/implement-personal-agent-protocol/validate/README.md).
+Nine malformed examples failed as expected. Three important counterexamples passed the schema even though they referred to the wrong revision, supplied empty business terms, or included a private reference in a report. Application logic has to handle those cases. All [22 outcomes](../../checks/schema-results.json) matched expectations. We did not run the [live service validator](https://github.com/personal-agent-protocol/personal-agent-protocol/blob/main/skills/implement-personal-agent-protocol/validate/README.md).
 
 ### Checking what happened after a change
 
-[The local simulation](checks/case.py) uses two SQLite databases to represent a case record and a business system. Here are selected results from [21 observations](checks/case-results.json).
+[The local simulation](../../checks/case.py) uses two SQLite databases to represent a case record and a business system. Here are selected results from [21 observations](../../checks/case-results.json).
 
 | Condition | Observed outcome | What an installation needs |
 | --- | --- | --- |
@@ -406,7 +406,7 @@ These failures were deliberately simulated. A correct local log cannot guarantee
 
 ### Comparing a fixed list with an agent
 
-[A small filter](checks/offers.py) evaluated four rental offers against 96 synthetic customer profiles. Full access to the constraints and a private filter over the same list both found an option for 69 profiles. The best fixed set of three offers covered 68. The [critical review](Challenges.md) explains why this result follows from the design. Improving the other 27 cases would require a new feasible option or a change the customer accepts.
+[A small filter](../../checks/offers.py) evaluated four rental offers against 96 synthetic customer profiles. Full access to the constraints and a private filter over the same list both found an option for 69 profiles. The best fixed set of three offers covered 68. The [critical review](Challenges.md) explains why this result follows from the design. Improving the other 27 cases would require a new feasible option or a change the customer accepts.
 
 ## 12 · How to test the product
 

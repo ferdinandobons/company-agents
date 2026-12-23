@@ -12,9 +12,7 @@
     "action": "Find the existing host, domain manager, HTTPS proxy and data location. Prefer an existing persistent server near the business systems. If one is missing, explain hosting cost and region choices before provisioning. A laptop is for local tests unless it is an approved always-on host.",
     "success": "On the intended host the isolated example passes and the correct workspace is selected. Name any missing access.",
     "commands": [
-      "./company install",
-      "./company try",
-      "./company list"
+      "./company"
     ]
   },
   {
@@ -22,8 +20,7 @@
     "action": "For each chosen service identify the owner, source of truth, fields, freshness, permissions, failure behavior and test. Reuse an existing API or narrow export. Build and test a separate adapter only with authorization. Label staff decisions and live transactions accurately.",
     "success": "For every connection show a successful example and a missing or unavailable case. Flag snapshots, manual work and missing systems.",
     "commands": [
-      "./company setup-schema",
-      "./company setup - --preview"
+      "./company setup-schema"
     ]
   },
   {

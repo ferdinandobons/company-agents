@@ -2,15 +2,110 @@
 
 from __future__ import annotations
 
+import hashlib
+import os
 import shlex
+import stat
 from argparse import Namespace
+from pathlib import Path
+from typing import Literal
+
+from pydantic import Field
 
 from . import owner
 from .exchange import Exposure
 from .identity import BadSession, https_url
-from .models import Json, Problem
+from .models import MAX_BYTES, Handle, Json, LocalModel, Model, Problem, Snapshot, parse
 from .protocols import AGENT, BASE, CARD, MANIFEST, SEND
 from .store import Store
+
+
+class Selection(Model):
+    """Only these choices travel to the next revision. Never load a command from a bundle."""
+
+    expose: list[Handle] = Field(default_factory=list)
+    accept_requests: bool = False
+    questions: Literal["off", "local", "deepseek"] = "off"
+    poppy: bool = False
+    poppy_client: list[str] = Field(default_factory=list)
+    port: int = 8124
+    admin_port: int = 8123
+    include_admin: bool = False
+    service_user: str | None = None
+    model: LocalModel | None = None
+    model_port: int = 11434
+    limit: int | None = None
+    key_source: Literal["saved", "credential"] | None = None
+
+
+class SavedSelection(Model):
+    workspace: str
+    domain: str
+    runtime_host: str
+    revision: int = Field(ge=1)
+    selection: Selection
+
+    @classmethod
+    def for_business(cls, snapshot: Snapshot, selection: Selection) -> SavedSelection:
+        business = snapshot.config.business
+        return cls(
+            workspace=snapshot.workspace,
+            domain=business.domain,
+            runtime_host=business.runtime_host,
+            revision=snapshot.revision,
+            selection=selection,
+        )
+
+
+def bundle_file(directory: Path, name: str) -> bytes:
+    path = directory / name
+    if (
+        directory.is_symlink()
+        or not directory.is_dir()
+        or directory.stat().st_mode & 0o077
+        or directory.stat().st_uid != os.getuid()
+    ):
+        raise Problem("Use the original hosting directory, private to the service account.")
+    if path.is_symlink() or not path.is_file():
+        raise Problem("Missing hosting file. Review the installed services and prepare a fresh bundle.")
+    with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as stream:
+        info = os.fstat(stream.fileno())
+        if (
+            not stat.S_ISREG(info.st_mode)
+            or info.st_size > MAX_BYTES
+            or info.st_nlink != 1
+            or info.st_uid != os.getuid()
+        ):
+            raise Problem("Use the original, unlinked hosting files.")
+        return stream.read(MAX_BYTES + 1)
+
+
+def selection_marker(data: bytes) -> str:
+    # Detect accidental edits or files mixed between bundles. The owner still reviews the files.
+    return "# Company Agent selection " + hashlib.sha256(data).hexdigest() + "\n"
+
+
+def select(snapshot: Snapshot, args: Namespace) -> tuple[Selection, int | None]:
+    explicit = {k: v for k in Selection.model_fields if (v := getattr(args, k)) is not None}
+    if args.reuse is None:
+        return Selection.model_validate(explicit), None
+    if explicit:
+        raise Problem("Use --reuse by itself or specify a complete new selection for review.")
+    data = bundle_file(args.reuse, "selection.json")
+    unit = bundle_file(args.reuse, f"company-{snapshot.workspace}-customer.service")
+    if not unit.startswith(selection_marker(data).encode()):
+        raise Problem("The hosting selection changed. Review the original files before reusing them.")
+    saved = SavedSelection.model_validate(parse(data))
+    expected = SavedSelection.for_business(snapshot, saved.selection)
+    if saved.revision > expected.revision or saved != expected.model_copy(
+        update={"revision": saved.revision}
+    ):
+        raise Problem(
+            "Use a bundle for this business, website and agent host at or before this revision."
+        )
+    if not saved.selection.expose or not saved.selection.service_user:
+        raise Problem("Reuse requires an explicit list of public tools and a service account.")
+    return saved.selection, saved.revision
 
 
 def validate_clients(signed: bool, clients: list[str]) -> None:
@@ -23,8 +118,9 @@ def validate_clients(signed: bool, clients: list[str]) -> None:
             raise Problem("Choose an HTTPS client identity document.") from None
 
 
-def plan(store: Store, args: Namespace) -> Json:
+def plan(store: Store, flags: Namespace) -> Json:
     snapshot = store.read()
+    args, reused = select(snapshot, flags)
     business = snapshot.config.business
     domain, agent = business.domain, business.runtime_host
     admin = owner.hostname(business)
@@ -57,6 +153,8 @@ def plan(store: Store, args: Namespace) -> Json:
     return {
         "workspace": store.key,
         "revision": snapshot.revision,
+        "selection_record": SavedSelection.for_business(snapshot, args).model_dump(),
+        "reused_revision": reused,
         "status": "proposal",
         "external_access": "unverified",
         "customer_tools": [

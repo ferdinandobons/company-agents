@@ -326,7 +326,7 @@ function App() {
             <p>
               {start.workspaces.length
                 ? "Open a local workspace to continue."
-                : "Paste these instructions into Codex or Claude Code. It will suggest services for your business."}
+                : "Paste the setup request into your coding assistant. It will guide you from here."}
             </p>
             <div className="stack">
               {start.workspaces.map((w) => (
@@ -445,7 +445,7 @@ function App() {
       x.name.toLowerCase().includes(query.trim().toLowerCase()),
   );
   const content = {
-    "Agent setup": <Setup actions={actions} manual={addOne} text={brief} setText={setBrief} />,
+    "Agent setup": <Setup actions={actions} text={brief} setText={setBrief} />,
     Capabilities: (
       <Capabilities
         initialDetail={!!target}

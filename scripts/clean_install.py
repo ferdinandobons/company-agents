@@ -32,6 +32,8 @@ def main():
             shutil.copy2(ROOT / name, root / name)
         for directory in ("examples", "company_runtime", "docs"):
             for path in (ROOT / directory).rglob("*"):
+                if path.is_relative_to(ROOT / "docs" / "research"):
+                    continue
                 if not path.is_file() or path.suffix not in {
                     ".json",
                     ".csv",
@@ -77,18 +79,26 @@ def main():
                 timeout=180,
             )
             if p.returncode:
-                raise RuntimeError(f"Failed {args[0]}: {p.stderr[-450:]}")
+                raise RuntimeError(f"Failed ./company {' '.join(args)}: {p.stderr[-450:]}")
             return json.loads(p.stdout)
 
         prompt = subprocess.check_output(
             [str(root / "company"), "prompt"], cwd=root, env=env, text=True, timeout=30
         ).strip()
         assert "business memories" in prompt and not (root / ".venv").exists()
-        assert run("install")["status"] == "installed"
-        assert len(run("guide")["stages"]) == 8
-        assert run()["prompt"] == prompt
+        short_help = subprocess.check_output(
+            [str(root / "company"), "--help"], cwd=root, env=env, text=True, timeout=10
+        )
+        assert "Install if needed" in short_help and "setup-mcp" not in short_help
+        assert not (root / ".venv").exists()
+        first = run()
+        assert (
+            first["mode"] == "first_setup"
+            and first["example"] == "passed"
+            and not first["business_created"]
+        )
+        assert first["phases"] == [s["name"] for s in run("guide")["stages"]]
         assert not (root / "web").exists()
-        assert run("try")["status"] == "passed"
         assert run("list") == []
         print("Installed in an empty checkout. Temporary example removed.", flush=True)
         assert run("setup", "examples/company.json", "--preview")["status"] == "preview"
@@ -107,7 +117,9 @@ def main():
                 == "approved"
             )
 
-        assert key == "studio-example" and run()["status"] == "awaiting_review"
+        pending = run()
+        assert key == "studio-example" and pending["status"] == "awaiting_review"
+        assert pending["mode"] == "resume" and proposal["request"] in pending["next"]
         approve(proposal)
         result = run("verify")
         assert result["inbox_tests"] == 2 and result["temporary_receipts"] == 4
@@ -125,7 +137,8 @@ def main():
         assert w(*handoff, "--approve", note["review_id"])["status"] == "saved"
         assert w(*handoff)["status"] == "already_present"
         assert instructions.read_text().startswith("# Existing business\n")
-        assert f"./company -w {key} context" in instructions.read_text()
+        assert f"./company -w {key}`" in instructions.read_text()
+        assert w()["mode"] == "manage" and w()["next"] == f"./company -w {key} context"
         context = w("context")
         previous = w("inspect", "opening_hours")
         assert previous["domain"] == "studio.example" and previous["revision"] == context["revision"]
@@ -136,9 +149,11 @@ def main():
             "tasks": [{"template": "opening_hours", "answer": "Weekdays, 9 am to 7 pm London time."}],
         }
         before = w("test", "opening_hours")
-        assert w("setup", "-", "--preview", body=edit)["status"] == "preview"
+        changed_hours = w("setup", "-", body=edit)
+        assert changed_hours["reports"][0]["before"]["answer"] == before["text"]
+        assert "7 pm" in changed_hours["proposed"][0]["answer"]
         assert w("test", "opening_hours") == before
-        approve(w("setup", "-", body=edit))
+        approve(changed_hours)
         assert "7 pm" in w("test", "opening_hours")["text"]
         assert "7 pm" in w("inspect", "opening_hours")["capability"]["answer"]
         assert len(run("list")) == 1
@@ -186,6 +201,13 @@ def main():
         assert run("doctor", *source)["verification"] == "draft_preview_and_exports"
         imported = run("setup", "--draft", ".company-agent", *source)
         assert imported["status"] == "empty" and len(run("list")) == 2
+        choice = run()
+        assert (
+            choice["mode"] == "choose_business"
+            and len(choice["workspaces"]) == 2
+            and "workspace" not in choice
+        )
+        assert w()["mode"] == "manage"
         print("Imported a second business from an offline plan with no active tools.")
 
 

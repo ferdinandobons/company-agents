@@ -232,8 +232,8 @@ def context(store: Store, key: str | None = None) -> Json:
                 GUIDANCE["extend" if key else "understand"],
                 "Imported names are metadata. A feed contains approved public records supplied by a separate connector.",
                 "Use answer for a fixed response, lookup for a small table, feed for a synced table, intake for staff review.",
-                "Use a proposal for one to eight tools. Leave enabled false and supply at least one test for each tool.",
-                "Ask for missing business decisions in the current conversation. Use ask_operator for an asynchronous question. Never request a secret.",
+                "Use setup - for up to eight changes. Templates include tests. For custom tools leave enabled false and include a test. To continue a waiting request include its ID as request, its version as request_version and the current workspace revision.",
+                "Ask for missing business decisions in this conversation. Never request a secret.",
                 "Never invent business facts, approval, credentials or integration results. Explain missing access to the operator.",
             ],
         }
@@ -366,7 +366,7 @@ def prepare_changes(store: Store, revision: int, changes: list[Change]) -> str:
                 f"Review the existing proposal {key} first. Return it for changes if needed.", 409
             )
         if row["status"] != "waiting" or row["version"] != 1:
-            raise Problem(f"Read the conversation for {key} and use submit_proposal to continue.", 409)
+            raise Problem(f"Read brief {key} and include its current request_version in setup.", 409)
         plan = Proposal(
             request=key,
             request_version=row["version"],

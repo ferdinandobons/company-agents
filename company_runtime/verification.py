@@ -188,7 +188,7 @@ def verify(source: Store | None) -> Json:
             raise
         except Exception as exc:
             raise Problem(
-                "Could not verify the local MCP client. Run ./company install and review the enabled tools."
+                "Could not verify the local MCP client. Review the installed dependencies and enabled tools in docs/development.md."
             ) from exc
         tested, confirmed = check_http(store, current)
         if source:

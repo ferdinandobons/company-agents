@@ -2335,14 +2335,10 @@ dd {
 .composer p {
   font-size: 14px;
 }
-.custom-task {
-  padding-top: 20px;
-  border-top: 1px solid var(--line);
-}
-.custom-task > label {
-  font-size: 15px;
-  font-weight: 595;
-  letter-spacing: -0.018em;
+.custom-task h2 label {
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
 }
 .prompt-box {
   padding: 14px;
@@ -2396,43 +2392,33 @@ dd {
   gap: 8px;
   margin: 4px 0 12px;
 }
-.suggestions > button {
+.suggestions > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   max-width: 100%;
-  white-space: normal;
   overflow-wrap: anywhere;
-  min-height: 36px;
   font-size: 13px;
-  background: var(--paper);
-  padding: 6px 10px;
-}
-@media (pointer: coarse) {
-  .suggestions > button {
-    min-height: 44px;
-  }
+  padding: 5px 9px;
+  color: var(--text);
+  background: var(--sub);
+  border-radius: 6px;
 }
 .setup-links {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 14px;
+  justify-content: flex-end;
+  margin-top: 10px;
 }
 .setup-links > button {
   border: none;
   box-shadow: none;
   color: var(--text);
-  padding-inline: 10px;
   background: transparent;
   font-size: 13.5px;
 }
 .setup-links > button:hover:not(:disabled) {
   background: var(--tint);
   color: var(--ink);
-}
-.setup-links > button:last-of-type {
-  margin-left: auto;
-}
-.setup-links > button > svg {
-  color: var(--faint);
 }
 .next-action {
   display: flex;
@@ -2603,9 +2589,6 @@ details p,
   margin-top: 6px;
   font-size: 13px;
 }
-.handoff .tabs button {
-  flex: 1;
-}
 .approval-summary {
   padding: 15px;
   background: var(--sub);
@@ -2667,9 +2650,6 @@ details p,
   .composer h2 {
     font-size: 20px;
   }
-  .custom-task {
-    padding-top: 16px;
-  }
   .prompt-box {
     padding: 12px;
   }
@@ -2725,29 +2705,8 @@ details p,
     font-size: 13px;
     padding: 8px 10px;
   }
-  .setup-links {
-    margin-top: 10px;
-    gap: 6px;
-    justify-content: space-between;
-  }
-  .setup-links > button {
-    font-size: 13px;
-    padding: 6px;
-    gap: 6px;
-  }
-  .setup-links > button:last-of-type {
-    margin-left: 0;
-  }
 }
 @media (max-width: 530px) {
-  .setup-links > button {
-    flex: 1;
-    flex-direction: column;
-    gap: 7px;
-    min-height: 60px;
-    font-size: 12px;
-    padding: 7px 0;
-  }
   .prompt-box .primary {
     width: 100%;
     min-height: 44px;
@@ -2763,9 +2722,6 @@ details p,
   }
   .decisions .tasks-title h2 {
     font-size: 17px;
-  }
-  .handoff .tabs button {
-    padding-inline: 6px;
   }
   .brief-card .brief-body strong {
     -webkit-line-clamp: 4;

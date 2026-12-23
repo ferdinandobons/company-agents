@@ -1,4 +1,4 @@
-"""A read-only checklist shared by first setup and an operator resuming a session."""
+"""One entry point for installation, unfinished work and everyday changes."""
 
 from __future__ import annotations
 
@@ -7,9 +7,61 @@ from pathlib import Path
 
 from . import language, model_access, onboarding, owner
 from .models import Json, Problem
-from .store import Store
+from .store import Store, workspaces
 
 STAGES: list[Json] = json.loads(Path(__file__).with_name("stages.json").read_text(encoding="utf-8"))
+
+
+def installation() -> Json:
+    assets = Path(__file__).parent / "static"
+    if not all(
+        (assets / name).is_file()
+        for name in ("index.html", "app.js", "styles.css", "guide.css", "webmcp.js", "inter.woff2")
+    ):
+        raise Problem("Restore the missing packaged assets from the same project revision.")
+    return {"status": "installed", "dashboard": "optional"}
+
+
+def start(workspace: str | None) -> Json:
+    """Choose one next step. A new install tests a temporary business before collecting details."""
+    installation()
+    if not workspace:
+        entries = workspaces()
+        if not entries:
+            from .verification import verify
+
+            check = verify(None)
+            return {
+                "mode": "first_setup",
+                "status": "ready",
+                "example": check["status"],
+                "business_created": False,
+                "phases": [s["name"] for s in STAGES],
+                "instruction": "Follow SETUP.md. Confirm the business and host. Suggest services from authorized context. Never create a replacement if the owner expected an existing business.",
+                "next": "./company templates",
+            }
+        if len(entries) > 1:
+            return {
+                "mode": "choose_business",
+                "workspaces": [{"workspace": x["workspace"], "domain": x["domain"]} for x in entries],
+                "next": "./company -w ID",
+                "instruction": "Match the business and exact domain. Ask if the choice is unclear.",
+            }
+        workspace = entries[0]["workspace"]
+    store = Store(workspace)
+    if not store.file.is_file():
+        raise Problem(
+            "This business was not found. Check the host, service account and data directory before making changes."
+        )
+    state = onboarding.status(store)
+    managing = state["status"] == "enabled_locally"
+    return {
+        "mode": "manage" if managing else "resume",
+        **state,
+        "admin_account": owner.plan(store)["owner_set"],
+        "model_process": language.connected(store),
+        "next": f"./company -w {store.key} context" if managing else state["next"],
+    }
 
 
 def guide(store: Store | None, phase: int | None = None) -> Json:
