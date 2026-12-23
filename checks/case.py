@@ -63,7 +63,7 @@ class Case:
                 return row[1]
             if (ack.get("approver") != "user" or ack.get("revision") != row[2]
                     or not terms or terms != json.loads(row[3])
-                    or datetime.fromisoformat(now) >= datetime.fromisoformat(proposal["expires_at"])):
+                    or datetime.fromisoformat(now.replace("Z", "+00:00")) >= datetime.fromisoformat(proposal["expires_at"].replace("Z", "+00:00"))):
                 return "new_approval_required"
             db.execute("UPDATE cases SET state='verifying'")
         # The local intent is durable before the mock backend receives the change.

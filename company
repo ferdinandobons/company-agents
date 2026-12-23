@@ -1,0 +1,81 @@
+#!/bin/sh
+# One entry point for the business owner and their coding assistant.
+set -eu
+umask 077
+here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
+python="$here/.venv/bin/python"
+lock="$here/requirements.lock"
+stamp="$here/.venv/.company-requirements"
+tools="$here/.company-tools"
+
+# Reading the setup request must work without Python, a network or a virtual environment.
+if [ "${1:-}" = prompt ] && [ "$#" = 1 ]; then
+    while IFS= read -r line || [ -n "$line" ]; do printf '%s\n' "$line"; done < "$here/PROMPT.txt"
+    exit 0
+fi
+
+if [ -L "$here/.venv" ] || [ -L "$stamp" ] || [ -L "$tools" ] || [ -L "$tools/uv" ]; then
+    echo "Keep .venv and .company-tools private and free of directory links." >&2
+    exit 1
+fi
+case "${1:-}" in
+    plan|init|doctor|prompt)
+        if [ -x "$python" ] && [ -f "$stamp" ]; then
+            exec "$python" -I -B "$here/company_agent.py" "$@"
+        elif command -v python3 >/dev/null 2>&1; then
+            exec python3 -I -B "$here/company_agent.py" "$@"
+        elif command -v python3.13 >/dev/null 2>&1; then
+            exec python3.13 -I -B "$here/company_agent.py" "$@"
+        elif command -v uv >/dev/null 2>&1; then
+            exec uv --no-config run --no-project --python 3.13 -- "$here/company_agent.py" "$@"
+        else
+            echo "Run ./company install to prepare Python, then repeat this command." >&2
+            exit 1
+        fi;;
+esac
+if [ ! -x "$python" ] || ! cmp -s "$lock" "$stamp"; then
+    if [ "${COMPANY_AGENT_SERVICE_MODE:-}" = 1 ]; then
+        echo "Install the reviewed dependencies with ./company install before starting this service." >&2
+        exit 1
+    fi
+    if [ -d "$here/.venv" ] && [ ! -f "$stamp" ] && [ ! -f "$here/.venv/.company-installing" ]; then
+        echo "This folder already has an unmanaged .venv. Use a fresh project folder." >&2
+        exit 1
+    fi
+    # A missing interpreter can be a package manager shim. Check that it runs.
+    runner=""
+    if [ -x "$tools/uv" ]; then
+        runner="$tools/uv"
+    elif command -v uv >/dev/null 2>&1 && uv --version >/dev/null 2>&1; then
+        runner=uv
+    elif ! (command -v python3.13 >/dev/null 2>&1 &&
+            python3.13 -I -c 'import venv, ensurepip' >/dev/null 2>&1); then
+        if [ "${UV_OFFLINE:-0}" = 1 ] || [ "${UV_OFFLINE:-}" = true ]; then
+            echo "Offline installation needs uv or Python 3.13 and the locked packages in cache." >&2
+            exit 1
+        fi
+        /bin/sh "$here/scripts/bootstrap-uv"
+        runner="$tools/uv"
+    fi
+    if [ "$runner" = "$tools/uv" ]; then
+        export UV_PYTHON_INSTALL_DIR="$tools/python" UV_CACHE_DIR="$tools/cache"
+    fi
+    echo "Preparing Company Agent in this folder…" >&2
+    mkdir -p "$here/.venv"
+    touch "$here/.venv/.company-installing"
+    if [ -n "$runner" ]; then
+        if [ ! -x "$python" ]; then
+            "$runner" --no-config venv --allow-existing --no-project --python 3.13 "$here/.venv" >&2
+        fi
+        "$runner" --no-config pip install --only-binary=:all: --python "$python" --require-hashes -r "$lock" >&2
+        "$runner" --no-config pip check --python "$python" >&2
+    else
+        if [ ! -x "$python" ]; then python3.13 -I -m venv "$here/.venv" >&2; fi
+        "$python" -I -m pip install --disable-pip-version-check --only-binary=:all: --require-hashes -r "$lock" >&2
+        "$python" -I -m pip check >&2
+    fi
+    cp "$lock" "$stamp"
+fi
+export PYTHONNOUSERSITE=1 PYTHONPATH="$here" OTEL_SDK_DISABLED=true
+if [ "$#" = 0 ]; then set -- start; fi
+exec "$python" -P -B -m company_runtime.cli "$@"

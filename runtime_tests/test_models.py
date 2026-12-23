@@ -1,0 +1,284 @@
+"""Model boundaries. No hosted services, API keys or personal information are needed."""
+
+from __future__ import annotations
+
+import json
+import os
+import secrets
+import subprocess
+import tempfile
+import threading
+import time
+import unittest
+import uuid
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from unittest.mock import patch
+
+from company_runtime import language, model_access, onboarding, preparation, providers
+from company_runtime.exchange import Exposure
+from company_runtime.models import Problem
+from company_runtime.protocols import a2a
+from company_runtime.storage import HOME, STATE, private_dir
+from company_runtime.store import Store
+
+MODEL = "local-example"
+QUESTION = "Please ask the team whether delivery is possible"
+SELECTION = {"tool": "leave_message", "inputs": {"message": "whether delivery is possible"}}
+
+
+def completion(model, selection):
+    return {
+        "model": model,
+        "choices": [{"finish_reason": "stop", "message": {"content": json.dumps(selection)}}],
+        "usage": {"prompt_tokens": 42, "completion_tokens": 12},
+    }
+
+
+class ModelFlow(unittest.TestCase):
+    def setUp(self):
+        private_dir(STATE)
+        folder = tempfile.TemporaryDirectory(dir=STATE)
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        self.store = Store("example-studio", self.root / "workspaces")
+        job = onboarding.setup(
+            self.store,
+            onboarding.Setup.model_validate(
+                {
+                    "name": "Example Studio",
+                    "domain": "studio.example",
+                    "tasks": [
+                        {"template": "leave_message"},
+                        {"template": "opening_hours", "answer": "Weekdays only."},
+                    ],
+                }
+            ),
+        )
+        preparation.review(
+            self.store, job["request"], preparation.Review(action="approve", version=job["version"])
+        )
+
+    def test_service_allowance_survives_restarts_and_counts_failed_requests(self):
+        q = language.Question(question=QUESTION, confirm_paid=True, expected_provider="deepseek")
+
+        def start(limit):
+            return language.Agent(
+                self.store, providers.DeepSeek(secrets.token_hex(18)), service=True, limit=limit
+            )
+
+        with patch.object(
+            providers.DeepSeek, "_request", side_effect=providers.Unavailable("test failure")
+        ):
+            with self.assertRaises(providers.Unavailable):
+                start(1).ask(q)
+        with patch.object(
+            providers.DeepSeek, "_request", return_value=completion(providers.MODEL, SELECTION)
+        ) as send:
+            self.assertEqual(start(1).status()["remaining"], 0)
+            with self.assertRaises(Problem):
+                start(1).ask(q)
+            send.assert_not_called()
+            self.assertEqual(start(2).ask(q)["remaining"], 0)
+            self.assertEqual(model_access.used(self.store, remote=True), 2)
+            self.assertEqual(model_access.used(self.store, remote=False), 0)
+        with self.assertRaises(Problem):
+            language.serve(self.store, provider="deepseek", service=True, limit=1)
+        with self.assertRaises(Problem):
+            language.serve(self.store, provider="deepseek", service=True, key_source="saved")
+
+    def test_saved_key_is_private_scoped_and_excluded_from_all_status_responses(self):
+        one, two = secrets.token_hex(21), secrets.token_hex(21)
+        with patch("sys.stdin.isatty", return_value=False):
+            with self.assertRaises(Problem):
+                model_access.manage(self.store, "save")
+        model_access.write_key(self.store, one, replace=False)
+        path = self.store.folder / model_access.FILENAME
+        self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(model_access.read_key(self.store), one)
+        for data in [
+            model_access.manage(self.store, "status"),
+            self.store.details(),
+            onboarding.workspace(self.store),
+            self.store.read().model_dump(),
+        ]:
+            self.assertNotIn(one, json.dumps(data))
+        with self.assertRaises(Problem):
+            model_access.write_key(self.store, two, replace=False)
+        self.assertEqual(model_access.read_key(self.store), one)
+        model_access.write_key(self.store, two, replace=True)
+        self.assertEqual(model_access.read_key(self.store), two)
+        path.chmod(0o644)
+        with self.assertRaises(Problem):
+            model_access.read_key(self.store)
+        path.chmod(0o600)
+        with (
+            patch("sys.stdin.isatty", return_value=True),
+            patch("builtins.input", return_value="REMOVE"),
+        ):
+            self.assertFalse(model_access.manage(self.store, "remove")["saved"])
+        other = self.root / "other"
+        other.write_text(one)
+        path.symlink_to(other)
+        with self.assertRaises(Problem):
+            model_access.write_key(self.store, two, replace=True)
+        self.assertEqual(other.read_text(), one)
+        with patch.dict(os.environ, {"CREDENTIALS_DIRECTORY": str(self.root)}):
+            (self.root / "deepseek").write_text(one + "\n")
+            self.assertEqual(model_access.system_credential(), one)
+
+    def test_paid_consent_and_no_model_writes(self):
+        with patch.object(
+            providers.DeepSeek, "_request", return_value=completion(providers.MODEL, SELECTION)
+        ) as send:
+            agent = language.Agent(self.store, providers.DeepSeek("fictional-test-credential"), limit=1)
+            for form in (
+                {"question": QUESTION},
+                {"question": QUESTION, "confirm_paid": True, "expected_provider": "local"},
+                {"question": "Email me at hello@studio.example", "confirm_paid": True},
+                {"question": QUESTION, "confirm_paid": True, "revision": 88},
+            ):
+                with self.assertRaises(Problem):
+                    agent.ask(language.Question.model_validate(form))
+            send.assert_not_called()
+            query = language.Question(
+                question=QUESTION,
+                confirm_paid=True,
+                expected_provider="deepseek",
+                allowed_tools=["leave_message"],
+            )
+            result = agent.ask(query)
+            self.assertEqual(result["status"], "preview")
+            self.assertEqual(result["inputs"], SELECTION["inputs"])
+            self.assertEqual(result["remaining"], 0)
+            sent = json.dumps(send.call_args.args[0])
+            self.assertIn("leave_message", sent)
+            for value in (
+                "Weekdays only",
+                "opening_hours",
+                "fictional-test-credential",
+                "studio.example",
+                "customer records",
+            ):
+                self.assertNotIn(value, sent)
+            self.assertFalse(self.store.inbox())
+            with self.assertRaises(Problem):
+                agent.ask(query)
+            self.assertEqual(send.call_count, 1)
+
+    def test_model_cannot_add_fields_approve_or_select_an_unpublished_tool(self):
+        for proposal in (
+            {"tool": "opening_hours", "inputs": {}},
+            {"tool": "leave_message", "inputs": {"message": "invented"}},
+            {**SELECTION, "approved": True},
+            {"confirm": "OK-EXAMPLE"},
+            {"tool": "leave_message", "inputs": {"message": QUESTION, "request_id": "other"}},
+        ):
+            result = language._preview(self.store, 2, QUESTION, json.dumps(proposal), ["leave_message"])
+            self.assertEqual(result["status"], "needs_details")
+            self.assertNotIn("Weekdays", str(result))
+        self.assertEqual(self.store.inbox(), [])
+
+    def test_local_provider_never_accepts_a_remote_address(self):
+        for name, port in (("https://example.test", 8000), ("bad\nname", 8000), (MODEL, 65536)):
+            with self.assertRaises(providers.Unavailable):
+                providers.Local(name, port)
+        with patch.object(providers.Local, "_request", return_value={"data": []}):
+            with self.assertRaises(providers.Unavailable):
+                providers.Local(MODEL, 8080).check_model()
+
+    def test_local_session_routes_a_real_request_then_confirmation_works_offline(self):
+        exchanges = []
+
+        class ModelServer(BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+
+            def answer(self, obj):
+                payload = json.dumps(obj).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload)
+
+            def do_GET(self):
+                exchanges.append((self.path, self.headers.get("Authorization")))
+                self.answer({"data": [{"id": MODEL}]})
+
+            def do_POST(self):
+                data = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                exchanges.append((self.path, self.headers.get("Authorization"), data))
+                self.answer(completion(MODEL, SELECTION))
+
+        service = ThreadingHTTPServer(("127.0.0.1", 0), ModelServer)
+        self.addCleanup(service.server_close)
+        threading.Thread(target=service.serve_forever, daemon=True).start()
+        self.addCleanup(service.shutdown)
+        command = [
+            str(HOME / "company"),
+            "-w",
+            self.store.key,
+            "model-session",
+            "--provider",
+            "local",
+            "--model",
+            MODEL,
+            "--port",
+            str(service.server_port),
+            "--limit",
+            "1",
+        ]
+        process = subprocess.Popen(
+            command,
+            env={
+                "HOME": str(self.root),
+                "PATH": os.environ["PATH"],
+                "COMPANY_AGENT_HOME": str(self.root),
+            },
+            cwd=self.root,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+
+        def finish():
+            if process.poll() is None:
+                process.terminate()
+            process.communicate(timeout=6)
+
+        self.addCleanup(finish)
+        until = time.monotonic() + 10
+        while not language.connected(self.store):
+            if process.poll() is not None:
+                self.fail("Local model session failed. " + process.stderr.read()[:200])
+            if time.monotonic() > until:
+                self.fail("The model failed to start.")
+            time.sleep(0.03)
+        self.assertFalse(language.query(self.store)["remote"])
+        scope = Exposure.select(self.store.read(), ["leave_message"], True, "local")
+
+        def text(value, context=None):
+            data = {"messageId": uuid.uuid4().hex, "role": "ROLE_USER", "parts": [{"text": value}]}
+            if context:
+                data["contextId"] = context
+            return {"message": data}
+
+        request = text(QUESTION)
+        offer = a2a(self.store, scope, request, "A2A")["message"]
+        self.assertEqual(offer["metadata"]["status"], "awaiting_confirmation")
+        self.assertEqual(a2a(self.store, scope, request, "A2A")["message"], offer)
+        self.assertEqual(language.query(self.store)["remaining"], 0)
+        self.assertEqual(exchanges[0], ("/v1/models", None))
+        self.assertEqual(exchanges[1][:2], ("/v1/chat/completions", None))
+        self.assertNotIn("opening_hours", str(exchanges))
+        self.assertEqual(len(exchanges), 2)
+        language.stop(self.store)
+        process.wait(timeout=5)
+        self.assertEqual(process.returncode, 0)
+        self.assertFalse(language.connected(self.store))
+        confirm = text("Confirm " + offer["metadata"]["confirmation"], offer["contextId"])
+        receipt = a2a(self.store, scope, confirm, "A2A")["message"]["metadata"]
+        self.assertEqual(receipt["status"], "pending")
+        self.assertEqual(len(self.store.inbox()), 1)
+        self.assertEqual(len(exchanges), 2)

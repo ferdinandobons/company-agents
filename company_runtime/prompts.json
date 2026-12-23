@@ -1,0 +1,5 @@
+{
+  "understand": "Use the project, relevant business memories and company context you are allowed to access to understand who we serve. Suggest the most useful services and connections, including basics like hours and locations when relevant. For each, show a customer's question, the source and what needs confirmation. Keep private details out.",
+  "finish": "For a first installation, guide the owner through private admin setup unless they opt out. Offer a short handoff for future changes in their business project. Never request a password, token or private link in chat.",
+  "extend": "Use the project, relevant business memories and authorized company context to understand this request. Check existing services first. Suggest useful missing answers or connections separately. Explain the customer need and source. Keep private details out and stay within the requested scope."
+}

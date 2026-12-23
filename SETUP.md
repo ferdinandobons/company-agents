@@ -1,109 +1,120 @@
-# Prepare a local configuration
+# Set up your business in one conversation
 
-The setup tool creates a draft for one business. It can read a list of existing operations and prepare a preview of the public address. You can try it without servers, accounts, API keys, DNS changes, or a running model.
+Copy the [setup request](PROMPT.txt) into a coding assistant with terminal access. Add your business website or project location if you have it. The assistant does the technical work, explains the eight phases in your language and asks for decisions it cannot make for you. You can leave the dashboard closed.
 
-**The tool stops after checking the draft.** It cannot install a public service, grant access, or make changes to your business systems. The last section describes what a working installation would need.
+**Keep passwords and keys out of chat.** Enter them yourself in your password manager, the private setup page or the server's own terminal. An assistant should only need to see whether setup succeeded. If a secret has appeared in chat or logs, replace it at the provider before using the installation.
 
-## Ask a coding assistant
-
-Open this project in your coding assistant and give it the following instructions. Replace the company name and domain if you want to use your own details.
-
-> Read SETUP.md. Prepare a local plan for Example Supply at company.example. Use the three files in examples as sample inputs. Tell me where other agents would find the business, what information would be public, what needs my decision, and what is missing. Save a draft and check it. Keep all operations disabled.
-
-With these files, the assistant should find five possible operations and leave all five disabled. It should tell you where it saved the draft and whether the check passed. You can ask for that explanation in your language. The same steps work from a terminal. You can close the coding assistant when setup is done.
-
-[Codex](https://learn.chatgpt.com/docs/agent-configuration/agents-md) and [Grok Build](https://docs.grok.com/build/features/project-rules) support project instructions in [AGENTS.md](AGENTS.md). [Claude Code](https://code.claude.com/docs/en/memory) can also use this file in supported versions and configurations. Asking the assistant to read this guide directly avoids relying on automatic file discovery.
-
-## 1. Start with the domain
-
-Run the following command from the project directory with Python 3.10 or later. Each command below also works on one line.
-
-```sh
-python3 -m company_agent plan company.example
-```
-
-Look for three fields.
-
-| Output | Meaning |
-| --- | --- |
-| `discovery_url` | The proposed address where an assistant would look up this business. |
-| `conversation_url` | Where the company agent would receive a request. |
-| `ready_for_traffic` | Always false in this prototype. A valid plan does not mean a live service exists. |
-
-The tool keeps the hostname you enter, including any `www` prefix. It accepts a DNS name or an HTTPS origin without a path. Use the ASCII form of an international domain. The `.example` names here are reserved examples. You do not need to own one to try the planner.
-
-### If the website already exists
-
-Keep the site where it is. If you can serve one file on the existing domain, the service itself could run on a subdomain. Here is the draft for that case.
-
-```sh
-python3 -m company_agent plan company.example --runtime-host agent.company.example
-```
-
-The proposed discovery address is `https://company.example/.well-known/poppy.json`. Its organization domain is `company.example`. The proposed conversation address is `https://agent.company.example/poppy/conversations`.
-
-If the website provider cannot serve that file, try `python3 -m company_agent plan agent.company.example` instead. Agents must then know that exact hostname. A DNS record alone does not publish the file or tell a client on the main website where to look. The [Poppy discovery rules](https://personalagentprotocol.org/docs/1.0/spec) tie the identity to the host that actually serves the document after redirects.
-
-The planner accepts the same host or a child host for the proposed service. This is a limit of the preview. Running behind another host or provider requires separate review.
-
-## 2. Describe the systems you want to use
-
-Start without a source if you do not have one yet. You can add one or more local JSON files to the command. Use descriptions that the operator is willing to share with the coding assistant. Keep real records, secret keys, and database connection strings out of the conversation and the files.
-
-| Available system | What to provide for the preview | What still needs work |
+| Phase | What you decide | What you should see |
 | --- | --- | --- |
-| A business application with an API | An [OpenAPI 3](https://spec.openapis.org/oas/latest.html) JSON export with local path entries and unique operation IDs. See [catalog example](examples/catalog.openapi.json). | Connect the API, verify who can act on which record, and test its responses. |
-| An MCP server | A complete saved [tools/list](https://modelcontextprotocol.io/specification/latest/server/tools) result, combining pages if needed. See [logistics example](examples/logistics.mcp.json). | Check the account, permissions, tool behavior, and error handling. |
-| A custom database | An inventory of approved views and their column names. See [billing example](examples/billing.views.json). This small JSON format is local to the planner. | A developer confirms what the fields mean, how to restrict access, and which business service can make changes. |
-| A product without an API | Leave out the source. Describe how a staff member handles the task. | Plan a handoff and a way to confirm completion. No automatic action is available yet. |
+| 1. Business and goals | Which customer questions matter | A short, relevant list with sources |
+| 2. Server and installation | Where the agent should run | A passing example on the intended host |
+| 3. Business connections | Which data and actions are allowed | Tested examples and limits for each connection |
+| 4. Model and cost | Direct tools, local AI or paid AI | A data and cost summary |
+| 5. Review and activation | The exact services to enable | A versioned proposal and local test results |
+| 6. Private admin access | Set up sign-in or skip it | Account status and recovery instructions |
+| 7. Publish on the internet | Which tools, domains and costs to authorize | A running service on the chosen host |
+| 8. Verify and hand over | Where to keep instructions for changes | Verified addresses, test results and any gaps |
 
-A table called `orders` might hold drafts, confirmed orders, or both. A coding assistant can suggest a mapping from a schema. Only the business can confirm what counts as an order, who can see it, and which operation is allowed to change it.
+The steps below are for your assistant. It should announce each phase, explain its recommendation in plain language and work through the commands itself. For later requests, go straight to [everyday changes](docs/maintenance.md).
 
-The tool reads names, method types, and column names. It skips descriptions and never follows a remote reference. It accepts up to 2 MB per file and expects distinct names within each source. It checks a small subset of the input format. It cannot certify a complete API specification or infer permissions from an operation name.
+## 1. Business and goals
 
-## 3. Save and check the draft
+### Start with an empty computer
+
+1. Use an existing verified checkout if provided. Otherwise get [the project](https://github.com/ferdinandobons/company-agent) in a **new folder**. With an authorized GitHub CLI use `gh repo clone ferdinandobons/company-agent`. With Git and configured access use `git clone https://github.com/ferdinandobons/company-agent.git`. With neither, use the owner's signed-in GitHub **Download ZIP** or the project ZIP supplied by the owner. Extract and enter the directory containing `company`, `AGENTS.md` and `requirements.lock`. Preserve executable permissions or use `chmod u+x company` on the verified launcher.
+2. While the repository is private, access requires a permitted account or the source archive. If access fails, guide the owner through private sign-in or ask for the archive. Never request a token or send an authenticated URL in chat. Continue the business discussion while access is pending.
+3. Read [AGENTS.md](AGENTS.md). Use only relevant business memories, the approved project and available company context. Identify who the business serves and its most frequent requests. Confirm the exact domain including `www`. For missing context ask one short question covering the business, website and main customer requests. If Python is missing, run the launcher in phase 2 before using the planner.
+
+### What your assistant should suggest
+
+> Phase 1/8 — Business and goals. Your project describes an equipment rental studio. I found a public stock export and a pickup address. I suggest starting with pickup hours and availability. Your team can also review rental requests. Are the hours current, and should requests go to staff?
+
+| Customer question | Suggested service | Source and decision |
+| --- | --- | --- |
+| Where can I collect my order? | Locations and hours | Confirm the public address, days and time zone |
+| Do you have a projector? | Product availability | Use approved stock counts. Decide how old an answer can be |
+| Can I rent two for next week? | Rental request | Ask for item, dates and quantity. Staff confirm separately |
+
+For a different business choose different questions. Separate confirmed facts from assumptions. Never publish an inference. A service business may prefer a coverage area, quote or appointment request. An online shop may have no pickup location.
+
+## 2. Server and installation
+
+Find the existing host, region, website and business systems. Recommend an always-on server with durable local storage and an unprivileged account. Reuse an existing one when suitable. For a static website or an ephemeral host, propose a small persistent Linux server and a route from the website. Explain the cost, maintenance, access and data location before creating anything. A test on a laptop stays local. A public installation needs HTTPS and permission to change the website's routes.
+
+Run on the intended host from the project directory. For a server, set the private [data location](docs/server.md) first. Use the same user and data location in later sessions.
 
 ```sh
-python3 -m company_agent init company.example --name "Example Supply" \
-  --runtime-host agent.company.example \
-  --source examples/catalog.openapi.json \
-  --source examples/logistics.mcp.json \
-  --source examples/billing.views.json
-
-python3 -m company_agent doctor \
-  --source examples/catalog.openapi.json \
-  --source examples/logistics.mcp.json \
-  --source examples/billing.views.json
+./company install
+./company guide
+./company try
+./company list
+./company plan studio.example --summary
 ```
 
-Both commands should report `"candidate_count": 5`, `"enabled_operations": []`, and `"ready_for_traffic": false`. These values mean the planner found five possible operations and left all of them disabled. The business still needs to decide who can look up an invoice or change a delivery.
+Replace `studio.example` with the exact business hostname. If still unknown, plan `company.example` only as an example. The offline planner never visits a website. `install` should report `installed`. `try` should report `passed` and leave the business list unchanged. It uses fictional data and no model. `list` shows existing workspaces. Match the exact domain before creating one.
 
-- `plan` prints a preview and writes no configuration files.
-- `init` creates a new `.company-agent/` folder. It refuses to overwrite an existing folder.
-- `doctor` reads the draft, rebuilds the limited inventory from the same exports in the same order, and checks that the preview matches. It cannot detect every change to an API or verify any live service.
+The launcher works on macOS, Linux and Linux inside WSL. It uses [uv](https://docs.astral.sh/uv/getting-started/installation/) or Python 3.13 when available. On supported x86-64 and ARM64 systems it can download a pinned, checksum-verified uv into `.company-tools` and prepare Python and locked packages. A minimal system needs a shell, standard system tools, HTTPS certificates, curl, tar and sha256sum or shasum. Use the host's approved package manager for missing prerequisites. Node is unnecessary for setup. If a download fails, check access to the release and package hosts and retry `./company install`. If another project owns `.venv`, use a separate checkout.
 
-The private file `company.json` contains the proposed settings and inventory. The file `poppy.preview.json` shows the company name, discovery host, and a single conversation endpoint. Keep both local. The preview points to a service that is still to be built. Never publish the private file.
+## 3. Business connections
 
-For another draft, pass the same `--directory` argument to `init` and `doctor`. Store custom directories outside your repository. Add `--model` to `plan` or `init` to record a local model name. The tool does not look for the model or download it. Remote fallback is off.
+Run `./company templates` and `./company setup-schema`. For an existing business, also run `./company -w ID context`. Make a short connection plan for each selected service. Name the source, fields, allowed action, owner, update frequency, failure behavior and test. Ask only for the choices that affect the business.
 
-### When a check fails
+- Use a fixed answer for stable facts and a small lookup for a list.
+- For changing data, follow [the connection guide](docs/connections.md) to create a narrow public export or an adapter to the approved API or database view. Show one successful example, one missing record and one failure.
+- For a staff decision, use an inbox request. Identify who will answer. Call a booking confirmed only after the actual calendar or authorized staff has confirmed it.
 
-| Message or symptom | What to do |
-| --- | --- |
-| A draft already exists | Run `doctor` on it. Use a new directory for a different draft. |
-| The inventory differs | Check that the files and their order match. Review changes in a new plan before replacing a draft. |
-| An operation ID is missing | Ask the system owner for an export with stable operation names. |
-| No operations appear | Check which system actually holds the records and whether you supplied a supported export. |
-| Exit code 2 | Read the error, correct the inputs, and run the same command again. |
+Run `./company setup examples/company.json --preview` for a fictional example. For a business send its own JSON to `./company setup - --preview`. Nothing activates. A feed needs an existing workspace. Save just the confirmed name, domain and optional `runtime_host` first, then review the export and add the tool. A missing connector stays explicitly marked as pending.
 
-## How a live installation would work
+## 4. Model and cost
 
-These are design choices to test. No public deployment command is included.
+| Choice | When it fits | What the owner should know |
+| --- | --- | --- |
+| Direct tools | Straightforward lookups and structured requests | No model account or model calls. Free-form understanding is limited |
+| Local model | A compatible inference server is available on this host | Verify installed model, capacity and response time. The owner operates the hardware |
+| DeepSeek | The owner wants hosted language processing | The provider receives questions and tool descriptions. Calls can cost money. Set a limit and a provider budget |
 
-1. **Run one application on a machine the business controls.** For a small installation, package the application and its private case storage together. It should work before connecting an existing database. [Docker Compose](https://docs.docker.com/compose/intro/compose-application-model/) is an option for a repeatable installation. A larger business can use its existing infrastructure.
-2. **Expose only the public agent.** Reuse the current HTTPS proxy if one exists. On a new server, [Caddy](https://caddyserver.com/docs/automatic-https) can handle certificates when DNS and connectivity requirements are met. An office behind a router could use an [outbound tunnel](https://developers.cloudflare.com/tunnel/) if the business accepts the provider and data route. If that machine goes offline, the tunnel cannot answer for it.
-3. **Keep the model and records private.** Local inference should be supported from the first working release. A runtime such as [Ollama](https://docs.ollama.com/faq) can run on the same machine or on another private host. In a container, the loopback address belongs to the container. Use a private service address the application can reach. Test the connection and the selected model. Keep credentials in the business’s secret store or [mounted secrets](https://docs.docker.com/compose/how-tos/use-secrets/).
-4. **Approve one useful task at a time.** Define who can ask, which data the tool may read, what needs approval, and how the company verifies the result. Prefer existing business operations. A raw database update can bypass inventory checks, notifications, or billing rules.
-5. **Test before publishing.** Check company identity, authorization, a denied request, duplicate submissions, a failed connection, and recovery. Confirm private data stays private. Publish the discovery file on the company domain only after the actual service works. Keep a way to disable writes and restore the previous configuration.
+Select the least complex option that serves the business. The coding assistant used for setup is separate from the model answering customers. `./company -w ID model-status` reports the running process. Use [model setup](docs/protocols.md#optional-model-sessions) for an approved test once a tool is enabled. A long-running service uses [a separate cumulative allowance](docs/server.md).
 
-A coding assistant can prepare files and run repeatable checks. Someone at the company still has to control the domain and decide which commitments the agent can make.
+**Before key entry** explain storage, access and removal. Prefer the server's secret manager. The optional `model-key save` stores an unencrypted, owner-only file and warns before writing. Never type a key as an argument or in configuration JSON. If the owner defers model access, keep direct tools available.
+
+## 5. Review and activation
+
+The following example assumes a new fictional studio. For a real setup pipe only approved facts to `setup -`. Include the current `revision` when editing. For a separate public host set `runtime_host` to the approved name, such as `agent.studio.example`.
+
+```sh
+./company setup examples/company.json --preview
+./company setup examples/company.json
+./company -w studio-example review REQUEST
+```
+
+`needs_input` lists missing facts without saving. `preview` shows the tests. `review` returns the saved request and version. `unchanged` means the tools already match. `empty` means the workspace has no proposed tasks. Use the actual workspace ID, `REQUEST` and version `N` returned. Repeating the same proposal reuses its pending request.
+
+Show answers, changed fields, data destination and test results. Confirm the proposed version. For an existing deployed service, plan the restart **before** activation. Only after approval run the following.
+
+```sh
+./company -w studio-example decide REQUEST approve --version N
+./company -w studio-example verify
+./company -w studio-example status
+```
+
+Expect `approved`, `passed` and `enabled_locally`. Verification runs an MCP client and A2A requests against a disposable copy. It checks staff confirmation, retries and replies without sending a real request. If settings changed, use `retest REQUEST --version N` and review that new version. If a source expired, get a fresh approved export. A successful local test does not establish internet access.
+
+## 6. Private admin access
+
+Run `./company -w ID admin plan`. If `owner_set` is true, keep the account. Otherwise offer the owner one of these paths.
+
+- On a computer with a browser, `./company -w ID admin setup` opens a one-use private page. The owner sets their email and password. The page closes its listener on completion.
+- On a headless server, have the owner run `./company -w ID admin create` in **their own private terminal** on the host. Entry stays outside the assistant session.
+- If the owner prefers the CLI, defer the dashboard. No account is needed to verify the customer tools locally.
+
+Check only `owner_set`. Explain [sign-in, mobile access, passkeys and recovery](docs/hosting.md). There is no default password or email reset service.
+
+## 7. Publish on the internet
+
+Review the exact tools, staff inbox, model exposure and domain with the owner. For the fictional studio an example is `./company -w studio-example hosting --expose opening_hours --expose leave_message --accept-requests`. This is a plan. With the owner's authorization, follow [server setup](docs/server.md) and [website routing](docs/hosting.md) to install and start the approved processes, configure DNS, HTTPS and traffic limits, and add the discovery link without replacing the website. If access is missing, state which service is still local and what access would unblock it.
+
+## 8. Verify and hand over
+
+Repeat the same hosting plan with `--check`. Check the addresses from another network, make one harmless read, confirm admin sign-in is protected if enabled and verify after restart. Never create a live booking for a test. Give the owner a short report of what works locally, what is connected, what is verified online, what costs money and what is pending. Include the verified addresses, a customer example, the person handling requests and the recovery path. Avoid sharing private links.
+
+Offer a [short project note](docs/maintenance.md#keep-the-instructions-with-the-business) for their coding assistant. On a later visit the owner can just say “We now close at 7 on weekdays.” Use `./company -w ID guide` to resume setup or `./company -w ID guide --phase 7` for a single step. A running process or proposed address still needs a fresh external check.

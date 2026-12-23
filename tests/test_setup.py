@@ -31,6 +31,20 @@ class SetupTests(unittest.TestCase):
         self.assertEqual(result.stderr, "")
         return json.loads(result.stdout)
 
+    def test_setup_prompt_works_before_installation_and_matches_the_readme(self):
+        run = subprocess.run([ROOT / 'company', 'prompt'], cwd=self.root, timeout=10,
+                             text=True, capture_output=True, check=True)
+        prompt = run.stdout.strip()
+        self.assertIn("> " + prompt + "\n", (ROOT / 'README.md').read_text())
+        self.assertTrue(prompt.startswith("Install and configure Company Agent"))
+        self.assertLess(prompt.index("https://github.com/ferdinandobons/company-agent"), prompt.index("AGENTS.md"))
+        self.assertIn("./company guide", prompt)
+        self.assertIn("privately", prompt)
+        self.assertIn("business memories", prompt)
+        self.assertIn("services and connections", prompt)
+        self.assertIn("approval", prompt)
+        self.assertEqual(list(self.root.iterdir()), [])
+
     def test_domain_only_needs_no_files_or_services(self):
         p = self.cli("plan", "https://WWW.Company.example/")
         self.assertEqual(p["discovery_url"], "https://www.company.example/.well-known/poppy.json")
@@ -40,6 +54,16 @@ class SetupTests(unittest.TestCase):
         self.assertFalse(p["published"])
         self.assertEqual(p["inference"], {"mode": "local", "remote_fallback": False, "model": None})
         self.assertEqual(list(self.root.iterdir()), [])
+
+    def test_metadata_must_be_finite_and_valid_unicode(self):
+        path = self.root / "source.json"
+        for value in ("NaN", "1e450", '"\\ud800"'):
+            with self.subTest(value=value):
+                path.write_text('{"views":[],"example":' + value + "}")
+                report = self.cli("init", "company.example", "--source", path, expected=2)
+                self.assertIn("source 1", report["error"])
+                self.assertIn("finite numbers", report["error"])
+                self.assertFalse(self.draft.exists())
 
     def test_no_network_and_no_direct_database(self):
         with patch("socket.socket", side_effect=AssertionError), patch("sqlite3.connect", side_effect=AssertionError):
@@ -53,14 +77,21 @@ class SetupTests(unittest.TestCase):
         self.assertEqual(p["inference"]["model"], "local-model:small")
         self.assertEqual(p["preview"]["organization"], {"name": "Taller Álamo", "domain": "company.example"})
         self.assertEqual(len(p["preview"]["agent"]["protocols"]), 1)
-        self.assertEqual(p["conversation_url"], "https://agent.company.example/poppy/conversations")
+        self.assertEqual(p["conversation_url"], "https://agent.company.example/agent/message:send")
+        self.assertEqual(p["agent_card_url"], "https://company.example/.well-known/agent-card.json")
+        self.assertEqual(p["preview"]["agent"]["protocols"][0]["type"], "a2a")
         for private in ("listAvailableItems", "invoice_status", "account_id", "local-model:small", "rescheduleDelivery"):
             self.assertNotIn(private, json.dumps(p["preview"]))
 
     def test_save_check_and_refuse_overwrite(self):
         report = self.cli("init", "company.example", *SOURCES)
         original = (self.draft / planner.DRAFT).read_bytes()
-        self.assertEqual(self.cli("doctor", *SOURCES), report)
+        checked = self.cli("doctor", *SOURCES)
+        self.assertEqual(report["action"],"saved")
+        self.assertEqual(checked["action"],"checked")
+        self.assertIn("doctor",report["next_command"])
+        self.assertIn("setup --draft",checked["next_command"])
+        self.assertEqual(checked["verification"],"draft_preview_and_exports")
         self.assertIn("already exists", self.cli("init", "other.example", expected=2)["error"])
         self.assertEqual((self.draft / planner.DRAFT).read_bytes(), original)
         self.assertIn("differs", self.cli("doctor", expected=2)["error"])
@@ -72,6 +103,33 @@ class SetupTests(unittest.TestCase):
         data["organization"]["domain"] = "elsewhere.example"
         path.write_text(json.dumps(data))
         self.assertIn("differs", self.cli("doctor", expected=2)["error"])
+
+    def test_changed_route_with_same_operation_name_is_detected(self):
+        source = self.root / "source.json"
+        data = json.loads((ROOT / "examples" / SAMPLES[0]).read_text())
+        source.write_text(json.dumps(data))
+        self.cli("init", "company.example", "--source", source)
+        source.write_text(json.dumps(data, indent=4, sort_keys=True))
+        self.assertEqual(self.cli("doctor", "--source", source)["action"], "checked")
+        data["paths"]["/replacement"] = data["paths"].pop("/items")
+        source.write_text(json.dumps(data))
+        self.assertIn("Source 1 differs", self.cli("doctor", "--source", source, expected=2)["error"])
+
+    def test_old_draft_marks_the_limits_of_the_check(self):
+        self.cli("init","company.example",*SOURCES)
+        path=self.draft/planner.DRAFT
+        data=json.loads(path.read_text())
+        data.pop("source_fingerprints")
+        path.write_text(json.dumps(data))
+        path=self.draft/planner.PREVIEW
+        data=json.loads(path.read_text())
+        data["agent"]["protocols"]=[{
+            "type":"poppy","access":"session",
+            "endpoint":"https://company.example/poppy/conversations",
+            "description":"Ask the business about its available services.",
+        }]
+        path.write_text(json.dumps(data))
+        self.assertEqual(self.cli("doctor",*SOURCES)["verification"],"inventory_only")
 
     def test_no_accidental_enablement(self):
         self.cli("init", "company.example")
@@ -116,7 +174,9 @@ class SetupTests(unittest.TestCase):
     def test_two_businesses_can_use_the_same_files(self):
         for domain in ("north.example", "south.example"):
             report = self.cli("init", domain, "--directory", domain, *SOURCES)
-            self.assertEqual(report, self.cli("doctor", "--directory", domain, *SOURCES))
+            checked = self.cli("doctor", "--directory", domain, *SOURCES)
+            self.assertEqual(checked["candidate_count"], report["candidate_count"])
+            self.assertEqual(checked["directory"],domain)
             self.assertEqual(report["discovery_url"], f"https://{domain}/.well-known/poppy.json")
             self.assertEqual(report["candidate_count"], 5)
 

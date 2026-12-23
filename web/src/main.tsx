@@ -1,0 +1,688 @@
+import { setupPrompt } from "./starters";
+import { ThemeButton } from "./appearance";
+import { useEffect, useRef, useState } from "react";
+import { createRoot } from "react-dom/client";
+import {
+  ArrowRight,
+  BookOpen,
+  Boxes,
+  Building2,
+  Cable,
+  Check,
+  ChevronRight,
+  ChevronsUpDown,
+  CircleHelp,
+  Command,
+  History as HistoryIcon,
+  Inbox as InboxIcon,
+  Layers,
+  LockKeyhole,
+  Menu,
+  PanelLeft,
+  Plus,
+  Search,
+  Settings2,
+  Sparkles,
+  X,
+} from "lucide-react";
+import {
+  api,
+  humanError,
+  launchHasReview,
+  snapshot,
+  type Actions,
+  type Directory,
+  type Details,
+  type View,
+} from "./api";
+import { Capabilities } from "./capabilities";
+import { Connections } from "./connections";
+import { AdminGate, SignOut } from "./access";
+import { Setup } from "./setup";
+import { Guided } from "./guided";
+import type { Starter } from "./starters";
+import { needsTutorial, Tutorial } from "./tutorial";
+import { Inbox } from "./inbox";
+import { History, NewBusiness, Settings } from "./settings";
+import { Alert, CardLink, Modal, Snippet } from "./ui";
+
+const routes = {
+  "Agent setup": Sparkles,
+  Capabilities: Layers,
+  Inbox: InboxIcon,
+  Connections: Cable,
+  History: HistoryIcon,
+  Settings: Settings2,
+};
+const pages = Object.keys(routes) as View[];
+
+function Guide({
+  close,
+  navigate,
+  replay,
+  add,
+}: {
+  close: () => void;
+  navigate: (v: View) => void;
+  add: () => void;
+  replay: () => void;
+}) {
+  return (
+    <Modal title="Quick guide" close={close}>
+      <div className="modal-body stack">
+        <CardLink
+          title="Replay tutorial"
+          description="Practice with an example in three steps."
+          action={replay}
+        />
+        <CardLink
+          title="Use an assistant"
+          description="Describe a task and review the tested proposal."
+          action={() => {
+            close();
+            navigate("Agent setup");
+          }}
+        />
+        <CardLink
+          title="Add manually"
+          description="Add an answer, lookup or request."
+          action={() => {
+            close();
+            add();
+          }}
+        />
+        <CardLink
+          title="Test and enable"
+          description="Check the reply before enabling a tool."
+          action={() => {
+            close();
+            navigate("Capabilities");
+          }}
+        />
+        <CardLink
+          title="Connect a personal agent"
+          description="Give a trusted client access to enabled tools."
+          action={() => {
+            close();
+            navigate("Connections");
+          }}
+        />
+        <CardLink
+          title="Review requests"
+          description="Reply through a private receipt."
+          action={() => {
+            close();
+            navigate("Inbox");
+          }}
+        />
+      </div>
+    </Modal>
+  );
+}
+
+type Book = { directory: Directory; details: Details };
+function App() {
+  const [book, setBook] = useState<Book>();
+  const [start, setStart] = useState<Directory>();
+  const [view, setView] = useState<View>("Agent setup");
+  const [collapsed, setCollapsed] = useState(false);
+  const [mobile, setMobile] = useState(false);
+  const [chooser, setChooser] = useState(false);
+  const [create, setCreate] = useState(false);
+  const [guide, setGuide] = useState(false);
+  const [tutorial, setTutorial] = useState(() => !launchHasReview && needsTutorial());
+  const replay = () => {
+    setGuide(false);
+    setMobile(false);
+    setCommand(false);
+    setTutorial(true);
+  };
+  const [add, setAdd] = useState(false);
+  const [guided, setGuided] = useState<Starter | "choose">();
+  const [brief, setBrief] = useState("");
+  const [target, setTarget] = useState<string>();
+  const [selection, setSelection] = useState("product_availability");
+  const [tabKey, setTabKey] = useState(0);
+  const [command, setCommand] = useState(false);
+  const [query, setQuery] = useState("");
+  const [review, setReview] = useState(0);
+  const [tick, setTick] = useState(0);
+  const [pending, setPending] = useState(0);
+  const [newer, setNewer] = useState(false);
+  const [error, setError] = useState<unknown>();
+  const [toast, setToast] = useState("");
+  const serial = useRef(0);
+  const timer = useRef(0);
+  const notice = (message: string) => {
+    setToast(message);
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setToast(""), 3500);
+  };
+  const id = book?.details.workspace;
+  async function load(key?: string, message?: string) {
+    const sequence = ++serial.current;
+    try {
+      const directory = await api<Directory>("workspaces");
+      const last = directory.admin || launchHasReview ? null : sessionStorage.getItem("operator-workspace");
+      const previous = directory.workspaces.find((w) => w.workspace === last);
+      const workspace = key ?? previous?.workspace ?? directory.selected;
+      if (!workspace && !directory.admin) {
+        if (sequence === serial.current) setStart(directory);
+        return;
+      }
+      const details = await api<Details>(workspace + "/details");
+      if (sequence !== serial.current) return;
+      if (!directory.admin) sessionStorage.setItem("operator-workspace", workspace);
+      setStart(undefined);
+      setBook({ directory, details });
+      setPending(details.pending);
+      setReview(details.review);
+      setNewer(false);
+      setError(undefined);
+      if (message) notice(message);
+    } catch (e) {
+      if (sequence === serial.current) setError(e);
+      throw e;
+    }
+  }
+  useEffect(() => {
+    void load().catch(() => {});
+    return () => window.clearTimeout(timer.current);
+  }, []);
+  useEffect(() => {
+    document.title =
+      view + " · " + (book?.details.config.business.name ?? "Company Agent") + " · Company Agent";
+  }, [view, book]);
+  useEffect(() => {
+    if (!id) return;
+    let active = true;
+    async function check() {
+      if (document.hidden) return;
+      try {
+        const data = await api<{
+          pending: number;
+          review: number;
+          revision: number;
+          modelActive?: boolean;
+          source_version: number;
+        }>(id + "/status");
+        if (active) {
+          setTick((v) => v + 1);
+          if (typeof data.modelActive === "boolean")
+            setBook((old) => {
+              if (!old || old.details.workspace !== id) return old;
+              const sessions = old.directory.modelWorkspaces ?? [];
+              if (sessions.includes(id!) === data.modelActive) return old;
+              const updated = data.modelActive ? [...sessions, id!] : sessions.filter((key) => key !== id);
+              return {
+                ...old,
+                directory: {
+                  ...old.directory,
+                  modelWorkspaces: updated,
+                },
+              };
+            });
+          setPending(data.pending);
+          setReview(data.review);
+          if (
+            data.revision !== book?.details.revision ||
+            data.source_version !== book?.details.source_version
+          )
+            setNewer(true);
+        }
+      } catch (e) {
+        if (active) setError(e);
+      }
+    }
+    const timerId = window.setInterval(check, 12000);
+    window.addEventListener("focus", check);
+    return () => {
+      active = false;
+      window.clearInterval(timerId);
+      window.removeEventListener("focus", check);
+    };
+  }, [id, book?.details.revision, book?.details.source_version]);
+  useEffect(() => {
+    const keyboard = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setMobile(false);
+        setChooser(false);
+      }
+      if (
+        (e.ctrlKey || e.metaKey) &&
+        e.key.toLowerCase() === "k" &&
+        !document.querySelector("dialog[open]")
+      ) {
+        e.preventDefault();
+        setMobile(false);
+        setCommand(true);
+        setQuery("");
+      }
+    };
+    const away = (e: PointerEvent) => {
+      if (!(e.target as Element).closest(".workspace-picker")) setChooser(false);
+    };
+    document.addEventListener("keydown", keyboard);
+    document.addEventListener("pointerdown", away);
+    return () => {
+      document.removeEventListener("keydown", keyboard);
+      document.removeEventListener("pointerdown", away);
+    };
+  }, []);
+  useEffect(() => {
+    if (!mobile) return;
+    const screen = window.matchMedia("(max-width: 1050px)");
+    const wide = () => {
+      if (!screen.matches) setMobile(false);
+    };
+    const anchor = document.activeElement as HTMLElement | null;
+    document.querySelector<HTMLButtonElement>(".sidebar .mobile-button")?.focus({ preventScroll: true });
+    screen.addEventListener("change", wide);
+    return () => {
+      screen.removeEventListener("change", wide);
+      if (!document.querySelector("dialog[open]")) anchor?.focus({ preventScroll: true });
+    };
+  }, [mobile]);
+  const go = (v: View, reference?: string) => {
+    setTarget(reference);
+    if (v === "Capabilities" && reference) {
+      setSelection(reference);
+      setTabKey((k) => k + 1);
+    }
+    if (v === view && !reference && window.matchMedia("(max-width: 930px)").matches)
+      document.querySelector<HTMLButtonElement>(".detail-open .list-back")?.click();
+    setMobile(false);
+    setChooser(false);
+    setCommand(false);
+    setView(v);
+    setAdd(false);
+    window.scrollTo({ top: 0 });
+  };
+  const choose = async (key: string) => {
+    setChooser(false);
+    await load(key);
+    setCreate(false);
+    setBrief("");
+    setGuided(undefined);
+    setSelection("product_availability");
+    go("Agent setup");
+    setTabKey((k) => k + 1);
+  };
+  const addOne = () => {
+    go("Capabilities");
+    setAdd(true);
+  };
+  if (!book && start)
+    return (
+      <main className="login-page">
+        <div className="login-wrap">
+          <ThemeButton />
+          <div className="login-brand">
+            <img src="/assets/mark.svg" width="32" height="32" alt="" />
+            Company Agent
+          </div>
+          <section className="login-card">
+            <h1>{start.workspaces.length ? "Choose a business" : "Set up your business"}</h1>
+            <p>
+              {start.workspaces.length
+                ? "Open a local workspace to continue."
+                : "Paste these instructions into Codex or Claude Code. It will suggest services for your business."}
+            </p>
+            <div className="stack">
+              {start.workspaces.map((w) => (
+                <button key={w.workspace} onClick={() => choose(w.workspace).catch(() => {})}>
+                  {w.name} · {w.domain}
+                </button>
+              ))}
+              {!start.workspaces.length && <Snippet primary code={setupPrompt} label="Copy instructions" />}
+              <button
+                className={start.workspaces.length ? "primary full" : "full"}
+                onClick={() => setCreate(true)}
+              >
+                {start.workspaces.length ? "New workspace" : "Set up here"}
+                <ArrowRight size={16} />
+              </button>
+              <button className="ghost full" onClick={replay}>
+                <BookOpen size={16} />
+                Replay tutorial
+              </button>
+              <Alert error={error} />
+            </div>
+          </section>
+        </div>
+        {create && (
+          <NewBusiness
+            directory={start}
+            close={() => setCreate(false)}
+            done={async (key, created) => {
+              await choose(key);
+              if (created) setGuided("choose");
+            }}
+          />
+        )}
+        {tutorial && <Tutorial close={() => setTutorial(false)} />}
+      </main>
+    );
+  if (!book)
+    return (
+      <div className="loading">
+        <img alt="" width="42" src="/assets/mark.svg?v=5" />
+        <h1>Company Agent</h1>
+        {error ? (
+          <>
+            <p>{humanError(error)}</p>
+            {location.protocol === "https:" || location.hostname === "localhost" ? (
+              <p>Sign in again or contact the person who runs this dashboard.</p>
+            ) : (
+              <p>
+                Run <code>./company serve</code> from the project folder.
+              </p>
+            )}
+          </>
+        ) : (
+          <p role="status">Opening workspace…</p>
+        )}
+      </div>
+    );
+  const { details: d, directory: dir } = book;
+  const name = d.config.business.name;
+  const actions: Actions = {
+    details: d,
+    directory: dir,
+    pending,
+    review,
+    tick,
+    reload: (message) => load(id, message),
+    navigate: go,
+    createWorkspace: () => setCreate(true),
+    addCapability: (item) => setGuided(item ?? "choose"),
+    notify: notice,
+    save: async (config, message) => {
+      await api(id + "/config", { ...snapshot(d), config }, "PUT");
+      await load(id, message);
+    },
+  };
+  const link = (v: View, quick = false) => {
+    const Icon = routes[v];
+    return (
+      <button key={v} title={v} aria-current={v === view ? "page" : undefined} onClick={() => go(v)}>
+        <Icon size={quick ? 20 : 18} />
+        <span>{quick && v === "Agent setup" ? "Setup" : v}</span>
+        {v === "Agent setup" && review > 0 && <b className="count">{review}</b>}
+        {v === "Inbox" && pending > 0 && <b className="count">{pending}</b>}
+      </button>
+    );
+  };
+  const commands = [
+    {
+      name: "Add capability",
+      icon: Plus,
+      run: () => {
+        setCommand(false);
+        setGuided("choose");
+      },
+    },
+    { name: "Replay tutorial", icon: BookOpen, run: replay },
+    ...pages.map((v) => ({ name: v, icon: routes[v], run: () => go(v) })),
+    ...d.config.capabilities.map((c) => ({
+      name: c.name,
+      icon: Boxes,
+      run: () => {
+        go("Capabilities", c.id);
+      },
+    })),
+    {
+      name: "Create workspace",
+      icon: Building2,
+      run: () => {
+        setCommand(false);
+        setCreate(true);
+      },
+    },
+  ].filter(
+    (x) =>
+      (!dir.admin || x.name !== "Create workspace") &&
+      x.name.toLowerCase().includes(query.trim().toLowerCase()),
+  );
+  const content = {
+    "Agent setup": <Setup actions={actions} manual={addOne} text={brief} setText={setBrief} />,
+    Capabilities: (
+      <Capabilities
+        initialDetail={!!target}
+        actions={actions}
+        select={setSelection}
+        selection={selection}
+        add={add}
+        setAdd={setAdd}
+      />
+    ),
+    Inbox: <Inbox actions={actions} reference={target} />,
+    Connections: <Connections actions={actions} />,
+    History: <History actions={actions} />,
+    Settings: <Settings key={d.revision} actions={actions} />,
+  };
+  return (
+    <div className={"shell" + (collapsed ? " collapsed" : "") + (mobile ? " mobile-open" : "")}>
+      <a inert={mobile} className="skip" href="#content">
+        Skip to content
+      </a>
+      {mobile && (
+        <button
+          tabIndex={-1}
+          className="scrim"
+          onClick={() => setMobile(false)}
+          aria-label="Close navigation"
+        />
+      )}
+      <aside className="sidebar">
+        <div className="brand">
+          <img width="30" height="30" alt="" src="/assets/mark.svg?v=5" />
+          <span>Company Agent</span>
+          <button aria-label="Close menu" onClick={() => setMobile(false)} className="icon mobile-button">
+            <X size={18} />
+          </button>
+        </div>
+        <div className="workspace-picker">
+          <button className="workspace" aria-expanded={chooser} onClick={() => setChooser((v) => !v)}>
+            <span className="sr">Switch workspace </span>
+            <span className="business-icon">
+              <Building2 size={17} />
+            </span>
+            <span className="workspace-name">
+              <strong>{name}</strong> <small>{d.config.business.domain}</small>
+            </span>
+            <ChevronsUpDown size={15} />
+          </button>
+          {chooser && (
+            <div className="popup workspaces" aria-label="Workspaces">
+              {dir.workspaces.map((w) => (
+                <button key={w.workspace} onClick={() => choose(w.workspace).catch(() => {})}>
+                  <span>
+                    <strong>{w.name}</strong>
+                    <small>{w.workspace}</small>
+                  </span>
+                  {w.workspace === id && <Check size={16} />}
+                </button>
+              ))}
+              {!dir.admin && (
+                <button
+                  onClick={() => {
+                    setCreate(true);
+                    setChooser(false);
+                    setMobile(false);
+                  }}
+                >
+                  <Plus size={15} />
+                  New workspace
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+        <nav className="nav" aria-label="Workspace">
+          <small>Workspace</small>
+          {pages.slice(0, 4).map((v) => link(v))}
+          <small>Manage</small>
+          {pages.slice(4).map((v) => link(v))}
+        </nav>
+        <div className="side-bottom">
+          <button className="guide-button" onClick={replay} title="Replay tutorial">
+            <BookOpen size={17} />
+            <span>Replay tutorial</span>
+            <ArrowRight size={14} />
+          </button>
+          <div className="local">
+            <span className="dot" />
+            <div>
+              <strong>{dir.admin ? "Signed in" : "Local session"}</strong>
+              <small>{dir.admin ? "Business admin" : "Only on this computer"}</small>
+            </div>
+          </div>
+        </div>
+      </aside>
+      <div className="main-area" inert={mobile}>
+        <header className="top">
+          <div className="crumbs">
+            <button
+              className="icon desktop-button"
+              aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+              onClick={() => setCollapsed((v) => !v)}
+            >
+              <PanelLeft size={17} />
+            </button>
+            <button
+              className="icon mobile-button"
+              aria-label="Open navigation"
+              onClick={() => setMobile(true)}
+            >
+              <Menu size={19} />
+            </button>
+            <span className="divider" />
+            <Building2 size={18} className="phone-brand" />
+            <span className="crumb-name">{name}</span>
+            <ChevronRight size={13} />
+            <strong>{view}</strong>
+          </div>
+          <div className="top-right">
+            <button
+              className="find"
+              aria-label="Quick find"
+              aria-keyshortcuts="Meta+k Control+k"
+              onClick={() => {
+                setQuery("");
+                setCommand(true);
+              }}
+            >
+              <Search size={15} />
+              <span>Quick find</span>
+              <kbd aria-hidden="true">
+                <Command size={11} />
+              </kbd>
+            </button>
+            <span className="divider" />
+            <ThemeButton />
+            <button className="icon" aria-label="Open quick guide" onClick={() => setGuide(true)}>
+              <CircleHelp size={18} />
+            </button>
+            {dir.admin && <SignOut />}
+          </div>
+        </header>
+        <div className="content" id="content" tabIndex={-1} key={id + "-" + tabKey}>
+          {newer && (
+            <div className="notice row spread">
+              A new version is available. Reload to review it.
+              <button onClick={() => load(id).catch(() => {})}>Reload</button>
+            </div>
+          )}
+          <Alert error={error} />
+          {content[view]}
+        </div>
+      </div>
+      <div role="navigation" aria-label="Quick access" inert={mobile} className="quick-nav">
+        {pages.slice(0, 3).map((v) => link(v, true))}
+        <button
+          aria-label="Open navigation menu"
+          aria-expanded={mobile}
+          aria-current={pages.indexOf(view) > 2 ? "page" : undefined}
+          onClick={() => setMobile(true)}
+        >
+          <Menu size={20} />
+          <span>Menu</span>
+        </button>
+      </div>
+      {create && !dir.admin && (
+        <NewBusiness
+          directory={dir}
+          close={() => setCreate(false)}
+          done={async (key, created) => {
+            await choose(key);
+            if (created) setGuided("choose");
+          }}
+        />
+      )}
+      {guided && (
+        <Guided
+          start={guided}
+          actions={actions}
+          close={() => setGuided(undefined)}
+          assistant={(goal) => {
+            setGuided(undefined);
+            if (goal && !brief.trim()) setBrief(goal);
+            go("Agent setup");
+            requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>("#brief")?.focus());
+          }}
+          manual={() => {
+            setGuided(undefined);
+            addOne();
+          }}
+        />
+      )}
+      {guide && <Guide close={() => setGuide(false)} navigate={go} replay={replay} add={addOne} />}
+      {tutorial && <Tutorial close={() => setTutorial(false)} />}
+      {command && (
+        <Modal title="Quick find" close={() => setCommand(false)}>
+          <div className="modal-body stack">
+            <label className="search">
+              <Search size={17} />
+              <input
+                data-focus
+                aria-label="Find a page or capability"
+                value={query}
+                placeholder="Find a page or capability"
+                onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && commands[0]) commands[0].run();
+                }}
+              />
+            </label>
+            <div className="command-list">
+              {commands.map((c, i) => (
+                <button onClick={c.run} key={i}>
+                  <c.icon size={16} />
+                  {c.name}
+                </button>
+              ))}
+              {!commands.length && <p>No results. Try a shorter search.</p>}
+            </div>
+          </div>
+        </Modal>
+      )}
+      {toast && (
+        <div role="status" className="toast">
+          <Check size={15} />
+          {toast}
+        </div>
+      )}
+      <span className="sr">
+        <LockKeyhole size={12} />
+        Private local workspace
+      </span>
+    </div>
+  );
+}
+
+createRoot(document.getElementById("root")!).render(
+  <AdminGate>
+    <App />
+  </AdminGate>,
+);

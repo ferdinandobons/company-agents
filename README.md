@@ -2,64 +2,63 @@
 
 Company Agent is a project to build an open-source AI agent that businesses can run on their own systems to answer questions and handle requests from other agents.
 
-For example, a customer could ask their assistant to change a delivery. The assistant would contact the supplier’s agent at an address on the supplier’s domain. The supplier decides which records its agent can read, what it can change, and when it needs approval. Customers, suppliers, and partners could all use the same address.
+A customer can ask their assistant when you open, whether you have an item or how to request a visit. You decide what the agent shares and what goes to your team. The customer can use a private receipt to read your reply.
 
-**What works today** — You can prepare a local configuration, review a list of possible integrations, and run offline tests with sample data. The software does not yet serve requests, run a model, or change business records.
+## Start with a coding assistant
 
-## Try the setup tool
+Paste this request into a coding assistant that can download files and run commands on the intended computer. You can start with an empty folder. Add your business name, website or project location if available.
 
-Download the project and open its folder. If you use a coding assistant, you can start with the [request in the setup guide](SETUP.md). To try it yourself, run this command in a terminal with Python 3.10 or later. It needs no API key, server, or extra Python packages.
+> Install and configure Company Agent for my business from https://github.com/ferdinandobons/company-agent. Get the project or safely reuse my copy. Follow its AGENTS.md, run ./company install and ./company guide, and walk me through all eight phases in my language. Use my project and relevant business memories to suggest services and connections. Recommend a server and model. Explain costs and risks. Connect approved systems, test and show me what changes. Help me save admin credentials and keys privately, never in chat. Get my approval before activation, spending or publishing. Verify the public service. Offer to add instructions to my project for future changes. Tell me what still needs work.
+
+[Copy the prompt](PROMPT.txt) · [See the eight phases](SETUP.md) · [See example suggestions](SETUP.md#what-your-assistant-should-suggest)
+
+Your assistant explains each decision and does the technical work in the same conversation. It uses only context it can access. You choose services and approve changes. Enter credentials privately on the host. You can run the business without using the dashboard.
+
+**Access.** While this repository is private, use a GitHub account with read access or provide the project ZIP from the owner. Never paste an access token in chat. An always-on server and control of the website's HTTPS routes are needed for a public installation. You can test locally before choosing a host.
+
+**Try it locally.** On macOS, Linux or WSL, run these in the project folder. On supported machines the first installation prepares missing tools and Python 3.13. The dashboard is already built. No Node installation, AI key or hosting account is needed for the example.
 
 ```sh
-python3 -m company_agent plan company.example
+./company install
+./company guide
+./company try
 ```
 
-The command shows a draft in JSON. It does not save the draft or contact the website. Look for `discovery_url` to see where assistants would find the business. You can try the example before you have a domain.
+Look for `"status": "passed"`. The example verifies opening hours, a staff request and its reply, then removes the temporary business. Use `./company prompt` to print the same setup request at any time.
 
-To try a business with several systems, run the following command.
+## What you can do
 
-```sh
-python3 -m company_agent plan company.example --runtime-host agent.company.example \
-  --source examples/catalog.openapi.json \
-  --source examples/logistics.mcp.json \
-  --source examples/billing.views.json
-```
-
-You should see `"candidate_count": 5` and `"enabled_operations": []`. The examples describe two catalog operations, two delivery tools, and one way to look up an invoice. All five stay disabled. The program reads only the example files.
-
-The [setup guide](SETUP.md) explains how to save and check a draft, use your own domain, and describe the systems your business already uses.
-
-## What the agent is designed to do
-
-A buyer asks their assistant to send this request to a supplier.
-
-> I ordered twelve kits. Can I pick up six on Wednesday, have the other six delivered as planned, and keep a single invoice? Please check with me before changing the order.
-
-The supplier’s agent would check stock, delivery terms, and billing rules. It would return one proposal with the date, location, price, and expiry time. If a member of staff needs to approve the invoice arrangement, the agent would keep track of the request and let the buyer check its status.
-
-The original order stays in place while the buyer decides. After approval, the agent checks the supplier’s records before confirming a change.
-
-## How a business would run it
-
-- **Communication.** Agents exchange text and structured data. People can speak to their own assistants. The business needs no phone system for this exchange.
-- **Business tools.** A direct lookup can answer a question about opening hours. A model can interpret an unusual request and work out which tools to use. The business sets the rules for each action.
-- **Local AI.** The first working version is intended to run with a local model. Sending data to an external model would require an explicit choice.
-- **Installation and support.** Businesses would install and maintain the software themselves. Professional help would be a separate paid service. A hosted edition is still under consideration.
-- **Language and location.** The project uses English for documentation, examples, and the default interface. Customer languages, currencies, time zones, and regional rules will be configurable.
-
-## Tests and licensing
-
-The [offline checks](checks/README.md) cover message formats, repeated requests after a failure, and how much a customer can do with a fixed set of offers. All results use synthetic data.
-
-The project license is still undecided. The protocol schemas have their own [upstream license](checks/schemas/LICENSE).
-
-## Project documents
-
-| If you want to understand | Read |
+| Your goal | What to ask your coding assistant |
 | --- | --- |
-| How to prepare a draft or ask a coding assistant to do it | [Setup guide](SETUP.md) |
-| How the proposed agent would work and what it could cost | [Product research](Research.md) |
-| When an existing business tool might be enough | [Risks and alternatives](Challenges.md) |
-| How to test the idea with a business | [Field test plan](Pilot.md) |
+| Check progress | “Which services are enabled here? Test them without sending real requests.” |
+| Add a service | “Let customers request equipment by item, dates and quantity. Staff must confirm. Show me a test first.” |
+| Connect a list | “Preview this public stock export. Tell me which answers would change.” |
+| Open the dashboard | “Open admin access for my business. Leave password entry to me.” |
+| Connect your website | “Show me the HTTPS routes and the exact customer tools for this domain. Wait before changing anything.” |
 
-For an offline copy with interactive cost examples, open [Dossier.html](Dossier.html) in a browser from your local checkout. The [source list](Sources.csv) records the references used in the documents.
+**Next time, ask for the change directly.** Your assistant can [save a short note](docs/maintenance.md#keep-the-instructions-with-the-business) in the business project's `AGENTS.md` or `CLAUDE.md` with your approval. Then ask “Change our weekday closing time to 7 pm.” It checks the existing installation, shows what will change and verifies the result.
+
+For one business, `./company` shows the next step. `./company admin open` opens an optional sign-in page. The first time, choose your email and password in the browser. You can then add a passkey. For several businesses, use `./company list` and select one with `./company -w ID` before the command.
+
+## What runs today
+
+- **Customer tools** serve approved answers, look up public records from JSON, CSV or a SQLite export, and collect requests for staff. Approved repeat updates can have a freshness limit. Ten templates and custom fields cover common tasks.
+- **Website access** includes an Agent Card, a human-readable guide, A2A messages, WebMCP for compatible browsers and optional signed Poppy conversations. A compatible assistant can contact your website directly. Local MCP is available separately.
+- **Optional AI** routes short questions to enabled tools using a local model or paid DeepSeek. A server can keep a shared attempt limit across restarts. Structured requests work without AI.
+- **Operator tools** support tested proposals, approval, a private inbox, replies, pause and restore. The CLI and the optional dashboard use the same local data.
+
+**Before going online** choose the public tools and configure HTTPS on your server. Local verification cannot establish that an outside assistant will discover your site. An appointment request waits for staff. Live calendar changes, payments, customer accounts and access to private business records need specific integrations.
+
+## Guides
+
+- [Set up a business and add a service](SETUP.md)
+- [Make everyday changes or update the software](docs/maintenance.md)
+- [Choose connections for your existing systems](docs/connections.md) and [handle requests](docs/operations.md)
+- [Run the services on a server](docs/server.md)
+- [Publish on your own domain and set up admin access](docs/hosting.md)
+- [Test the protocols and choose a model](docs/protocols.md)
+- [Run quality checks](docs/development.md) and [read the product review](REVIEW.md)
+
+The [research](Research.md), [trade-offs](Challenges.md), [pilot plan](Pilot.md), [offline experiments](checks/README.md), [sources](Sources.csv) and [interactive dossier](Dossier.html) record earlier work. Use the guides above for current behavior.
+
+The project license is still undecided. The protocol schemas and bundled assets retain their [upstream](checks/schemas/LICENSE), [font](company_runtime/static/inter-license.txt), [bundle](company_runtime/static/app.js.LEGAL.txt) and [dependency](web/THIRD_PARTY_NOTICES.txt) notices.

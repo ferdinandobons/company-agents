@@ -1,0 +1,91 @@
+# Run the agent on a server
+
+> Find where our website and business services run. Recommend a host, explain the costs and prepare a reviewed plan. After approval, connect only the services we selected, preserve the site and verify from outside.
+
+This guide uses one Linux host with local storage, [systemd services](https://www.freedesktop.org/software/systemd/man/latest/systemd.service.html) and an existing HTTPS reverse proxy. The business owner authorizes access, costs and publication. The coding assistant can do the technical steps. Creating a bundle only writes files for review. It does not rent a server, change DNS or start services.
+
+## Choose a host
+
+| Existing environment | Recommendation |
+| --- | --- |
+| Persistent Linux server with spare capacity | Use a dedicated account and local disk. Reuse its HTTPS proxy if permitted |
+| Static website or short-lived serverless functions | Keep the website. Run the agent on a separate persistent host. Route discovery from the actual website |
+| Only a laptop | Verify locally, then choose an always-on server near the business systems. Check storage, operating cost, backup and maintenance responsibility |
+| Managed infrastructure with its own supervisor | Use the commands from `hosting` with equivalent isolation, persistent storage, credentials and restart behavior |
+
+Use a single running instance of each service for a workspace. The current storage and local model socket require a persistent host. Avoid ephemeral disks, shared network databases and independent replicas. Check the cost of the host, storage, backup, traffic and any external model separately. Ask before creating paid resources.
+
+## Prepare the host
+
+1. Confirm access to the intended host, website, DNS and HTTPS configuration. Record the current site behavior and rollback steps. Check that the selected ports are free. Agree on a short maintenance window for changes.
+2. With permission, use the host's normal tools to provision a dedicated unprivileged account, for example `company-agent`. Give it a new project checkout such as `/srv/company-agent` and an owner-only data directory such as `/var/lib/company-agent`, mode `0700`. Keep both outside the web root. The owner should retain independent administrative access. Avoid building as root or forwarding private GitHub credentials into service settings.
+3. As that account, use the same environment for installation, setup and maintenance. The paths in this guide are examples. They must match the server.
+
+```sh
+cd /srv/company-agent
+export COMPANY_AGENT_HOME=/var/lib/company-agent
+./company install
+./company try
+./company list
+```
+
+Finish the [business setup](../SETUP.md) on this host. If moving an existing installation, use a protected, tested [backup](development.md#storage-updates-and-removal) with all writers stopped and preserve the original permissions. Never copy a virtual environment from another machine. Verify the selected business and its approved exports. If the owner wants web admin, enroll them privately on the host first. An existing account should stay in place.
+
+## Prepare the services
+
+For the fictional studio, run the plan on the intended server in a fresh directory. Confirm `studio-example` is the actual workspace. Choose the exact approved tools. Omit `--include-admin` for a customer-only service. Omit `--accept-requests` and the intake tools for a read-only deployment.
+
+```sh
+./company -w studio-example verify
+./company -w studio-example hosting --expose opening_hours --expose leave_message --accept-requests
+./company -w studio-example hosting --expose opening_hours --expose leave_message --accept-requests \
+  --bundle .company-hosting --service-user company-agent --include-admin
+```
+
+Expect `prepared` and `published: false`. Check the workspace, revision, account, installation path, data path, ports, addresses and allowed fields. Keep the output private. A second review needs a new directory. Inspect **every file** before installing it with elevated privileges. Use a short data path so that the local socket fits in the workspace.
+
+| Optional selection | Add to the bundle command | Before starting |
+| --- | --- | --- |
+| Local questions | `--questions local --model NAME --model-port 11434 --limit 1000` | Test the installed loopback model separately. The service runs the adapter, not the inference engine |
+| Paid questions | `--questions deepseek --key-source credential --limit 20` | Agree on provider data, public access and spending. Install the encrypted credential below |
+| Signed Poppy sessions | `--poppy` and optionally repeated `--poppy-client URL` | Agree on permitted identity lookups and signed clients. A2A still serves the public selection |
+
+The numbers are examples. Model limits are totals **per workspace and provider across service restarts**. Failed attempts also consume the allowance. These limits count requests, not money. Temporary sessions have their own counters. Check `model-status` and `guide` before changing a limit. A limit of 30 after 20 used allows ten more attempts. Confirm increases with the owner. Public questions can spend the shared allowance. Direct tools remain available while inference is offline. Verify actual model access separately.
+
+## Choose private credential storage
+
+No key is needed for direct tools or a local model. Prefer the host's secret manager. For the generated paid service, the bundle reports the path for [an encrypted systemd credential](https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html#LoadCredentialEncrypted=). Check host support and back up recovery access before relying on host-bound encryption.
+
+**The owner does this privately on the intended server**, outside the coding assistant and any session recording. A system administrator can prepare the protected directory and confirm the exact destination is new. This example uses a private interactive Bash session with permission to write there, tracing disabled and the [systemd credential utility](https://www.freedesktop.org/software/systemd/man/latest/systemd-creds.html).
+
+```sh
+set +x
+set -o pipefail
+systemd-ask-password "Dedicated DeepSeek key" |
+  systemd-creds encrypt --name=deepseek - /etc/credstore.encrypted/company-studio-example-deepseek
+```
+
+Confirm the credential was created without printing or decrypting it in chat. The model service reads `deepseek` from the service credential directory. For rotation, stage a new credential privately, replace the previous one with approval, restart and verify. Revoke the old key with the provider.
+
+If this is unavailable and the owner accepts the risk, use `./company -w studio-example model-key save` privately as the service account. Confirm the warning and enter the key at the hidden prompt. Choose `--key-source saved` in the bundle. This is a usable **unencrypted file** in the private workspace. Anyone with sufficient host, account or backup access can read it. Stop the model service before changing it. `model-key status` reveals only storage status. `model-key remove` removes the local copy. Revoke or rotate at the provider separately.
+
+## Install after approval
+
+1. Review the unit files, working directory, account, dependencies and absolute paths. On the target run `systemd-analyze verify .company-hosting/*.service`. Fix missing executables, account or unsupported directives. Have a privileged operator install only the reviewed files as root-owned, non-writable service definitions. Check for name conflicts and back up existing definitions first.
+2. The following example assumes the two named services were approved. Include the model file only when selected. The customer service requests its generated model dependency. Reload the supervisor after replacing a definition. Restart existing processes so changed definitions take effect.
+
+```sh
+sudo install -o root -g root -m 0644 .company-hosting/company-studio-example-customer.service /etc/systemd/system/
+sudo install -o root -g root -m 0644 .company-hosting/company-studio-example-admin.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now company-studio-example-customer.service company-studio-example-admin.service
+systemctl is-active company-studio-example-customer.service company-studio-example-admin.service
+```
+
+3. Expect `active` for the chosen services. For a selected model verify its process and an authorized synthetic query. Treat a missing credential or failed model startup as a separate issue even if direct reads work.
+4. Configure the [website routes](hosting.md#prepare-a-website-change) in the correct HTTPS server blocks. Merge only the reviewed Nginx locations. Preserve existing DNS records, unrelated routes and renewal settings. Issue a valid certificate for each new hostname using the owner's preferred method. Protect requests with rate limits, body limits and appropriate log settings. Keep the upstream ports private. Run `nginx -t` and only reload after a successful check and approval.
+5. Verify the existing homepage, `hosting --check` with the same public selection, `admin check` if included and an external read. Check after a controlled restart. Keep settings, allowlists, service definitions, backup procedures and recovery instructions in the owner's private operations records.
+
+## If something fails
+
+An unexpected domain, occupied port, stale revision, wrong service account or missing data directory must be resolved on the host. Never switch to a new empty workspace to make the check pass. If a changed setting invalidates the pinned revision, follow [the update procedure](maintenance.md#example-change). To withdraw access, restore the previous routes and stop only the affected services, including a dedicated model if enabled. Keep the private data intact. Check the original website and confirm what is still reachable.

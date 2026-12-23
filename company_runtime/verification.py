@@ -1,0 +1,213 @@
+"""Verify the customer interfaces on a disposable copy with no customer or admin data."""
+
+from __future__ import annotations
+
+import asyncio
+import os
+import tempfile
+import uuid
+from pathlib import Path
+
+from mcp import Client, StdioServerParameters
+from starlette.testclient import TestClient
+
+from . import onboarding, preparation, runtime
+from .exchange import Exposure
+from .gateway import Endpoint, build
+from .models import Decision, Feed, Intake, Json, Problem, Snapshot
+from .protocols import AGENT, CARD, MANIFEST, SEND
+from .storage import HOME, STATE, private_dir
+from .store import Store, latest, source_version
+
+
+def expect(condition: object, step: str) -> None:
+    if not condition:
+        raise Problem(f"Check failed for {step}. Check status and the configured examples.")
+
+
+def copy_settings(source: Store, root: Path) -> tuple[Store, int]:
+    """Only copy settings and lists that are used by enabled capabilities."""
+    clone = Store(source.key, root / "workspaces")
+    with source.connect() as db:
+        snapshot = latest(db, source.key)
+        feeds = {c.feed for c in snapshot.config.capabilities if c.enabled and isinstance(c, Feed)}
+        clone._initialize(snapshot.config)
+        with clone.connect(write=True) as out:
+            out.execute("UPDATE versions SET id=? WHERE id=1", (snapshot.revision,))
+            for feed in feeds:
+                for table, column in (("feeds", "id"), ("record", "feed"), ("refresh_rules", "feed")):
+                    for row in db.execute(f"SELECT * FROM {table} WHERE {column}=?", (feed,)):
+                        out.execute(
+                            f"INSERT INTO {table} VALUES (" + ",".join("?" for _ in row) + ")",
+                            tuple(row),
+                        )
+        return clone, source_version(db)
+
+
+async def check_stdio(store: Store, current: Snapshot) -> list[str]:
+    params = StdioServerParameters(
+        command=str(HOME / "company"),
+        args=["-w", store.key, "mcp"],
+        env={
+            "COMPANY_AGENT_HOME": str(store.folder.parent.parent),
+            "PATH": os.environ.get("PATH", os.defpath),
+        },
+    )
+    expected = sorted(row["name"] for row in runtime.tools(current.config.capabilities))
+    async with asyncio.timeout(45), Client(params, read_timeout_seconds=15) as client:
+        listing = await client.list_tools()
+        expect(sorted(t.name for t in listing.tools) == expected, "MCP discovery")
+        for cap in current.config.capabilities:
+            if cap.id not in expected:
+                continue
+            fields = runtime.example(cap)
+            if isinstance(cap, Intake):
+                fields["request_id"] = uuid.uuid4().hex
+            result = await client.call_tool(cap.id, fields)
+            reply = result.structured_content or {}
+            expect(
+                not result.is_error
+                and reply.get("status") == ("pending" if isinstance(cap, Intake) else "answered"),
+                cap.id,
+            )
+            if isinstance(cap, Intake):
+                retry = await client.call_tool(cap.id, fields)
+                expect(retry.structured_content == reply, cap.id + " retry")
+                store.decide(
+                    reply["reference"], Decision(outcome="answered", reply="Local verification.")
+                )
+                status = await client.call_tool("request_status", {"reference": reply["reference"]})
+                expect(
+                    (status.structured_content or {}).get("text") == "Local verification.",
+                    cap.id + " receipt",
+                )
+    return expected
+
+
+def check_http(store: Store, current: Snapshot) -> tuple[list[str], list[str]]:
+    scope = Exposure.select(current, [], True)
+    base = "http://127.0.0.1:8124"
+    api = Endpoint(store, scope, current.config.business, base)
+    checked: list[str] = []
+    confirmed: list[str] = []
+    with TestClient(build(api), base_url=base, client=("127.0.0.1", 11234)) as session:
+
+        def send(part: Json, context: str | None = None, *, retry: bool = False) -> Json:
+            message: Json = {
+                "messageId": str(uuid.uuid4()),
+                "role": "ROLE_USER",
+                "parts": [part],
+            }
+            if context:
+                message["contextId"] = context
+
+            def post() -> Json:
+                reply = session.post(SEND, headers={"A2A-Version": "1.0"}, json={"message": message})
+                expect(reply.status_code == 200, "A2A message")
+                return reply.json()["message"]
+
+            response = post()
+            if retry:
+                expect(post() == response, "A2A confirmation retry")
+            return response
+
+        for path in (AGENT, CARD, MANIFEST, "/agent/tools", "/agent/webmcp.js", "/agent/guide.css"):
+            expect(session.get(path).status_code == 200, path)
+        listed = {row["id"] for row in session.get(CARD).json()["skills"]}
+        expect(listed == {item["name"] for item in api.catalog()}, "Agent Card")
+        for cap in scope.tools(current.config):
+            if cap.id not in listed:
+                continue
+            example = runtime.example(cap)
+            reply = send({"data": {"tool": cap.id, "inputs": example}})
+            result = reply["metadata"]
+            if isinstance(cap, Intake):
+                expect(
+                    result["status"] == "awaiting_confirmation" and result["inputs"] == example,
+                    "A2A preview " + cap.id,
+                )
+                expect(
+                    sum(r["channel"] == "A2A" for r in store.inbox()) == len(confirmed),
+                    "A2A preview isolation",
+                )
+                receipt = send(
+                    {"text": "Confirm " + result["confirmation"]}, reply["contextId"], retry=True
+                )["metadata"]
+                expect(receipt["status"] == "pending", "A2A confirmation " + cap.id)
+                ref = receipt["reference"]
+                store.decide(ref, Decision(outcome="answered", reply="Local verification."))
+                answer = send({"data": {"tool": "request_status", "inputs": {"reference": ref}}})
+                expect(answer["parts"][0]["text"] == "Local verification.", "A2A receipt " + cap.id)
+                confirmed.append(cap.id)
+            else:
+                expect(result["status"] == "answered", "A2A " + cap.id)
+            checked.append(cap.id)
+    expect(sum(r["channel"] == "A2A" for r in store.inbox()) == len(confirmed), "A2A receipt count")
+    return checked, confirmed
+
+
+def verify(source: Store | None) -> Json:
+    private_dir(STATE)
+    with tempfile.TemporaryDirectory(dir=STATE, prefix=".verification-") as directory:
+        root = Path(directory)
+        if source:
+            store, version = copy_settings(source, root)
+        else:
+            store = Store("example", root / "workspaces")
+            proposal = onboarding.setup(
+                store,
+                onboarding.Setup.model_validate(
+                    {
+                        "name": "Example Studio",
+                        "domain": "studio.example",
+                        "tasks": [
+                            {
+                                "template": "opening_hours",
+                                "answer": "Monday to Friday, 9 am to 5 pm London time.",
+                            },
+                            {"template": "leave_message"},
+                        ],
+                    }
+                ),
+            )
+            preparation.review(
+                store,
+                proposal["request"],
+                preparation.Review(action="approve", version=proposal["version"]),
+            )
+        current = store.read()
+        if not runtime.tools(current.config.capabilities):
+            raise Problem(
+                "Enable at least one capability before verification. Review ./company -w "
+                + store.key
+                + " status."
+            )
+        try:
+            available = asyncio.run(check_stdio(store, current))
+        except Problem:
+            raise
+        except Exception as exc:
+            raise Problem(
+                "Could not verify the local MCP client. Run ./company install and review the enabled tools."
+            ) from exc
+        tested, confirmed = check_http(store, current)
+        if source:
+            with source.connect() as db:
+                latest(db, source.key, current.revision)
+                expect(source_version(db) == version, "unchanged data sources")
+        return {
+            "workspace": store.key,
+            "revision": current.revision,
+            "status": "passed",
+            "example": source is None,
+            "mcp_stdio": available,
+            "a2a_examples": tested,
+            "a2a_confirmations_and_replies": confirmed,
+            "http": "in_process",
+            "inbox_tests": len(confirmed),
+            "temporary_receipts": len(store.inbox()),
+            "business_inbox_changed": False,
+            "model_calls": 0,
+            "external_access": "unverified",
+            "next": "./company templates" if not source else None,
+        }

@@ -1,0 +1,289 @@
+{
+  "common": [
+    {
+      "id": "business_info",
+      "aliases": [
+        "about_us",
+        "company_info",
+        "business_overview"
+      ],
+      "kind": "answer",
+      "name": "About the business",
+      "customer_question": "Do you work with businesses like mine?",
+      "needs": "An approved description of what the company does and who it serves.",
+      "label": "About us",
+      "icon": "Building2",
+      "pattern": "\\b(?:about us|about (?:the |our )?(?:company|business)|company profile|chi siamo)\\b",
+      "description": "Explain what the business does and who it serves.",
+      "prompt": "Help customers understand what we do and who we serve. Ask for the approved company description.",
+      "question": "How would you introduce your business?",
+      "hint": "Give a short public description. Customers see this exact reply.",
+      "example": "We supply equipment and training to local schools and offices."
+    },
+    {
+      "id": "contact_details",
+      "aliases": [
+        "contact",
+        "contact_us",
+        "contact_information"
+      ],
+      "kind": "answer",
+      "name": "Contact details",
+      "customer_question": "How can I reach the right team?",
+      "needs": "Public contact details. Check which channels are monitored.",
+      "label": "Contact details",
+      "icon": "Mail",
+      "pattern": "\\b(?:contact(?:s| us)?|phone number|e-?mail(?: address)?|contatt\\w*|telefono)\\b",
+      "description": "Share the business’s public contact channels.",
+      "prompt": "Help people reach the right team. Ask which public email address, phone number or link to share.",
+      "question": "How can people reach your team?",
+      "hint": "Use public contact details only. Customers see this exact reply.",
+      "example": "Email hello@company.example for general questions."
+    },
+    {
+      "id": "opening_hours",
+      "aliases": [
+        "business_hours",
+        "hours"
+      ],
+      "kind": "answer",
+      "name": "Opening hours",
+      "customer_question": "When can I visit?",
+      "needs": "Opening or support hours, time zone and regular exceptions.",
+      "label": "Opening hours",
+      "icon": "Clock3",
+      "pattern": "\\b(?:opening hours|hours|open times|orari\\w*)\\b",
+      "description": "Share opening hours and the local time zone.",
+      "prompt": "Share opening hours once I confirm the schedule and time zone.",
+      "question": "What are your opening hours?",
+      "hint": "Include your time zone and regular closures. Customers see this exact reply.",
+      "example": "Monday to Friday, 9 am to 5 pm London time. Closed on weekends."
+    },
+    {
+      "id": "locations",
+      "aliases": [
+        "address",
+        "service_areas",
+        "find_us"
+      ],
+      "kind": "answer",
+      "name": "Locations and service areas",
+      "customer_question": "Do you serve my area?",
+      "needs": "Public locations, delivery zones or remote service areas.",
+      "label": "Locations",
+      "icon": "MapPin",
+      "pattern": "\\b(?:location(?:s)?|where to find|(?<!mail )address|service areas?|sedi|sede|indirizzo|dove siamo)\\b",
+      "description": "Explain where the business operates or offers remote service.",
+      "prompt": "Tell customers where we work. Ask which locations, areas or online services to mention.",
+      "question": "Where do you serve customers?",
+      "hint": "Include public addresses, regions or online availability.",
+      "example": "We work online across Europe and offer visits in central London."
+    },
+    {
+      "id": "products_services",
+      "aliases": [
+        "products_and_services",
+        "services",
+        "what_we_offer"
+      ],
+      "kind": "answer",
+      "name": "Products and services",
+      "customer_question": "What services can I choose from?",
+      "needs": "An approved list of products or services. Keep changing stock separate.",
+      "label": "What we offer",
+      "icon": "Boxes",
+      "pattern": "\\b(?:services|products and services|what (?:we|you) offer|servizi|prodotti)\\b",
+      "description": "Describe the products and services the business offers.",
+      "prompt": "Summarize what customers can buy or request. Ask which products and services to include.",
+      "question": "What do you offer?",
+      "hint": "List the main products or services customers can ask about.",
+      "example": "We offer equipment rental, delivery, setup and staff training."
+    },
+    {
+      "id": "leave_message",
+      "aliases": [
+        "leave_a_message",
+        "send_message",
+        "general_enquiry",
+        "general_inquiry"
+      ],
+      "kind": "intake",
+      "name": "Leave a message",
+      "customer_question": "Can your team get back to me?",
+      "needs": "A monitored staff inbox. Customers can use their receipt to read a reply.",
+      "label": "Leave a message",
+      "icon": "MessageSquare",
+      "pattern": "\\b(?:messages?|enquir\\w+|inquir\\w+|messaggi\\w*|richiesta generica)\\b",
+      "description": "Leave a question or message for the team to answer in Inbox.",
+      "prompt": "Let people leave a message for the team. Ask for the message only and let staff reply through the private receipt.",
+      "fields": [
+        {
+          "key": "message",
+          "label": "Message",
+          "example": "Do you offer delivery?"
+        },
+        {
+          "key": "subject",
+          "label": "Subject",
+          "example": "Delivery",
+          "optional": true
+        },
+        {
+          "key": "team",
+          "label": "Team",
+          "example": "Customer care",
+          "optional": true
+        }
+      ]
+    }
+  ],
+  "specialized": [
+    {
+      "id": "request_rental",
+      "aliases": [
+        "request_a_rental",
+        "rental_request",
+        "equipment_rental"
+      ],
+      "kind": "intake",
+      "name": "Request a rental",
+      "customer_question": "Can I rent two items next week?",
+      "needs": "Staff to confirm items, dates and quantities. A live reservation needs a separate inventory integration.",
+      "label": "Rentals",
+      "icon": "Projector",
+      "pattern": "\\b(?:rent|rentals?|hire|noleggi\\w*|affitt\\w*)\\b",
+      "description": "Send a rental request to the team for review.",
+      "prompt": "Let customers request a rental by item, start date, end date and quantity. Staff confirm each request.",
+      "fields": [
+        {
+          "key": "item",
+          "label": "Item",
+          "example": "Projector"
+        },
+        {
+          "key": "start_date",
+          "label": "Start date",
+          "example": "2027-01-12",
+          "format": "date"
+        },
+        {
+          "key": "end_date",
+          "label": "End date",
+          "example": "2027-01-14",
+          "format": "date"
+        },
+        {
+          "key": "quantity",
+          "label": "Quantity",
+          "example": "2",
+          "format": "quantity"
+        },
+        {
+          "key": "pickup_location",
+          "label": "Pickup location",
+          "example": "Main desk",
+          "optional": true
+        }
+      ]
+    },
+    {
+      "id": "request_appointment",
+      "aliases": [
+        "book_a_visit",
+        "appointment_request",
+        "book_appointment"
+      ],
+      "kind": "intake",
+      "name": "Request an appointment",
+      "customer_question": "Can I come in on Friday?",
+      "needs": "Staff to check the requested slot. Automatic scheduling needs a calendar integration.",
+      "label": "Appointments",
+      "icon": "CalendarDays",
+      "pattern": "\\b(?:appointments?|visits?|bookings?|appuntament\\w*|prenot\\w*)\\b",
+      "description": "Collect an appointment request for the team to confirm.",
+      "prompt": "Collect a service, preferred date and time for an appointment. Staff confirm the booking.",
+      "fields": [
+        {
+          "key": "service",
+          "label": "Service",
+          "example": "Consultation"
+        },
+        {
+          "key": "date",
+          "label": "Preferred date",
+          "example": "2027-01-12",
+          "format": "date"
+        },
+        {
+          "key": "time",
+          "label": "Preferred time",
+          "example": "10:00",
+          "format": "time"
+        },
+        {
+          "key": "location",
+          "label": "Location",
+          "example": "Main office",
+          "optional": true
+        }
+      ]
+    },
+    {
+      "id": "request_quote",
+      "aliases": [
+        "request_a_quote",
+        "quote_request"
+      ],
+      "kind": "intake",
+      "name": "Request a quote",
+      "customer_question": "Can you quote this job?",
+      "needs": "Staff to review scope and prepare a quote. A request does not set a price.",
+      "label": "Quotes",
+      "icon": "FileText",
+      "pattern": "\\b(?:quotes?|quotations?|estimates?|preventiv\\w*)\\b",
+      "description": "Collect the details staff need to prepare a quote.",
+      "prompt": "Collect product, quantity and deadline. Our team approves each quote.",
+      "fields": [
+        {
+          "key": "product",
+          "label": "Product",
+          "example": "Acoustic panel"
+        },
+        {
+          "key": "quantity",
+          "label": "Quantity",
+          "example": "2",
+          "format": "quantity"
+        },
+        {
+          "key": "deadline",
+          "label": "Deadline",
+          "example": "2027-01-14",
+          "format": "date"
+        },
+        {
+          "key": "delivery",
+          "label": "Delivery area",
+          "example": "North district",
+          "optional": true
+        }
+      ]
+    },
+    {
+      "id": "product_availability",
+      "aliases": [
+        "check_stock",
+        "stock_lookup"
+      ],
+      "kind": "lookup",
+      "name": "Product availability",
+      "customer_question": "Do you have this item in stock?",
+      "needs": "An approved public list or a refreshed export keyed by product code. Explain how current the data is.",
+      "label": "Check stock",
+      "icon": "Package",
+      "pattern": "\\b(?:stock|inventory|catalog(?:ue)?|magazzino|giacenz\\w*)\\b",
+      "description": "Look up an approved availability message by product code.",
+      "prompt": "Check stock by product code using an approved catalog. Ask me which source to use."
+    }
+  ]
+}

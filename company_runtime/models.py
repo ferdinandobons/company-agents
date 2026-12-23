@@ -1,0 +1,321 @@
+"""The contract shared by the console, the CLI and the local tool server."""
+
+from __future__ import annotations
+
+import json
+import re
+import unicodedata
+from typing import Annotated, Any, Literal, Self
+
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    TypeAdapter,
+    ValidationError,
+    model_validator,
+)
+
+import company_agent as planner
+
+Json = dict[str, Any]
+MAX_BYTES = 2_000_000
+SLUG = r"^[a-z][a-z0-9_]{0,39}$"
+KEY = r"^[a-z0-9][a-z0-9-]{0,39}$"
+PRIVATE = planner.SENSITIVE
+
+
+class Problem(ValueError):
+    """User-safe errors. Never attach a submitted value or a raw exception."""
+
+    def __init__(self, message: str, status: int = 400) -> None:
+        super().__init__(message)
+        self.status = status
+
+
+def text(value: str) -> str:
+    if not value.strip() or any(unicodedata.category(c).startswith("C") and c != "\n" for c in value):
+        raise ValueError("Use readable text.")
+    if PRIVATE.search(value):
+        raise ValueError("Do not enter credentials.")
+    return value.strip()
+
+
+def line(value: str) -> str:
+    if "\n" in value:
+        raise ValueError("Use one line.")
+    return text(value)
+
+
+Short = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80), AfterValidator(line)
+]
+BusinessName = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120), AfterValidator(line)
+]
+
+
+def model_name(value: str) -> str:
+    if "://" in value:
+        raise ValueError("Supply the local model name without a server address.")
+    return line(value)
+
+
+LocalModel = Annotated[
+    str, StringConstraints(pattern=r"^[a-zA-Z0-9_][a-zA-Z0-9_./:-]{0,126}$"), AfterValidator(model_name)
+]
+Description = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=240), AfterValidator(line)
+]
+Content = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1600), AfterValidator(text)
+]
+Handle = Annotated[str, StringConstraints(pattern=SLUG)]
+Workspace = Annotated[str, StringConstraints(pattern=KEY)]
+Slug = TypeAdapter(Workspace)
+AnswerText = TypeAdapter(Content)
+FieldValue = TypeAdapter(Description)
+
+
+def parse(raw: bytes) -> Json:
+    """Bound document size and depth. Do not silently drop duplicate fields."""
+    if len(raw) > MAX_BYTES:
+        raise Problem("Use a JSON file smaller than 2 MB.", 413)
+    try:
+        data = json.loads(
+            raw.decode("utf-8-sig"),
+            object_pairs_hook=planner.unique_keys,
+            parse_constant=reject_constant,
+        )
+        if not isinstance(data, dict):
+            raise ValueError
+        json.dumps(data, ensure_ascii=False, allow_nan=False).encode("utf-8")
+        return data
+    except (ValueError, RecursionError, UnicodeError):
+        raise Problem("Use a UTF-8 JSON object with unique fields and finite numbers.") from None
+
+
+def reject_constant(_: str) -> None:
+    raise ValueError
+
+
+def describe(error: ValidationError) -> str:
+    first = error.errors(include_input=False, include_context=False, include_url=False)[0]
+    location = [str(x) for x in first["loc"] if re.fullmatch(r"[a-z_]{1,28}|[0-9]{1,3}", str(x))]
+    name = " / ".join(location[:5]) or "configuration"
+    reason = first["type"]
+    if reason == "extra_forbidden":
+        return f"Remove the unexpected field in {name}."
+    if reason == "missing":
+        return f"Fill in {name}."
+    if reason == "string_pattern_mismatch":
+        return f"Check the format of {name}. Use a short lowercase identifier."
+    if reason in {"string_too_long", "too_long"}:
+        return f"Shorten {name}."
+    if reason == "value_error" and first["msg"].startswith("Value error, "):
+        # Only the fixed error messages from our own validators are shown.
+        return f"Check {name}. " + first["msg"].removeprefix("Value error, ")
+    return f"Check {name}. Enter a valid value of the expected type."
+
+
+class Model(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid", validate_default=True)
+
+
+class Business(Model):
+    name: BusinessName
+    domain: Annotated[str, AfterValidator(planner.hostname)]
+    runtime_host: Annotated[str, AfterValidator(planner.hostname)]
+
+    @model_validator(mode="after")
+    def check_runtime(self) -> Self:
+        if self.runtime_host != self.domain and not self.runtime_host.endswith("." + self.domain):
+            raise ValueError("Choose the business domain or one of its subdomains for the agent.")
+        if self.runtime_host == "admin." + self.domain:
+            raise ValueError("Reserve the admin host for the dashboard.")
+        return self
+
+    def preview(self) -> Json:
+        return planner.build(self.domain, self.name, self.runtime_host, None, [])[1]
+
+
+class BaseCapability(Model):
+    id: Handle
+    name: Short
+    description: Description
+    enabled: bool = False
+
+    @model_validator(mode="after")
+    def check_reserved(self) -> Self:
+        if self.id in {
+            "ask_business",
+            "request_status",
+            "request_id",
+            "confirm_staff_request",
+            "constructor",
+            "prototype",
+        }:
+            raise ValueError("This identifier is reserved.")
+        return self
+
+
+class Answer(BaseCapability):
+    kind: Literal["answer"]
+    answer: Content
+
+
+class Record(Model):
+    key: Short
+    value: Content
+
+
+class Lookup(BaseCapability):
+    kind: Literal["lookup"]
+    label: Short
+    records: list[Record] = Field(min_length=1, max_length=150)
+
+    @model_validator(mode="after")
+    def check_unique(self) -> Self:
+        if len({r.key.casefold() for r in self.records}) != len(self.records):
+            raise ValueError("Give each entry a different lookup key.")
+        return self
+
+
+class Question(Model):
+    key: Handle
+    label: Short
+    example: Description
+
+    @model_validator(mode="after")
+    def check_key(self) -> Self:
+        if self.key in {"request_id", "constructor", "prototype"}:
+            raise ValueError("Choose a different field identifier.")
+        return self
+
+
+class Intake(BaseCapability):
+    kind: Literal["intake"]
+    paused: bool = False
+    fields: list[Question] = Field(min_length=1, max_length=8)
+
+    @model_validator(mode="after")
+    def check_fields(self) -> Self:
+        if len({f.key for f in self.fields}) != len(self.fields):
+            raise ValueError("Use a different identifier for each question.")
+        return self
+
+
+class Feed(BaseCapability):
+    """Look up one approved field in an operator-managed snapshot."""
+
+    kind: Literal["feed"]
+    feed: Handle
+    label: Short
+    example_key: Short
+
+
+class FeedData(Model):
+    name: Short
+    records: list[Record] = Field(min_length=1, max_length=1000)
+
+    @model_validator(mode="after")
+    def check_keys(self) -> Self:
+        if len({r.key.casefold() for r in self.records}) != len(self.records):
+            raise ValueError("Each public record must have a unique key.")
+        return self
+
+
+Capability = Annotated[Answer | Lookup | Intake | Feed, Field(discriminator="kind")]
+CapabilityAdapter = TypeAdapter(Capability)
+SourceID = Annotated[str, AfterValidator(planner.label), AfterValidator(line)]
+
+
+class Operation(Model):
+    id: SourceID
+    method: Literal["GET", "PUT", "POST", "DELETE", "OPTIONS", "HEAD", "PATCH", "TRACE"] | None = None
+    columns: list[SourceID] | None = Field(default=None, max_length=100)
+
+
+class Source(Model):
+    name: Short
+    kind: Literal["mcp", "openapi", "views"]
+    items: list[Operation] = Field(min_length=1, max_length=250)
+
+    @model_validator(mode="after")
+    def check_items(self) -> Self:
+        if len({i.id for i in self.items}) != len(self.items):
+            raise ValueError("Give each operation a different name.")
+        for item in self.items:
+            if (item.method is not None) != (self.kind == "openapi") or (item.columns is not None) != (
+                self.kind == "views"
+            ):
+                raise ValueError("The operation does not match the type of source.")
+            if item.columns is not None and (
+                not item.columns or len(set(item.columns)) != len(item.columns)
+            ):
+                raise ValueError("Use distinct column names.")
+        return self
+
+
+class Config(Model):
+    format: int = Field(default=1, ge=1, le=1)
+    business: Business
+    local_model: LocalModel | None = None
+    capabilities: list[Capability] = Field(default_factory=list, max_length=60)
+    sources: list[Source] = Field(default_factory=list, max_length=15)
+
+    @model_validator(mode="after")
+    def unique(self) -> Self:
+        if len({c.id for c in self.capabilities}) != len(self.capabilities):
+            raise ValueError("Each capability needs a different identifier.")
+        if len({s.name.casefold() for s in self.sources}) != len(self.sources):
+            raise ValueError("Use a different name for each source.")
+        if len(self.model_dump_json().encode()) > 1_300_000:
+            raise ValueError("Use a smaller configuration.")
+        return self
+
+    def find(self, key: str, *, enabled: bool = False) -> Capability:
+        for item in self.capabilities:
+            if item.id == key and (item.enabled or not enabled):
+                return item
+        raise Problem("This capability is unavailable. Refresh the list of tools.", 404)
+
+
+class Snapshot(Model):
+    workspace: Workspace
+    revision: int = Field(ge=1)
+    config: Config
+
+
+class NewWorkspace(Model):
+    workspace: Workspace
+    business: Business
+
+
+class TestRequest(Model):
+    revision: int = Field(ge=1)
+    capability: Capability
+    inputs: Json = Field(default_factory=dict)
+
+
+class SendRequest(Model):
+    revision: int = Field(ge=1)
+    capability_id: Handle
+    inputs: Json
+
+
+class Decision(Model):
+    outcome: Literal["answered", "declined"]
+    reply: Content
+
+
+class Revert(Model):
+    revision: int = Field(ge=1)
+    target: int = Field(ge=1, le=2**53 - 1)
+
+
+class Inventory(Model):
+    name: Short
+    metadata: str

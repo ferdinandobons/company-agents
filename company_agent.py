@@ -1,8 +1,10 @@
 """Offline configuration planner for a company agent. No network or database access."""
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import re
+import shlex
 import sys
 import unicodedata
 
@@ -10,6 +12,10 @@ MAX_BYTES = 2_000_000
 DRAFT = "company.json"
 PREVIEW = "poppy.preview.json"
 HTTP_METHODS = {"get", "put", "post", "delete", "options", "head", "patch", "trace"}
+SENSITIVE = re.compile(
+    r"(?i)(?:\bsk-[a-z0-9_.-]{12,}|\b(?:AKIA|ASIA)[A-Z0-9]{16}\b|-----BEGIN [\w ]*PRIVATE KEY|"
+    r"\bbearer +[a-z0-9._~-]{12,}|[a-z][a-z0-9+.-]*://[^\s/]+@|\b(?:password|api[_-]?key)\s*[=:]\s*\S+)"
+)
 
 
 def require(condition, message):
@@ -40,7 +46,7 @@ def hostname(value):
 
 
 def public_name(name):
-    require(isinstance(name, str) and name.strip() and len(name) <= 120
+    require(isinstance(name, str) and name.strip() and len(name) <= 120 and not SENSITIVE.search(name)
             and not any(unicodedata.category(c).startswith("C") for c in name),
             "Use a public company name of 1–120 characters.")
     return name.strip()
@@ -54,6 +60,12 @@ def unique_keys(pairs):
     return result
 
 
+def canonical(data):
+    """Keep source comparison independent of whitespace, with no indentation amplification."""
+    return json.dumps(data, ensure_ascii=False, separators=(",", ":"), sort_keys=True,
+                      allow_nan=False).encode("utf-8")
+
+
 def read_object(path):
     require(path.is_file() and not path.is_symlink(),
             "Provide a regular, non-symlink JSON file.")
@@ -62,18 +74,25 @@ def read_object(path):
     require(len(raw) <= MAX_BYTES, "Provide a smaller JSON export (2 MB maximum).")
     result = json.loads(raw.decode("utf-8-sig"), object_pairs_hook=unique_keys)
     require(isinstance(result, dict), "Expected a JSON object.")
+    try:
+        canonical(result)
+    except (ValueError, UnicodeError):
+        raise ValueError("Use finite numbers and valid UTF-8 characters.") from None
     return result
 
 
 def label(value):
-    require(isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9._:-]{0,127}", value),
+    require(isinstance(value, str) and not SENSITIVE.search(value) and re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9._:-]{0,127}", value),
             "Provide simple, unique operation or view names in the metadata export.")
     return value
 
 
 def inspect_source(path):
     """Only keep bounded identifiers from an explicitly provided metadata snapshot."""
-    data = read_object(path)
+    return inventory(read_object(path))
+
+
+def inventory(data):
     mcp = data.get("result", data)
     is_mcp = isinstance(mcp, dict) and "tools" in mcp
     require(sum(("openapi" in data, is_mcp, "views" in data)) == 1,
@@ -120,16 +139,28 @@ def build(domain, name, runtime, model, sources):
     runtime = host if runtime is None else hostname(runtime)
     require(runtime == host or runtime.endswith("." + host),
             "For this preview, the runtime host must equal the discovery host or be its subdomain.")
+    require(runtime != "admin."+host, "Reserve the admin host for the dashboard.")
     if model is not None:
         require(isinstance(model, str) and re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9._:/-]{0,126}", model)
-                and "://" not in model, "Supply a local model name, never a URL or access key.")
+                and "://" not in model and not SENSITIVE.search(model), "Supply a local model name, never a URL or access key.")
     org = {"domain": host, "name": public_name(host if name is None else name)}
+    operations, fingerprints = [], []
+    for number, path in enumerate(sources, start=1):
+        try:
+            data = read_object(path)
+            operations.append(inventory(data))
+            fingerprints.append(hashlib.sha256(canonical(data)).hexdigest())
+        except (OSError, UnicodeError, RecursionError):
+            raise ValueError(f"Check source {number}. Use a readable local UTF-8 JSON file.") from None
+        except ValueError as exc:
+            raise ValueError(f"Check source {number}. {exc}") from None
     draft = {
         "format": 1,
         "business": org,
         "runtime_host": runtime,
         "inference": {"mode": "local", "model": model, "remote_fallback": False},
-        "inventory": [inspect_source(p) for p in sources],
+        "inventory": operations,
+        "source_fingerprints": fingerprints,
         "enabled_operations": [],
         "published": False,
     }
@@ -137,10 +168,9 @@ def build(domain, name, runtime, model, sources):
         "protocol_version": "1.0",
         "organization": org,
         "agent": {"protocols": [{
-            "type": "poppy",
-            "endpoint": f"https://{runtime}/poppy/conversations",
-            "description": "Ask the business about its available services.",
-            "access": "session",
+            "type": "a2a",
+            "endpoint": f"https://{runtime}/agent",
+            "description": f"Read the Agent Card at https://{host}/.well-known/agent-card.json for available services.",
         }]},
     }
     return draft, preview
@@ -151,19 +181,20 @@ def report(draft, preview):
     count = sum(len(source["items"]) for source in draft["inventory"])
     steps = []
     if not draft["inference"]["model"]:
-        steps.append("Choose a local model for open-ended requests.")
+        steps.append("Direct tools need no model. Choose a model only for free-form questions.")
     if not count:
         steps.append("Choose a staff owner for inquiries or provide service metadata.")
     else:
         steps.append("Select a business outcome and review data ownership, permissions and verification.")
     steps += [
         "Confirm the business domain, runtime host and public name with the operator.",
-        "A running service, authentication, and live end-to-end checks are required before publication.",
+        "Test locally before choosing how to host the customer endpoint.",
     ]
     return {
         "status": "offline_draft", "published": False, "ready_for_traffic": False,
         "discovery_url": f"https://{host}/.well-known/poppy.json",
-        "conversation_url": preview["agent"]["protocols"][0]["endpoint"],
+        "agent_card_url": f"https://{host}/.well-known/agent-card.json",
+        "conversation_url": f"https://{draft['runtime_host']}/agent/message:send",
         "inference": draft["inference"], "candidate_count": count,
         "enabled_operations": [], "next_steps": steps,
     }
@@ -183,6 +214,16 @@ def install(folder, draft, preview):
             stream.write(body)
 
 
+def setup_guidance():
+    """Guidance for a coding assistant working with an existing checkout."""
+    data = read_object(Path(__file__).resolve().parent / "company_runtime" / "prompts.json")
+    return {key: data[key] for key in ("understand", "finish", "extend")}
+
+
+def setup_prompt():
+    return Path(__file__).with_name("PROMPT.txt").read_text(encoding="utf-8").strip()
+
+
 def run(args):
     folder = args.directory
     if args.command == "doctor":
@@ -192,27 +233,55 @@ def run(args):
         require(isinstance(org, dict) and isinstance(inference, dict), "Invalid draft structure.")
         draft, preview = build(org.get("domain"), org.get("name"), saved.get("runtime_host"),
                                inference.get("model"), args.source)
-        require(encode(saved) == encode(draft),
+        legacy = "source_fingerprints" not in saved
+        if legacy:
+            draft.pop("source_fingerprints")
+            # Previous offline drafts described signed sessions only.
+            preview["agent"]["protocols"] = [{
+                "type": "poppy", "access": "session",
+                "endpoint": f"https://{draft['runtime_host']}/poppy/conversations",
+                "description": "Ask the business about its available services.",
+            }]
+        else:
+            originals = saved["source_fingerprints"]
+            require(isinstance(originals, list), "Invalid draft source list.")
+            require(len(originals) == len(args.source),
+                    f"Source count differs. Repeat --source for the {len(originals)} original exports in order.")
+            for index, (old, new) in enumerate(zip(originals, draft["source_fingerprints"]), start=1):
+                require(old == new, f"Source {index} differs. Check the original file and order or prepare a fresh plan.")
+        require(canonical(saved) == canonical(draft),
                 "Draft or source inventory differs. Supply the original exports in order or review a fresh plan.")
         require(read_object(folder / PREVIEW) == preview,
                 "Discovery preview differs from the draft. Review both before proceeding.")
-        return report(draft, preview)
+        return {
+            **report(draft, preview), "action": "checked", "directory": str(folder),
+            "verification": "inventory_only" if legacy else "draft_preview_and_exports",
+            "next_command": shlex.join(["./company", "setup", "--draft", str(folder),
+                                        *[x for p in args.source for x in ("--source", str(p))]]),
+        }
 
     draft, preview = build(args.domain, args.name, args.runtime_host, args.model, args.source)
     result = report(draft, preview)
     if args.command == "init":
         install(folder, draft, preview)
+        result.update(
+            action="saved", directory=str(folder),
+            next_command=shlex.join(["python3", "-m", "company_agent", "doctor", "--directory", str(folder),
+                                     *[x for p in args.source for x in ("--source", str(p))]]),
+        )
     else:
-        result.update(draft=draft, preview=preview)
+        result.update(action="planned", draft=draft, preview=preview)
     return result
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("prompt", help="Print the setup request to paste into a coding assistant")
     for action, purpose in (("plan", "Preview in memory"), ("init", "Write a new private draft"),
                             ("doctor", "Check existing draft against the same source snapshots")):
         command = commands.add_parser(action, help=purpose)
+        command.add_argument("--summary", action="store_true", help="Show a short human-readable result")
         command.add_argument("--source", type=Path, action="append", default=[],
                              help="Local JSON metadata export. Repeat for multiple sources.")
         command.add_argument("--directory", type=Path, default=Path(".company-agent"),
@@ -224,6 +293,9 @@ def main():
             command.add_argument("--model", help="Name of an already installed local model")
     args = parser.parse_args()
     try:
+        if args.command == "prompt":
+            print(setup_prompt())
+            return 0
         result = run(args)
     except FileExistsError:
         result = {"error": "A draft already exists. Use doctor, plan or a different --directory."}
@@ -231,7 +303,19 @@ def main():
         result = {"error": "Check the local path, access permissions, hostname and UTF-8 input."}
     except ValueError as exc:
         result = {"error": str(exc)}
-    print(encode(result), end="")
+    if args.summary and "error" not in result:
+        print(f"Draft {result['action']}. Local only. No operations enabled.")
+        if "directory" in result:
+            print("Folder", result["directory"])
+        print("Discovery", result["discovery_url"])
+        print("Conversations", result["conversation_url"])
+        print("Possible operations", result["candidate_count"])
+        if result.get("verification") == "inventory_only":
+            print("This older draft checks operation names only. Create a fresh draft to compare full exports.")
+        if "next_command" in result:
+            print("Next", result["next_command"])
+    else:
+        print(encode(result), end="")
     return 2 if "error" in result else 0
 
 

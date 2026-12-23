@@ -1,0 +1,56 @@
+#!/bin/sh
+# Called by ./company when the host has neither uv nor a usable Python 3.13.
+# Fetch a pinned release asset and verify it before extracting a single binary.
+set -eu
+umask 077
+here=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd -P)
+dest="$here/.company-tools"
+version=0.13.9
+fail() { printf '%s\n' "$*" >&2; exit 1; }
+
+case "$(uname -s):$(uname -m)" in
+  Darwin:arm64|Darwin:aarch64)
+    target=aarch64-apple-darwin
+    checksum=5aeca67f2283f75235de40d0bd9c0a5bbc5fce23b6d48b3bf9fa1b2db08382ca ;;
+  Darwin:x86_64)
+    target=x86_64-apple-darwin
+    checksum=617a3211261b0fc739562f0071aa34e9739797c510208ede8e2977c30903d041 ;;
+  Linux:arm64|Linux:aarch64)
+    target=aarch64-unknown-linux-musl
+    checksum=37fbb7c5bc66cf99c12aa881949d216181e201dec449772c4329e56487d61179 ;;
+  Linux:x86_64)
+    target=x86_64-unknown-linux-musl
+    checksum=58ccf5f1792b8a5a88d01bc910ea131a8b3db4a319a17ad5fad75e0845a3e271 ;;
+  *) fail "Install uv or Python 3.13 for this platform, then run ./company install." ;;
+esac
+for tool in curl tar mktemp; do
+    command -v "$tool" >/dev/null 2>&1 ||
+        fail "Install $tool or provide uv or Python 3.13, then run ./company install."
+done
+if command -v sha256sum >/dev/null 2>&1; then
+    digest() { sha256sum "$1"; }
+elif command -v shasum >/dev/null 2>&1; then
+    digest() { shasum -a 256 "$1"; }
+else
+    fail "Install sha256sum or shasum, or provide uv or Python 3.13."
+fi
+[ ! -L "$dest" ] && [ ! -L "$dest/uv" ] || fail "Keep .company-tools free of symbolic links."
+mkdir -p "$dest"
+stage=$(mktemp -d "$dest/.download.XXXXXXXX")
+archive="$stage/uv.tar.gz"
+cleanup() {
+    rm -f "$archive" "$stage/uv-$target/uv"
+    rmdir "$stage/uv-$target" "$stage" 2>/dev/null || :
+}
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
+echo "Installing uv $version inside this project…" >&2
+url="https://github.com/astral-sh/uv/releases/download/$version/uv-$target.tar.gz"
+curl -q --proto '=https' --proto-redir '=https' --fail --location --silent --show-error \
+    --retry 2 --connect-timeout 15 --max-time 180 --output "$archive" "$url" ||
+    fail "The uv download failed. Check HTTPS access to GitHub or provide Python 3.13."
+actual=$(digest "$archive")
+[ "${actual%% *}" = "$checksum" ] || fail "The downloaded uv archive did not match its SHA-256. Nothing was installed."
+tar -xzf "$archive" -C "$stage" "uv-$target/uv"
+chmod 700 "$stage/uv-$target/uv"
+mv "$stage/uv-$target/uv" "$dest/uv"

@@ -1,0 +1,75 @@
+[
+  {
+    "name": "Business and goals",
+    "action": "Confirm the exact domain and who the company serves. Use only relevant project notes, authorized context and business memories. Suggest up to five customer questions, the simplest service for each and its likely data source.",
+    "success": "A short list chosen by the owner. Distinguish approved public facts from guesses.",
+    "commands": [
+      "./company templates"
+    ]
+  },
+  {
+    "name": "Server and installation",
+    "action": "Find the existing host, domain manager, HTTPS proxy and data location. Prefer an existing persistent server near the business systems. If one is missing, explain hosting cost and region choices before provisioning. A laptop is for local tests unless it is an approved always-on host.",
+    "success": "On the intended host the isolated example passes and the correct workspace is selected. Name any missing access.",
+    "commands": [
+      "./company install",
+      "./company try",
+      "./company list"
+    ]
+  },
+  {
+    "name": "Business connections",
+    "action": "For each chosen service identify the owner, source of truth, fields, freshness, permissions, failure behavior and test. Reuse an existing API or narrow export. Build and test a separate adapter only with authorization. Label staff decisions and live transactions accurately.",
+    "success": "For every connection show a successful example and a missing or unavailable case. Flag snapshots, manual work and missing systems.",
+    "commands": [
+      "./company setup-schema",
+      "./company setup - --preview"
+    ]
+  },
+  {
+    "name": "Model and cost",
+    "action": "Choose direct tools, a model on the server or paid DeepSeek. Explain what data leaves the host and agree on a limit before sending anything. Keep credentials out of chat. Direct tools work without a model.",
+    "success": "Confirm model status and one permitted synthetic question, or record the choice to use direct tools only.",
+    "commands": [
+      "model-status",
+      "model-key status"
+    ]
+  },
+  {
+    "name": "Review and activation",
+    "action": "Save the proposed changes, then show exact answers, data fields, effects and test results. Ask for approval of this version. Rerun tests if settings changed. Confirm only the selected services.",
+    "success": "The approved tools pass local verification on a temporary copy. No real request was sent.",
+    "commands": [
+      "./company setup -",
+      "status",
+      "verify"
+    ]
+  },
+  {
+    "name": "Private admin access",
+    "action": "Check for an existing owner. Offer private account setup unless declined. The owner enters an email and password directly on the host. A passkey can be added after sign-in. Never reset access automatically.",
+    "success": "Confirm only whether an account exists or the owner deferred it. Explain how to sign in and recover access.",
+    "commands": [
+      "admin plan",
+      "admin setup"
+    ]
+  },
+  {
+    "name": "Publish on the internet",
+    "action": "Choose the exact public tools and model access. Show the hosting plan, server processes, HTTPS routes, rate limits, backup and rollback. Get approval for costs, DNS and publication. Keep the existing site and protect admin separately.",
+    "success": "The approved services run under supervision on the target server. Report any missing hostname, route, certificate or permission.",
+    "commands": [
+      "hosting"
+    ]
+  },
+  {
+    "name": "Verify and hand over",
+    "action": "Check the selected public routes from outside the server. Test a read-only request and the admin sign-in page if enabled. Verify after restart. Separate direct API results from browser tests. Offer a short maintenance note in the owner's business project for their coding assistant. Review the file and get permission before saving.",
+    "success": "Report local, connected, online, deferred and blocked items separately. Include verified addresses, operating costs and the next step for any blocker.",
+    "commands": [
+      "status",
+      "admin plan",
+      "handoff"
+    ]
+  }
+]

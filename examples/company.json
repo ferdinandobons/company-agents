@@ -1,0 +1,12 @@
+{
+  "domain": "studio.example",
+  "name": "Example Studio",
+  "tasks": [
+    {
+      "template": "opening_hours",
+      "answer": "Monday to Friday, 9 am to 5 pm London time. Closed on weekends."
+    },
+    { "template": "leave_message" },
+    { "template": "request_appointment" }
+  ]
+}

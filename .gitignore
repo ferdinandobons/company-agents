@@ -6,8 +6,29 @@
 node_modules/
 __pycache__/
 .venv/
+.dev-tools/
 .company-agent/
+.company-data/
+.company-tools/
+.company-hosting/
+.company-hosting-*/
+.company-note-*
+.secret-*
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+web/test-results/
+/demo/
 *.py[cod]
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.db
+*.pem
+*.key
+*.tfstate*
+.terraform/
 /*.zip
 
 # Local research drafts from before the English edition

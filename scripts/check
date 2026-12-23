@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+"""Run the product checks on isolated temporary data. Optional development checks need web and Python tools."""
+
+from __future__ import annotations
+
+import argparse
+import os
+import subprocess
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+PYTHON = ROOT / ".venv/bin/python"
+DEV = ROOT / ".dev-tools/bin"
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--browser", action="store_true", help="Build and check the dashboard with Chromium"
+    )
+    parser.add_argument(
+        "--clean",
+        action="store_true",
+        help="Install into a second empty folder and test the setup guide",
+    )
+    parser.add_argument(
+        "--quality", action="store_true", help="Check Python types, formatting, web build and schemas"
+    )
+    parser.add_argument("--full", action="store_true", help="Run all of the above")
+    args = parser.parse_args()
+    os.umask(0o077)
+    with tempfile.TemporaryDirectory(prefix="company-check-") as folder:
+        env = {
+            k: v
+            for k, v in os.environ.items()
+            if not k.startswith(("AWS_", "DEEPSEEK_", "PYTHON", "COMPANY_AGENT_"))
+        }
+        env.update(
+            COMPANY_AGENT_HOME=str(Path(folder).resolve()),
+            PYTHONDONTWRITEBYTECODE="1",
+            OTEL_SDK_DISABLED="true",
+            NODE_PATH=str(ROOT / "web/node_modules"),
+        )
+
+        def run(*cmd, cwd=ROOT, output=None):
+            print("+", " ".join(str(x) for x in cmd), flush=True)
+            result = subprocess.run(
+                cmd, cwd=cwd, env=env, stdout=subprocess.PIPE if output else None, check=True
+            )
+            if output and result.stdout != (cwd / output).read_bytes():
+                raise SystemExit(f"Unexpected result for {output}. Review the differences.")
+
+        run("./company", "install")
+        run(PYTHON, "-B", "-m", "unittest", "discover", "-s", "tests", "-v")
+        run(PYTHON, "-B", "-m", "unittest", "discover", "-s", "runtime_tests", "-v")
+        run("./company", "try")
+        checks = ROOT / "checks"
+        for name in ("case", "offer"):
+            run(
+                PYTHON,
+                "-B",
+                ("offers" if name == "offer" else name) + ".py",
+                cwd=checks,
+                output=name + "-results.json",
+            )
+        if args.quality or args.full:
+            if not (DEV / "mypy").exists():
+                raise SystemExit("Install the development tools as described in docs/development.md.")
+            sources = [
+                "company_runtime",
+                "runtime_tests",
+                "scripts/clean_install.py",
+                "scripts/check",
+                "examples/staff_queue.py",
+            ]
+            run(DEV / "ruff", "check", "--no-respect-gitignore", *sources)
+            run(DEV / "ruff", "format", "--check", "--no-respect-gitignore", *sources)
+            run(DEV / "mypy", "--python-executable", PYTHON, "company_runtime")
+            run("node", "validate.cjs", "schemas", cwd=checks, output="schema-results.json")
+            run("node", "previews.cjs", cwd=checks)
+        if args.browser or args.quality or args.full:
+            assets = ROOT / "company_runtime/static"
+            files = [assets / "app.js", assets / "app.js.LEGAL.txt"]
+            previous = [p.read_bytes() for p in files]
+            run("npm", "--prefix", "web", "run", "build")
+            if [p.read_bytes() for p in files] != previous:
+                raise SystemExit(
+                    "The checked-in dashboard differed from the build. Review the rebuilt files and run again."
+                )
+        if args.browser or args.full:
+            run("node", "web/check.mjs")
+        if args.clean or args.full:
+            run(PYTHON, "-B", "scripts/clean_install.py")
+        print("All requested checks passed.")
+
+
+if __name__ == "__main__":
+    main()

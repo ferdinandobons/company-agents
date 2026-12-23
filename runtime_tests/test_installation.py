@@ -1,0 +1,248 @@
+"""First install, optional host services, updates and the business project handoff."""
+
+from __future__ import annotations
+
+import json
+import secrets
+import shutil
+import stat
+import subprocess
+import tempfile
+import unittest
+from contextlib import chdir
+from pathlib import Path
+from unittest.mock import patch
+
+from company_runtime import (
+    cli,
+    guidance,
+    hosting,
+    language,
+    model_access,
+    onboarding,
+    owner,
+    preparation,
+    services,
+)
+from company_runtime.handoff import handoff
+from company_runtime.models import Problem
+from company_runtime.storage import HOME, STATE, private_dir
+from company_runtime.store import Store
+
+BASE = {"domain": "studio.example", "name": "Example Studio", "runtime_host": "agent.studio.example"}
+
+
+class Installation(unittest.TestCase):
+    def test_owner_prompt_and_everyday_guide_match_the_installed_steps(self):
+        setup = (HOME / "SETUP.md").read_text()
+        instructions = (HOME / "AGENTS.md").read_text()
+        for n, stage in enumerate(guidance.STAGES, 1):
+            self.assertIn(f"## {n}. {stage['name']}", setup)
+            self.assertIn(f"{n}. **{stage['name']}.**", instructions)
+        for name in ("AGENTS.md", "CLAUDE.md"):
+            rules = (HOME / name).read_text()
+            for phrase in (
+                "inspect TOOL",
+                "setup - --preview",
+                "admin plan",
+                "docs/maintenance.md",
+                "handoff --client",
+            ):
+                self.assertIn(phrase, rules)
+        self.assertIn("future changes", (HOME / "PROMPT.txt").read_text())
+
+    def setUp(self):
+        private_dir(STATE)
+        folder = tempfile.TemporaryDirectory(dir=STATE)
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        self.store = Store("studio", self.root)
+        request = onboarding.setup(
+            self.store,
+            onboarding.Setup.model_validate(
+                {
+                    **BASE,
+                    "tasks": [
+                        {"template": "opening_hours", "answer": "Weekdays, 8 am to 6 pm London time."},
+                        {"template": "leave_message"},
+                    ],
+                }
+            ),
+        )
+        preparation.review(
+            self.store,
+            request["request"],
+            preparation.Review(action="approve", version=request["version"]),
+        )
+        self.project = self.root / "Client project"
+        self.project.mkdir(mode=0o700)
+
+    def test_guide_shows_progress_without_exposing_owner_or_marking_public(self):
+        outline = guidance.guide(None)
+        self.assertEqual([s["phase"] for s in outline["stages"]], [f"{i}/8" for i in range(1, 9)])
+        self.assertNotIn("observed", outline)
+        with self.assertRaises(Problem):
+            guidance.guide(None, 9)
+        before = guidance.guide(self.store, 6)
+        self.assertFalse(before["observed"]["admin_account"])
+        self.assertTrue(before["observed"]["private_registration"].endswith("admin setup"))
+        secret = secrets.token_urlsafe(24)
+        owner.create(self.store, "owner@example.com", secret)
+        after = guidance.guide(self.store)
+        self.assertTrue(after["observed"]["admin_account"])
+        self.assertEqual(after["public_access"], "unverified")
+        self.assertNotIn(secret, str(after))
+        self.assertNotIn("owner@example.com", str(after))
+        self.assertNotIn("admin setup", str(after["stages"][5]["commands"]))
+        self.assertTrue(after["stages"][-1]["commands"][-1].endswith("handoff"))
+        self.assertEqual(after["observed"]["revision"], before["observed"]["revision"])
+        self.assertIn("opening_hours", after["observed"]["customer_tools"])
+
+    def test_installer_rejects_an_invalid_download_before_extraction(self):
+        folder = self.project / "scripts"
+        folder.mkdir()
+        script = folder / "bootstrap-uv"
+        shutil.copyfile(HOME / "scripts/bootstrap-uv", script)
+        fake = folder / "curl"
+        fake.write_text(
+            '#!/bin/sh\nwhile [ "$1" != --output ]; do shift; done\nprintf \'invalid\' > "$2"\n'
+        )
+        fake.chmod(0o700)
+        proc = subprocess.run(
+            ["/bin/sh", script],
+            cwd=self.project,
+            env={"PATH": str(folder) + ":/usr/bin:/bin"},
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn("SHA-256", proc.stderr)
+        self.assertEqual(list((self.project / ".company-tools").iterdir()), [])
+
+    def test_instructions_are_reviewed_scoped_and_repeatable(self):
+        with chdir(self.store.folder):
+            relative = handoff(self.store, "codex", project=Path("..") / self.project.name)
+        self.assertEqual(
+            relative["review_id"], handoff(self.store, "codex", project=self.project)["review_id"]
+        )
+        for client, filename in (("codex", "AGENTS.md"), ("claude", "CLAUDE.md")):
+            path = self.project / filename
+            existing = b"# Existing\r\n\r\nOther rules.\r\n" if client == "codex" else b""
+            if existing:
+                path.write_bytes(existing)
+                path.chmod(0o640)
+            args = {"project": self.project, "location": "production"}
+            plan = handoff(self.store, client, **args)
+            self.assertEqual(path.exists(), bool(existing))
+            self.assertFalse(plan["saved"])
+            self.assertNotIn("Other rules", json.dumps(plan))
+            self.assertNotIn(str(self.root), json.dumps(plan))
+            self.assertIn("studio.example", plan["instruction"])
+            self.assertIn("-w studio context", plan["instruction"])
+            self.assertIn("docs/maintenance.md", plan["instruction"])
+            with self.assertRaises(Problem):
+                handoff(self.store, client, **args, approval="not reviewed")
+            result = handoff(self.store, client, **args, approval=plan["review_id"])
+            self.assertTrue(result["saved"])
+            self.assertTrue(path.read_bytes().startswith(existing))
+            self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o640 if existing else 0o600)
+            if existing:
+                self.assertNotIn(b"\n", path.read_bytes().replace(b"\r\n", b""))
+            again = handoff(self.store, client, **args)
+            self.assertEqual(again["status"], "already_present")
+            self.assertEqual(path.read_text().count("### Company Agent"), 1)
+            with self.assertRaises(Problem):
+                handoff(self.store, client, project=self.project, location="different")
+
+    def test_changed_instructions_and_linked_files_are_preserved(self):
+        path = self.project / "AGENTS.md"
+        original = handoff(self.store, "codex", project=self.project)
+        path.write_text("New rules")
+        with self.assertRaises(Problem):
+            handoff(self.store, "codex", project=self.project, approval=original["review_id"])
+        self.assertEqual(path.read_text(), "New rules")
+        (self.project / "CLAUDE.md").symlink_to(path)
+        with self.assertRaises(Problem):
+            handoff(self.store, "claude", project=self.project)
+        with self.assertRaises(Problem):
+            handoff(self.store, "other", project=self.project)
+        self.assertEqual(handoff(self.store, "other")["status"], "suggested")
+        with self.assertRaises(Problem):
+            handoff(self.store, "codex", project=HOME)
+        with self.assertRaises(Problem):
+            handoff(self.store, "codex", location="production\nextra instructions")
+
+    def bundle(self, *options, folder="plan", expose=True):
+        target = self.root / folder
+        selected = ["--expose", "opening_hours"] if expose else []
+        args = cli.parser().parse_args(
+            [
+                "-w",
+                "studio",
+                "hosting",
+                "--bundle",
+                str(target),
+                "--service-user",
+                "company-agent",
+                *selected,
+                *options,
+            ]
+        )
+        with patch.object(language, "endpoint", return_value=self.store.folder / "model.sock"):
+            return services.generate(self.store, hosting.plan(self.store, args), args)
+
+    def test_default_bundle_has_one_public_reader_and_no_admin_or_credential(self):
+        result = self.bundle()
+        self.assertFalse(result["published"])
+        self.assertEqual(result["public_tools"][0]["id"], "opening_hours")
+        self.assertEqual(len(result["public_tools"]), 1)
+        self.assertCountEqual(
+            result["files"],
+            ["studio.example.nginx", "agent.studio.example.nginx", "company-studio-customer.service"],
+        )
+        body = (self.root / "plan/company-studio-customer.service").read_text()
+        self.assertIn('"--revision" "2"', body)
+        self.assertIn("COMPANY_AGENT_SERVICE_MODE=1", body)
+        self.assertNotIn("credential", body.lower())
+        self.assertNotIn("leave_message", body)
+        self.assertNotIn("admin.", (self.root / "plan/studio.example.nginx").read_text())
+        with self.assertRaises(Problem):
+            self.bundle()
+        for options in (
+            ["--include-admin"],
+            ["--service-user", "root"],
+            ["--questions", "deepseek"],
+            ["--model", "example"],
+            ["--questions", "local", "--model", "example", "--limit", "1", "--model-port", "8124"],
+        ):
+            with self.assertRaises(Problem):
+                self.bundle(*options, folder="other")
+        with self.assertRaises(Problem):
+            self.bundle(expose=False, folder="other")
+        self.assertFalse((self.root / "other").exists())
+
+    def test_admin_local_and_remote_services_are_explicit(self):
+        secret = secrets.token_urlsafe(25)
+        owner.create(self.store, "owner@example.com", secret)
+        result = self.bundle(
+            "--questions", "local", "--model", "local/one", "--limit", "3", "--include-admin"
+        )
+        self.assertIn("admin.studio.example.nginx", result["files"])
+        self.assertIn("company-studio-admin.service", result["files"])
+        self.assertNotIn(secret, "".join(p.read_text() for p in (self.root / "plan").iterdir()))
+        local = (self.root / "plan/company-studio-model.service").read_text()
+        self.assertIn('"--model" "local/one"', local)
+        self.assertNotIn("LoadCredential", local)
+        paid = ["--questions", "deepseek", "--limit", "1"]
+        with self.assertRaises(Problem):
+            self.bundle(*paid, "--key-source", "saved", folder="missing")
+        result = self.bundle(*paid, "--key-source", "credential", folder="remote")
+        remote = (self.root / "remote/company-studio-model.service").read_text()
+        self.assertIn("LoadCredentialEncrypted=deepseek:" + result["encrypted_credential"], remote)
+        self.assertNotIn("API_KEY", remote)
+        self.assertFalse(result["admin_included"])
+        model_access.used(self.store, remote=True, reserve=1)
+        with self.assertRaises(Problem):
+            self.bundle(*paid, "--key-source", "credential", folder="used")
+        self.assertFalse((self.root / "used").exists())

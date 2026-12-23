@@ -1,0 +1,193 @@
+"""Reproduce the documented operator journey from a minimal source distribution."""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import tempfile
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def main():
+    with tempfile.TemporaryDirectory(prefix="Company Agent ") as folder:
+        root = Path(folder).resolve()
+        for name in (
+            "company",
+            "company_agent.py",
+            "PROMPT.txt",
+            "scripts/bootstrap-uv",
+            "requirements.lock",
+            "requirements.in",
+            "AGENTS.md",
+            "CLAUDE.md",
+            "SETUP.md",
+            "README.md",
+        ):
+            (root / name).parent.mkdir(exist_ok=True, parents=True)
+            shutil.copy2(ROOT / name, root / name)
+        for directory in ("examples", "company_runtime", "docs"):
+            for path in (ROOT / directory).rglob("*"):
+                if not path.is_file() or path.suffix not in {
+                    ".json",
+                    ".csv",
+                    ".py",
+                    ".js",
+                    ".txt",
+                    ".css",
+                    ".woff2",
+                    ".svg",
+                    ".html",
+                    ".md",
+                }:
+                    continue
+                if path.is_symlink():
+                    raise RuntimeError("Build from regular files only.")
+                output = root / path.relative_to(ROOT)
+                output.parent.mkdir(exist_ok=True, parents=True)
+                shutil.copy2(path, output)
+        env = {
+            k: v
+            for k, v in os.environ.items()
+            if k
+            in {
+                "HOME",
+                "PATH",
+                "TMPDIR",
+                "LANG",
+                "UV_CACHE_DIR",
+                "UV_OFFLINE",
+                "UV_PYTHON_INSTALL_DIR",
+                "PIP_CACHE_DIR",
+            }
+        }
+
+        def run(*args, body=None):
+            p = subprocess.run(
+                [str(root / "company"), *args],
+                cwd=root,
+                text=True,
+                capture_output=True,
+                env=env,
+                input=json.dumps(body) if body else "",
+                timeout=180,
+            )
+            if p.returncode:
+                raise RuntimeError(f"Failed {args[0]}: {p.stderr[-450:]}")
+            return json.loads(p.stdout)
+
+        prompt = subprocess.check_output(
+            [str(root / "company"), "prompt"], cwd=root, env=env, text=True, timeout=30
+        ).strip()
+        assert "business memories" in prompt and not (root / ".venv").exists()
+        assert run("install")["status"] == "installed"
+        assert len(run("guide")["stages"]) == 8
+        assert run()["prompt"] == prompt
+        assert not (root / "web").exists()
+        assert run("try")["status"] == "passed"
+        assert run("list") == []
+        print("Installed in an empty checkout. Temporary example removed.", flush=True)
+        assert run("setup", "examples/company.json", "--preview")["status"] == "preview"
+        assert not run("list")
+        proposal = run("setup", "examples/company.json")
+        key = proposal["workspace"]
+
+        def w(*args, body=None):
+            return run("-w", key, *args, body=body)
+
+        def approve(item):
+            review = w("review", item["request"])
+            assert review["proposal"]["reports"] == item["reports"] and not review["outdated"]
+            assert (
+                w("decide", item["request"], "approve", "--version", str(review["version"]))["status"]
+                == "approved"
+            )
+
+        assert key == "studio-example" and run()["status"] == "awaiting_review"
+        approve(proposal)
+        result = run("verify")
+        assert result["inbox_tests"] == 2 and result["temporary_receipts"] == 4
+        assert result["next"] is None and not result["business_inbox_changed"]
+        assert run("admin")["owner_set"] is False
+        assert w("inbox") == []
+        project = root / "Existing business"
+        project.mkdir(mode=0o700)
+        instructions = project / "AGENTS.md"
+        instructions.write_text("# Existing business\n")
+        handoff = ("handoff", "--project", str(project), "--client", "codex")
+        note = w(*handoff)
+        assert note["status"] == "preview"
+        assert instructions.read_text() == "# Existing business\n"
+        assert w(*handoff, "--approve", note["review_id"])["status"] == "saved"
+        assert w(*handoff)["status"] == "already_present"
+        assert instructions.read_text().startswith("# Existing business\n")
+        assert f"./company -w {key} context" in instructions.read_text()
+        context = w("context")
+        previous = w("inspect", "opening_hours")
+        assert previous["domain"] == "studio.example" and previous["revision"] == context["revision"]
+        assert previous["capability"]["id"] == "opening_hours"
+        edit = {
+            "domain": "studio.example",
+            "revision": context["revision"],
+            "tasks": [{"template": "opening_hours", "answer": "Weekdays, 9 am to 7 pm London time."}],
+        }
+        before = w("test", "opening_hours")
+        assert w("setup", "-", "--preview", body=edit)["status"] == "preview"
+        assert w("test", "opening_hours") == before
+        approve(w("setup", "-", body=edit))
+        assert "7 pm" in w("test", "opening_hours")["text"]
+        assert "7 pm" in w("inspect", "opening_hours")["capability"]["answer"]
+        assert len(run("list")) == 1
+        print(
+            "Found the same business from its project note and updated only its approved hours.",
+            flush=True,
+        )
+        rental = {"domain": "studio.example", "tasks": [{"template": "request_rental"}]}
+        approve(w("setup", "-", body=rental))
+        assert w("setup", "-", body=rental)["status"] == "unchanged"
+        report = w("sync", "stock", "examples/stock.csv")
+        assert w("sync", "stock", "examples/stock.csv", "--approve", report["review_id"])["saved"]
+        stock = {
+            "domain": "studio.example",
+            "tasks": [{"template": "product_availability", "feed": "stock", "example_key": "PROJECTOR"}],
+        }
+        approve(w("setup", "-", body=stock))
+        assert "projectors" in w("test", "product_availability")["text"]
+        current = root / "current stock.csv"
+        current.write_bytes((root / "examples/stock.csv").read_bytes())
+        last_export = time.time() - 15
+        os.utime(current, (last_export, last_export))
+        job = ("sync", "stock", current.name, "--max-age", "60")
+        policy = w(*job)
+        assert policy["policy_changed"] and not policy["saved"]
+        assert w(*job, "--approve", policy["review_id"])["saved"]
+        current.write_text(current.read_text().replace("Two projectors", "Three projectors"))
+        assert w("refresh", "stock", current.name)["saved"]
+        assert "Three projectors" in w("test", "product_availability")["text"]
+        assert w("inbox", "--tool", "leave_message", "--pending") == []
+        result = run("verify")
+        assert result["inbox_tests"] == 3 and result["temporary_receipts"] == 6 and w("inbox") == []
+        assert "request_rental" in result["a2a_confirmations_and_replies"]
+        host = w("hosting", "--accept-requests")
+        assert host["external_access"] == "unverified" and len(host["customer_tools"]) == 6
+        assert not host["paid_questions"] and not host["signed_poppy"]
+        assert w("model-status") == {"active": False}
+        assert run("status")["status"] == "enabled_locally"
+        print(
+            "Approved sample, added rentals and stock, verified MCP and A2A, kept customer inbox empty.",
+            flush=True,
+        )
+        source = ["--source", "examples/catalog.openapi.json"]
+        assert run("init", "supplier.example", *source)["action"] == "saved"
+        assert run("doctor", *source)["verification"] == "draft_preview_and_exports"
+        imported = run("setup", "--draft", ".company-agent", *source)
+        assert imported["status"] == "empty" and len(run("list")) == 2
+        print("Imported a second business from an offline plan with no active tools.")
+
+
+if __name__ == "__main__":
+    main()

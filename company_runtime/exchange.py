@@ -1,0 +1,363 @@
+"""Customer messages. Only an exact second turn can send a request to staff."""
+
+from __future__ import annotations
+
+import json
+import re
+import secrets
+import sqlite3
+import time
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from typing import Any
+
+from . import language, runtime
+from .catalog import TEMPLATES
+from .identity import digest
+from .models import Answer, Capability, Config, Intake, Json, Problem, Snapshot
+from .store import Store, latest
+
+CONTEXT = re.compile(r"cnv_[a-f0-9]{48}")
+ACCEPT = re.compile(r"(?i)(?:confirm|confermo) (OK-[A-F0-9]{16})[.!]?")
+RECEIPT = re.compile(r"(?i)status (req_[0-9a-f]{40})")
+TTL = 3600
+MAX_MESSAGES = 24
+
+
+@dataclass(frozen=True)
+class Exposure:
+    """Pin a customer endpoint to the settings that the business reviewed."""
+
+    workspace: str
+    revision: int
+    allowed: frozenset[str]
+    accept: bool
+    questions: str = "off"
+
+    @classmethod
+    def select(
+        cls, snapshot: Snapshot, names: list[str], accept: bool, questions: str = "off"
+    ) -> Exposure:
+        caps = {
+            c.id
+            for c in snapshot.config.capabilities
+            if c.enabled and (accept or not isinstance(c, Intake))
+        }
+        public = frozenset(names or caps)
+        if not public:
+            raise Problem(
+                "Select an enabled read tool or explicitly allow staff requests with --accept-requests."
+            )
+        if not public <= caps:
+            raise Problem("Only expose enabled tools. For inbox tools also use --accept-requests.")
+        return cls(snapshot.workspace, snapshot.revision, public, accept, questions)
+
+    def tools(self, config: Config) -> list[Capability]:
+        return [
+            c
+            for c in config.capabilities
+            if c.enabled and c.id in self.allowed and (self.accept or not isinstance(c, Intake))
+        ]
+
+    def catalog(self, config: Config) -> list[Json]:
+        rows = runtime.tools(self.tools(config))
+        for tool in rows:
+            if not tool["readOnly"]:
+                schema = tool["inputSchema"]
+                schema["properties"].pop("request_id")
+                schema["required"].remove("request_id")
+                tool["description"] = (
+                    "Prepare a staff request. Review the fields before sending the separate confirmation."
+                )
+        return rows
+
+
+@dataclass(frozen=True)
+class Turn:
+    channel: str
+    actor: str
+    message_id: str
+    context: str | None
+    text: str
+    data: Json
+    action: str = "message"
+    author: str = "agent"
+    as_of: str | None = None
+    body_hash: str = ""
+
+    @property
+    def key(self) -> str:
+        return digest(self.actor, self.message_id)
+
+    @property
+    def fingerprint(self) -> str:
+        return digest(
+            self.actor,
+            self.channel,
+            self.context,
+            self.action,
+            self.author,
+            self.text,
+            self.data,
+            self.as_of,
+            self.body_hash,
+        )
+
+
+def event(kind: str, **fields: Any) -> Json:
+    return {
+        "id": "evt_" + secrets.token_urlsafe(16),
+        "type": kind,
+        "created_at": datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z"),
+        **fields,
+    }
+
+
+def page(cid: str, doc: Json, cursor: str | None = None) -> Json:
+    items = doc["events"]
+    offset = 0
+    if cursor:
+        positions = [i for i, entry in enumerate(items) if entry["id"] == cursor]
+        if not positions:
+            raise Problem("invalid_cursor")
+        offset = positions[0] + 1
+    return {
+        "conversation_id": cid,
+        "cursor": items[-1]["id"] if items else cursor,
+        "events": items[offset:],
+        "working": False,
+        "has_more": False,
+        "handoff": "none",
+        "closed": doc["closed"],
+        "responder": "agent",
+    }
+
+
+def prune(db: sqlite3.Connection, now: int) -> None:
+    for table in ("exchanges", "turns", "sessions"):
+        db.execute(f"DELETE FROM {table} WHERE expires<=?", (now,))
+
+
+def load(db: sqlite3.Connection, actor: str, cid: str, now: int) -> Json:
+    row = db.execute(
+        "SELECT body FROM exchanges WHERE id=? AND actor=? AND expires>?", (cid, actor, now)
+    ).fetchone()
+    if not row:
+        raise Problem("conversation_not_found", 404)
+    return dict(json.loads(row["body"]))
+
+
+def replay(db: sqlite3.Connection, turn: Turn, now: int) -> Json | None:
+    row = db.execute("SELECT * FROM turns WHERE id=? AND expires>?", (turn.key, now)).fetchone()
+    if not row:
+        return None
+    if row["fingerprint"] != turn.fingerprint:
+        raise Problem("request_id_conflict", 409)
+    return dict(json.loads(row["response"]))
+
+
+def select_request(store: Store, scope: Exposure, config: Config, turn: Turn) -> Json:
+    """Free text may suggest inputs. The model never gets to authorize an action."""
+    if turn.action != "message":
+        return {}
+    if turn.data:
+        return turn.data
+    text = turn.text.strip()
+    if match := ACCEPT.fullmatch(text):
+        return {"confirm": match[1].upper()}
+    if receipt := RECEIPT.fullmatch(text):
+        return {"tool": "request_status", "inputs": {"reference": receipt[1]}}
+    choices = []
+    for cap in scope.tools(config):
+        if isinstance(cap, Intake) and cap.paused:
+            continue
+        if text.casefold() in (cap.id, cap.name.casefold()):
+            return {"tool": cap.id, "inputs": {}}
+        template = TEMPLATES.get(cap.id)
+        if template and re.search(template["pattern"], text, re.IGNORECASE):
+            choices.append(cap)
+    if len(choices) == 1 and isinstance(choices[0], Answer):
+        return {"tool": choices[0].id, "inputs": {}}
+    if scope.questions != "off":
+        if len(text) > 240:
+            raise Problem("Shorten the question to 240 characters or send structured data.")
+        active = language.query(store)
+        if bool(active["remote"]) != (scope.questions == "deepseek"):
+            raise Problem("Model session changed. Use a structured request.", 409)
+        result = language.query(
+            store,
+            language.Question(
+                question=text,
+                confirm_paid=scope.questions == "deepseek",
+                revision=scope.revision,
+                allowed_tools=sorted(scope.allowed),
+                expected_provider=scope.questions,
+            ),
+        )
+        if result.get("tool") in scope.allowed:
+            return {"tool": result["tool"], "inputs": result["inputs"]}
+    if len(choices) == 1:
+        return {"tool": choices[0].id, "inputs": {}}
+    return {}
+
+
+def process(
+    db: sqlite3.Connection,
+    scope: Exposure,
+    config: Config,
+    turn: Turn,
+    doc: Json,
+    selection: Json,
+    now: int,
+) -> Json:
+    if turn.action == "close":
+        doc.update(closed=True, pending=None)
+        doc["events"].append(event("state", closed=True, handoff="none", responder="agent"))
+        return {"status": "closed", "text": "Conversation closed."}
+    if "confirm" in selection:
+        check = doc.get("pending")
+        code = selection["confirm"]
+        if (
+            set(selection) != {"confirm"}
+            or not scope.accept
+            or not check
+            or not isinstance(code, str)
+            or not secrets.compare_digest(check["code"].encode(), code.encode())
+            or check["revision"] != scope.revision
+        ):
+            raise Problem("Confirm the exact current preview in the same conversation.", 409)
+        if not check.get("reference") and check["until"] <= now:
+            raise Problem("This preview expired. Ask for a new preview.", 409)
+        result = Store.invoke_in(
+            db,
+            config,
+            check["tool"],
+            {**check["inputs"], "request_id": check["id"]},
+            channel=turn.channel,
+            allowed=scope.allowed,
+        )
+        check["reference"] = result["reference"]
+        return {**result, "tool": check["tool"]}
+    doc["pending"] = None
+    tools = {t["name"]: t for t in scope.catalog(config)}
+    if not selection:
+        return {
+            "status": "needs_details",
+            "text": "Choose a tool and supply its fields. Available tools: " + ", ".join(tools) + ".",
+            "tools": list(tools),
+        }
+    name = selection.get("tool")
+    inputs = selection.get("inputs", {})
+    if (
+        set(selection) - {"tool", "inputs"}
+        or not isinstance(name, str)
+        or name not in tools
+        or not isinstance(inputs, dict)
+    ):
+        raise Problem("Choose an available tool and send its inputs object.")
+    fields = tools[name]["inputSchema"]["properties"]
+    if set(inputs) - set(fields):
+        raise Problem("Use only the requested fields.")
+    missing = [key for key in fields if key not in inputs]
+    if missing:
+        return {
+            "status": "needs_details",
+            "tool": name,
+            "missing": missing,
+            "text": "Send all fields together. Missing: " + ", ".join(missing) + ".",
+        }
+    if tools[name]["readOnly"]:
+        return {
+            **Store.invoke_in(db, config, name, inputs, channel=turn.channel, allowed=scope.allowed),
+            "tool": name,
+        }
+    cap = config.find(name, enabled=True)
+    if not isinstance(cap, Intake) or not scope.accept or cap.paused:
+        raise Problem("New requests are closed.", 409)
+    clean = runtime.normalized(cap, inputs)
+    code = "OK-" + secrets.token_hex(8).upper()
+    doc["pending"] = {
+        "id": secrets.token_hex(24),
+        "code": code,
+        "inputs": clean,
+        "tool": name,
+        "until": now + 900,
+        "revision": scope.revision,
+    }
+    return {
+        "status": "awaiting_confirmation",
+        "tool": name,
+        "inputs": clean,
+        "confirmation": code,
+        "expires_in_seconds": 900,
+        "text": f"{cap.name}. {json.dumps(clean, ensure_ascii=False)}. Nothing sent. With the customer's approval reply Confirm {code} in this conversation within 15 minutes. Staff will review the request.",
+    }
+
+
+def exchange(store: Store, scope: Exposure, turn: Turn) -> Json:
+    """Replay exact retries and atomically save the result with any staff request."""
+    now = int(time.time())
+    with store.connect() as db:
+        snapshot = latest(db, scope.workspace, scope.revision)
+        if prior := replay(db, turn, now):
+            return prior
+        if turn.context:
+            existing = load(db, turn.actor, turn.context, now)
+            if existing["closed"]:
+                raise Problem("conversation_closed", 409)
+            sequence = existing["count"]
+        else:
+            sequence = 0
+    chosen = select_request(store, scope, snapshot.config, turn)
+    now = int(time.time())
+    with store.connect(write=True) as db:
+        prune(db, now)
+        current = latest(db, scope.workspace, scope.revision)
+        if prior := replay(db, turn, now):
+            return prior
+        cid = turn.context or "cnv_" + secrets.token_hex(24)
+        if turn.context:
+            doc = load(db, turn.actor, cid, now)
+            if doc["closed"] or doc["count"] != sequence:
+                raise Problem("The conversation changed. Read the latest reply.", 409)
+        else:
+            if db.execute("SELECT COUNT(*) FROM exchanges").fetchone()[0] >= 512:
+                raise Problem("rate_limited", 429)
+            doc = {"count": 0, "events": [], "closed": False, "expires": now + TTL}
+        if doc["count"] >= MAX_MESSAGES and turn.action != "close":
+            raise Problem("rate_limited", 429)
+        if turn.channel == "Poppy" and turn.action == "message":
+            msg: Json = {"id": turn.message_id, "role": "user", "author": {"type": turn.author}}
+            if turn.text:
+                msg["text"] = turn.text
+            if turn.data:
+                msg["data"] = turn.data
+            if turn.as_of:
+                msg["as_of_cursor"] = turn.as_of
+            doc["events"].append(event("message", message=msg))
+        result = process(db, scope, current.config, turn, doc, chosen, now)
+        output = {"result": result, "context": cid, "message_id": "msg_" + secrets.token_hex(16)}
+        if turn.channel == "Poppy" and turn.action == "message":
+            doc["events"].append(
+                event(
+                    "message",
+                    message={
+                        "id": output["message_id"],
+                        "role": "company",
+                        "author": {"type": "agent"},
+                        "as_of_request": turn.message_id,
+                        "text": result["text"],
+                        "data": {k: v for k, v in result.items() if k != "text"},
+                    },
+                )
+            )
+        doc["count"] += 1
+        db.execute(
+            "INSERT OR REPLACE INTO exchanges VALUES (?,?,?,?)",
+            (cid, turn.actor, doc["expires"], json.dumps(doc)),
+        )
+        db.execute(
+            "INSERT INTO turns VALUES (?,?,?,?,?)",
+            (turn.key, turn.fingerprint, cid, doc["expires"], json.dumps(output)),
+        )
+        return output

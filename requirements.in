@@ -1,0 +1,11 @@
+# Local operator console and stdio tools. The model adapters stay optional.
+fastapi>=0.120,<1
+pydantic==2.14.4
+uvicorn==0.58.0
+mcp==2.3.0
+argon2-cffi>=25.1,<27
+webauthn>=2.7,<4
+email-validator>=2.3,<3
+pyjwt[crypto]==2.15.1
+starlette==1.11.2
+httpx2==2.18.1
