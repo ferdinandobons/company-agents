@@ -32,7 +32,7 @@ Your coding agent explains [each step](SETUP.md) in your language. It suggests w
 
 ## What do I need?
 
-- **For a test**, give your coding agent access to the private GitHub project or a ZIP copy from the owner. You can use macOS, Linux or Windows with the Windows Subsystem for Linux (WSL).
+- **For a test**, your coding agent can download the [public repository](https://github.com/ferdinandobons/company-agent) without a GitHub account. You can use macOS, Linux or Windows with the Windows Subsystem for Linux (WSL).
 - **For customers to reach you**, your company agent needs a server that stays online and a connection to your website. Your coding agent can help you choose a server and explain the cost.
 - **For questions in everyday language**, you can run an AI model on your server or pay to use DeepSeek. Requests that already include the right fields can work without a model.
 

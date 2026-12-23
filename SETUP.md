@@ -21,8 +21,8 @@ The steps below are for your coding agent. It should announce each phase, explai
 
 ### Start with an empty computer
 
-1. Use an existing verified checkout if provided. Otherwise get [the project](https://github.com/ferdinandobons/company-agent) in a **new folder**. With an authorized GitHub CLI use `gh repo clone ferdinandobons/company-agent`. With Git and configured access use `git clone https://github.com/ferdinandobons/company-agent.git`. With neither, use the owner's signed-in GitHub **Download ZIP** or the project ZIP supplied by the owner. Extract and enter the directory containing `company`, `AGENTS.md` and `requirements.lock`. Preserve executable permissions or use `chmod u+x company` on the verified launcher.
-2. While the repository is private, access requires a permitted account or the source archive. If access fails, guide the owner through private sign-in or ask for the archive. Never request a token or send an authenticated URL in chat. Continue the business discussion while access is pending.
+1. Reuse an existing verified checkout. Otherwise run `git clone https://github.com/ferdinandobons/company-agent.git` in a folder that has no `company-agent` directory. The [repository](https://github.com/ferdinandobons/company-agent) is public. No GitHub login or token is needed.
+2. If Git is unavailable, [download the ZIP](https://github.com/ferdinandobons/company-agent/archive/refs/heads/main.zip) and extract it into a new folder. Enter the project folder and check for `company`, `AGENTS.md` and `requirements.lock`. If needed, run `chmod u+x company` on the verified launcher. If the download fails, check the project URL and network access. Never ask for a password or token in chat.
 3. Read [AGENTS.md](AGENTS.md). Use only relevant business memories, the approved project and available company context. Identify who the business serves and its most frequent requests. Confirm the exact domain including `www`. For missing context ask one short question covering the business, website and main customer requests. Let the owner confirm what may be shared.
 
 ### What your coding agent should suggest

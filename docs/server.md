@@ -18,7 +18,7 @@ Use a single running instance of each service for a workspace. The current stora
 ## Prepare the host
 
 1. Confirm access to the intended host, website, DNS and HTTPS configuration. Record the current site behavior and rollback steps. Check that the selected ports are free. Agree on a short maintenance window for changes.
-2. With permission, use the host's normal tools to provision a dedicated unprivileged account, for example `company-agent`. Give it a new project checkout such as `/srv/company-agent` and an owner-only data directory such as `/var/lib/company-agent`, mode `0700`. Keep both outside the web root. The owner should retain independent administrative access. Avoid building as root or forwarding private GitHub credentials into service settings.
+2. With permission, use the host's normal tools to provision a dedicated unprivileged account, for example `company-agent`. Give it a new project checkout such as `/srv/company-agent` and an owner-only data directory such as `/var/lib/company-agent`, mode `0700`. Keep both outside the web root. The owner should retain independent administrative access. Avoid building as root. The public download needs no GitHub credentials. Keep them out of the service settings.
 3. As that account, use the same environment for installation, setup and maintenance. The paths in this guide are examples. They must match the server.
 
 ```sh

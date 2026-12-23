@@ -17,7 +17,7 @@ The acceptance test for a new owner is simple. Open a clean copy, describe the b
 
 ## Setup and ongoing changes
 
-- **Starting with no tools.** The [launcher](../company) can prepare Python and locked packages on supported systems. The [first request](../PROMPT.txt) is readable before installation. Private repository access or an owner-provided ZIP is still necessary.
+- **Starting with no tools.** The [launcher](../company) can prepare Python and locked packages on supported systems. The [first request](../PROMPT.txt) is readable before installation. Your coding agent can [download the public project](../SETUP.md#start-with-an-empty-computer) without a GitHub account.
 - **Returning to the right business.** [The handoff](../company_runtime/handoff.py) offers a reviewed note for Codex or Claude Code. The [clean installation test](../scripts/clean_install.py) changes hours in the same workspace and checks the previous answer before approval.
 - **Data freshness.** A repeat refresh can change approved values from the same export. A stale list stops answering. [Data tests](../runtime_tests/test_data.py) also cover a retry to a separate private staff queue. Real upstream data quality and downstream delivery need validation at each business.
 - **Server reliability.** [Installation tests](../runtime_tests/test_installation.py) check the launcher's checksum failure, owner setup, generated services, reuse of approved public settings and preservation of existing project rules. [Customer tests](../runtime_tests/test_gateway.py) cover quick restarts, structured reads during model outages and provider mismatches. Verify the actual proxy and restart policy at deployment.
