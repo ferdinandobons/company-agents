@@ -1,18 +1,22 @@
-[![Company Agents — Run an AI agent for your business. It answers questions and takes requests from your customers’ AI agents.](docs/brand/banner.png)](https://companyagents.org/)
+[![Company Agents. Let customers check stock or request a booking through their own AI agent.](docs/brand/banner.png)](https://companyagents.org/)
 
-[Website](https://companyagents.org/) · [Setup prompt](#set-up-your-business) · [Watch the demo](https://companyagents.org/#examples) · [Guides](docs/README.md)
+[See the demo](https://companyagents.org/#examples) · [How it works](https://companyagents.org/#how-it-works) · [Setup prompt](#set-up-your-business) · [Technical guides](docs/README.md)
 
-Company Agents is free and open source under the [Apache License 2.0](LICENSE). You can run it on your own server. Hosting and AI services may cost extra.
+**Company Agents is free and open source.** You run it on your own server under the [Apache License 2.0](LICENSE). Hosting, AI services and custom connections may cost extra.
 
-A customer might ask for your shop by name or simply ask, “Where can I rent two projectors this weekend?”
+> Where can I rent two projectors this weekend?
 
-The customer’s AI agent looks for local shops. If it can reach yours, your company agent checks the rental details. Once the customer approves, your team gets the item, dates and quantity in one request. The customer’s AI agent can bring your reply back to the same conversation.
+1. **The customer’s AI agent** looks for a local shop. If it finds yours, it can contact your company agent through your website.
+2. **Your company agent** checks the stock list you share and asks the customer to confirm the item, dates and quantity.
+3. **Your team** gets one request. You can suggest other dates, and the customer’s AI agent can bring your reply back to the same chat.
 
-[Why use Company Agents?](WHY_THIS_AGENT.md) See how it works, when it helps and when your current setup is enough.
+**A request does not reserve anything.** The [demo](https://companyagents.org/#examples) shows what a custom connection to a rental system can add. It simulates an order and sends back an order number.
+
+Customers with a [compatible AI agent](https://companyagents.org/#compatibility) can reach you without setting up a separate connection to your business. [Compare Company Agents with forms, chatbots and MCP](WHY_THIS_AGENT.md).
 
 ## Set up your business
 
-Your coding agent installs Company Agents for you. Copy this message into Codex, Claude Code or another coding agent. It needs permission to download files and run commands. You can start with an empty folder.
+Paste this prompt into Codex, Claude Code or another coding agent that can download files and run commands. You can start in an empty folder.
 
 ```text
 Install and configure Company Agents for my business.
@@ -28,7 +32,7 @@ before enabling services, spending money or publishing.
 Verify the result and prepare my project for future changes.
 ```
 
-Your coding agent explains [each step](SETUP.md) in your language. It suggests what to offer, tests it and shows you the result. You decide what goes online. The dashboard is optional.
+**Your coding agent** guides you through [setup](SETUP.md) in your language. It suggests services based on your business, tests them locally and shows you the result. You decide what goes online. The dashboard is optional.
 
 **Enter passwords and keys privately. Never paste them into chat.**
 
@@ -44,7 +48,7 @@ Your coding agent explains [each step](SETUP.md) in your language. It suggests w
 - Check a stock list you choose to share. You decide how long the information stays valid.
 - Collect requests for quotes, rentals or appointments. Your team decides whether to accept.
 
-**A request does not reserve anything.** Booking a slot, taking a payment or reading private customer records requires a [connection to the right business system](docs/connections.md).
+To reserve a time, take a payment or look up a private record, you need a [connection to the right business system](docs/connections.md).
 
 ## Change something later
 

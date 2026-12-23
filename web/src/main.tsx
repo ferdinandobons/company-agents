@@ -318,7 +318,7 @@ function App() {
         <div className="login-wrap">
           <ThemeButton />
           <div className="login-brand">
-            <img src="/assets/mark.svg?v=8" width="32" height="32" alt="" />
+            <img src="/assets/mark.svg?v=9" width="32" height="32" alt="" />
             Company Agents
           </div>
           <section className="login-card">
@@ -366,7 +366,7 @@ function App() {
   if (!book)
     return (
       <div className="loading">
-        <img alt="" width="42" src="/assets/mark.svg?v=8" />
+        <img alt="" width="42" src="/assets/mark.svg?v=9" />
         <h1>Company Agents</h1>
         {error ? (
           <>
@@ -476,7 +476,7 @@ function App() {
       )}
       <aside className="sidebar">
         <div className="brand">
-          <img width="30" height="30" alt="" src="/assets/mark.svg?v=8" />
+          <img width="30" height="30" alt="" src="/assets/mark.svg?v=9" />
           <span>Company Agents</span>
           <button aria-label="Close menu" onClick={() => setMobile(false)} className="icon mobile-button">
             <X size={18} />

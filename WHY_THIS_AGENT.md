@@ -4,6 +4,8 @@ A bike shop can take rental requests. An electrician can collect details for a q
 
 In each case, **the customer’s AI agent** contacts your business. **Your company agent** answers using information you approve or passes the request to your team. **Your coding agent** helps you set this up.
 
+You can [try Company Agents on your computer](README.md#set-up-your-business) without a paid AI account. The software is free and open source under the [Apache License 2.0](LICENSE). You choose where to host it and which services to pay for.
+
 ## A restaurant example
 
 Imagine you run a pizzeria in Milan called Example Pizza.
@@ -37,6 +39,10 @@ The customer gets an answer in the same conversation. You keep your booking syst
 
 Keep the receipt private. Anyone who has it can read the reply.
 
+### Can it confirm a booking automatically?
+
+That takes a [connection to your booking system](docs/connections.md). The [rental demo](https://companyagents.org/#examples) shows a simulated example. After the customer says yes, the rental system creates an order and sends back the order number. Your team can start by answering requests and add this step later.
+
 ## Do I need this if I already have a form or a chat service?
 
 If your form collects the right details and customers get an answer easily, you may have everything you need. Services like [Fin](https://fin.ai/integrations/connectors/personal-agents) already let a customer’s AI agent reach your team.
@@ -60,7 +66,7 @@ Depending on what it supports, the customer’s AI agent can contact your compan
 - [WebMCP](https://developer.chrome.com/docs/ai/webmcp) uses a compatible browser.
 - [Poppy](https://personalagentprotocol.org/docs/1.0/spec) requires the customer’s AI agent to sign requests.
 
-Company Agents's own [MCP server](https://modelcontextprotocol.io/specification/2026-07-28/server/tools) works only with trusted apps on the same machine.
+The [MCP server](https://modelcontextprotocol.io/specification/2026-07-28/server/tools) included with Company Agents works with trusted apps on the same machine.
 
 See [how agents connect](docs/protocols.md) for examples and limits.
 

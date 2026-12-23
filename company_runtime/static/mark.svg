@@ -9,7 +9,8 @@
       <ellipse cx="23" cy="31.65" rx="4.25" ry="7.65"/>
       <ellipse cx="41" cy="31.65" rx="4.25" ry="7.65"/>
     </g>
-    <path fill="none" stroke="black" stroke-width="3.3" stroke-linecap="round" d="M30 47.35h4"/>
+    <path class="smile" fill="none" stroke="black" stroke-width="3.3" stroke-linecap="round"
+      d="M27 46.3C29.3 48.85 34.7 48.85 37 46.3"/>
   </mask>
   <path fill="currentColor" fill-rule="evenodd" mask="url(#face)"
     d="M17 15V10Q17 3 24 3H40Q47 3 47 10V15H54Q62 15 62 23V50Q62 58 54 58H10Q2 58 2 50V23Q2 15 10 15ZM22.5 15H41.5V10.5Q41.5 8 39 8H25Q22.5 8 22.5 10.5Z"/>
