@@ -46,6 +46,7 @@ ASSETS = {
     "styles.css",
     "inter.woff2",
     "mark.svg",
+    "favicon.svg",
     "customer.svg",
     "app.js.LEGAL.txt",
     "inter-license.txt",

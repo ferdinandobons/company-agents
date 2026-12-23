@@ -57,6 +57,13 @@ class AdminTests(unittest.TestCase):
     def provision(self):
         return owner.create(self.store, EMAIL, self.secret)
 
+    def test_tab_icon_is_available_before_sign_in(self):
+        self.assertIn('rel="icon" href="/assets/favicon.svg"', self.client.get("/").text)
+        icon = self.client.get("/assets/favicon.svg")
+        self.assertEqual(icon.status_code, 200)
+        self.assertIn("image/svg+xml", icon.headers["content-type"])
+        self.assertEqual(icon.content, (website.STATIC / "favicon.svg").read_bytes())
+
     def test_check_published_admin_never_asks_for_credentials(self):
         self.provision()
         requests = []

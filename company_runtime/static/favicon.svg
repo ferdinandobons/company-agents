@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-labelledby="name">
+  <title id="name">Company Agents</title>
+  <style>@media (prefers-color-scheme: dark) { svg { color: #fafafa } }</style>
+  <mask id="face" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64">
+    <rect width="64" height="64" fill="white"/>
+    <path class="seams" fill="none" stroke="black" stroke-width="4" stroke-linecap="round"
+      d="M0 40.35Q9.2 44.69 17.8 46.2M46.2 46.2Q54.8 44.69 64 40.35"/>
+    <g class="eyes" fill="black">
+      <ellipse cx="23" cy="31.65" rx="4.25" ry="7.65"/>
+      <ellipse cx="41" cy="31.65" rx="4.25" ry="7.65"/>
+    </g>
+    <path class="smile" fill="none" stroke="black" stroke-width="4" stroke-linecap="round" d="M25.8 45.7Q32 54.2 38.2 45.7"/>
+  </mask>
+  <path fill="currentColor" fill-rule="evenodd" mask="url(#face)"
+    d="M17 15V10Q17 3 24 3H40Q47 3 47 10V15H54Q62 15 62 23V50Q62 58 54 58H10Q2 58 2 50V23Q2 15 10 15ZM22.5 15H41.5V10.5Q41.5 8 39 8H25Q22.5 8 22.5 10.5Z"/>
+</svg>

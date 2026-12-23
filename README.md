@@ -1,12 +1,22 @@
-[![Company Agents. Let customers do business with you through their own AI agent.](docs/brand/banner.png)](https://companyagents.org/)
+https://github.com/user-attachments/assets/9b6b00bf-c913-4cdc-950a-27cbbf8da668
 
-[See the demo](https://companyagents.org/#examples) · [How it works](https://companyagents.org/#how-it-works) · [Setup prompt](#set-up-your-business) · [Technical guides](docs/README.md)
+[Watch with captions](https://companyagents.org/#how-it-works) · [Read the example](#how-it-works) · [Setup prompt](#set-up-your-business) · [Technical guides](docs/README.md)
 
-Your company agent answers questions and takes requests from your customers’ AI agents. Customers can get a reply in the same chat. You decide what your company agent can share and do.
+**Company Agents** gives your business an AI agent that talks to your customers’ AI agents. Customers can ask questions, change a request and get a reply in the same chat. You choose what your company agent can share and do.
 
 **Company Agents is free and open source** under the [Apache License 2.0](LICENSE). You run it on your own server. Hosting, AI services and custom connections may cost extra.
 
-Customers with a [compatible AI agent](https://companyagents.org/#compatibility) can reach you through your website without setting up a separate connection to your business. [Compare Company Agents with forms, chatbots and MCP](WHY_THIS_AGENT.md).
+## How it works
+
+The customer names your business or asks for one nearby. Their [compatible AI agent](https://companyagents.org/#compatibility) can find your company agent on your website and contact it directly. The customer can share a link if needed. [Compare this with forms, chatbots and MCP](WHY_THIS_AGENT.md).
+
+Here’s a [simulated example](https://companyagents.org/#examples) for a business that rents equipment.
+
+1. **The customer asks** their AI agent for two projectors for May 8–10. Your company agent checks stock and replies that only one is available on May 8.
+2. **The customer changes the dates** to May 9–11. Your company agent checks again. Both projectors are available for €90 in total.
+3. **The customer says yes.** In this example, a [custom connection](docs/connections.md) lets your rental system reserve both projectors. The customer gets order #1042 and a noon pickup time in the same chat.
+
+By default, confirmed requests go to your team for review. Automatic orders require a connection to your own system.
 
 ## Set up your business
 
@@ -41,8 +51,7 @@ Verify the result and prepare my project for future changes.
 - Answer questions using details you approve, like opening hours and locations.
 - Check a stock list you choose to share. You decide how long the information stays valid.
 - Collect requests for quotes, rentals or appointments. Your team decides whether to accept.
-
-**A request does not reserve anything.** To automate a booking, you need a [connection to your booking system](docs/connections.md). In the [simulated rental demo](https://companyagents.org/#examples), the system creates an order after the customer approves and sends back the order number.
+- Use a [custom connection](docs/connections.md) to carry out actions you approve in your existing systems.
 
 ## Change something later
 
