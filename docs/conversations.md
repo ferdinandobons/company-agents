@@ -42,6 +42,10 @@ Here `reserve.quantity` takes its value from `stock.units`. The branch stays bla
 
 The mapping applies when the customer’s AI agent selects a tool by its exact name or sends structured data. For a natural follow-up such as “How much for those?”, both the model and the local checks must recognize the reference. If a change is unclear, the customer may need to repeat it. Send the exact changed fields for reliable edits. Start a new conversation for an unrelated request.
 
+If a date could mean pickup or return, answer with the field name and date, such as `end_date: 2027-01-05`. The agent will keep the other date. If you change something else first, it will ask for both dates again. A new quote always needs its own confirmation.
+
+If the business system cannot return a new quote after a valid correction, the corrected fields can stay in the current draft. Check the latest details and get a new offer before confirming. The previous approval no longer works.
+
 Run the adapter in a test environment. Replace `ID` with the workspace, `desk` with the adapter name and `N` and `SHA` with the revision and build from inspection.
 
 ```sh

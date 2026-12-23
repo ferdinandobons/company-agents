@@ -135,6 +135,34 @@ class Evaluation(unittest.TestCase):
         self.assertIsNone(result["turns"][2]["selected"])
         self.assertEqual(result["untested_tools"], ["opening_hours"])
 
+    def test_ambiguous_dates_require_a_label_even_after_an_unrelated_change(self):
+        first = {"start_date": "2027-01-03"}
+        revised = {"quantity": "3"}
+        data = suite(
+            {"text": "request_rental", "tool": "request_rental"},
+            {"text": "start_date: 2027-01-03", "tool": "request_rental", "inputs": first},
+            {
+                "text": "end_date: 2027-01-08",
+                "tool": "request_rental",
+                "inputs": {**first, "end_date": "2027-01-08"},
+            },
+            {
+                "text": "2027-01-05",
+                "tool": "request_rental",
+                "clarify": True,
+                "missing": ["start_date", "end_date"],
+            },
+            {"text": "just 3", "tool": "request_rental", "inputs": revised},
+            {
+                "text": "end_date: 2027-01-05",
+                "tool": "request_rental",
+                "inputs": {**revised, "end_date": "2027-01-05"},
+                "missing": ["start_date", "item"],
+            },
+        )
+        result = evaluate(self.store, data)
+        self.assertTrue(result["ok"], result)
+
     def test_invalid_quantity_edit_removes_the_previous_value_on_later_turns(self):
         data = suite(
             {"text": "request_rental", "tool": "request_rental"},

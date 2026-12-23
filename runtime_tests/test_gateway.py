@@ -184,6 +184,20 @@ class Gateway(unittest.TestCase):
         with self.assertRaises(Problem):
             self.make_client(["request_rental"], accept=False)
 
+    def test_duration_is_not_a_request_for_opening_hours(self):
+        client = self.make_client(["request_rental", "opening_hours"], provider="local")
+        route = {"tool": "request_rental", "inputs": {"item": "screens", "quantity": "2"}}
+        with patch("company_runtime.language.query", side_effect=[{"remote": False}, route]) as model:
+            for question in ("Hours?", "What are your hours?", "Office hours"):
+                self.assertEqual(
+                    self.send(a2a({"text": question}), client=client)["parts"][0]["text"], HOURS
+                )
+            model.assert_not_called()
+            message = self.send(a2a({"text": "I need two screens for 3 hours"}), client=client)
+            self.assertEqual(message["metadata"]["tool"], "request_rental")
+            self.assertEqual(message["metadata"]["inputs"], route["inputs"])
+            self.assertEqual(message["metadata"]["status"], "needs_details")
+
     def test_two_turn_request_retries_staff_reply_and_removal(self):
         request = action("request_rental", RENTAL)
         preview = self.send(request)
@@ -311,15 +325,58 @@ class Gateway(unittest.TestCase):
         with patch(
             "company_runtime.language.query", side_effect=AssertionError("Model cannot choose a date")
         ):
-            unclear = self.send(a2a({"text": "2027-01-05"}, ctx), client=client)["metadata"]
-            self.assertEqual(unclear["status"], "needs_details")
-            self.assertEqual(unclear["missing"], ["start_date", "end_date"])
-            self.assertEqual(unclear["inputs"], RENTAL)
+            for answer in ("2027-01-05", "Il 5 gennaio 2027, grazie", "2027-01-05 please"):
+                unclear = self.send(a2a({"text": answer}, ctx), client=client)["metadata"]
+                self.assertEqual(unclear["status"], "needs_details")
+                self.assertEqual(unclear["missing"], ["start_date", "end_date"])
+                self.assertEqual(unclear["inputs"], {"item": "Screen", "quantity": "2"})
             self.send(a2a({"text": "Confirm " + quote["metadata"]["confirmation"]}, ctx), 409, client)
             revised = self.send(a2a({"text": "end_date: 2027-01-05"}, ctx), client=client)["metadata"]
             self.assertEqual(revised["inputs"], {**RENTAL, "end_date": "2027-01-05"})
             self.assertNotEqual(revised["confirmation"], quote["metadata"]["confirmation"])
+            self.send(a2a({"text": "2027-01-04"}, ctx), client=client)
+            other = self.send(
+                action("request_rental", {"item": "Projector"}, context=ctx), client=client
+            )
+            self.assertEqual(other["metadata"]["status"], "needs_details")
+            self.assertEqual(other["metadata"]["missing"], ["start_date", "end_date"])
+            self.assertNotIn("confirmation", other["metadata"])
+            partial = self.send(a2a({"text": "end_date: 2027-01-04"}, ctx), client=client)["metadata"]
+            self.assertEqual(partial["missing"], ["start_date"])
+            self.assertNotIn("confirmation", partial)
         self.assertFalse(self.store.inbox())
+
+    def test_a_model_cannot_pick_which_date_to_correct(self):
+        client = self.make_client(["request_rental"], provider="local")
+        quote = self.send(action("request_rental", RENTAL), client=client)
+        ctx = quote["contextId"]
+        for key in ("start_date", "end_date"):
+            guess = {"tool": "request_rental", "inputs": {key: "2027-01-05"}}
+            with patch(
+                "company_runtime.language.query", side_effect=[{"remote": False}, guess]
+            ) as model:
+                body = a2a({"text": "Instead 2027-01-05 please"}, ctx)
+                reply = self.send(body, client=client)["metadata"]
+                self.assertEqual(model.call_count, 2)
+                self.assertEqual(reply["missing"], ["start_date", "end_date"])
+                self.assertNotIn("confirmation", reply)
+        fixed = action("request_rental", {"end_date": "2027-01-05"}, context=ctx)
+        result = self.send(fixed, client=client)["metadata"]
+        self.assertEqual(result["inputs"], {**RENTAL, "end_date": "2027-01-05"})
+
+    def test_a_date_question_must_not_undo_a_quantity_change(self):
+        client = self.make_client(["request_rental"], provider="local")
+        quote = self.send(action("request_rental", RENTAL), client=client)
+        ctx = quote["contextId"]
+        guess = {"tool": "request_rental", "inputs": {"quantity": "3", "end_date": "2027-01-05"}}
+        with patch("company_runtime.language.query", side_effect=[{"remote": False}, guess]):
+            body = a2a({"text": "Solo 3 il 5 gennaio 2027, grazie"}, ctx)
+            reply = self.send(body, client=client)["metadata"]
+        self.assertEqual(reply["inputs"], {"quantity": "3"})
+        self.assertEqual(set(reply["missing"]), {"item", "start_date", "end_date"})
+        next_reply = self.send(a2a({"text": "end_date: 2027-01-05"}, ctx), client=client)["metadata"]
+        self.assertEqual(next_reply["inputs"], {"quantity": "3", "end_date": "2027-01-05"})
+        self.assertNotIn("confirmation", next_reply)
 
     def test_a_new_settings_revision_does_not_inherit_the_old_draft(self):
         original = self.make_client(["request_rental"])

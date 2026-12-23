@@ -341,8 +341,18 @@ def select_request(
             choice = {"tool": result["tool"], "inputs": result["inputs"]}
             if active and not result.get("uncertain"):
                 if choice["tool"] == active.id:
-                    if dialogue.covers_reply(active, text, result["inputs"], draft["inputs"]):
-                        return dialogue.extend(draft, choice)
+                    covered = dialogue.covers_reply(active, text, result["inputs"], draft["inputs"])
+                    if unclear := dialogue.ambiguous_dates(active, draft, result["inputs"]):
+                        # A mixed correction may also replace a quantity or a
+                        # destination. Keep only the explicit, unambiguous fields.
+                        other = {k: v for k, v in result["inputs"].items() if k not in unclear}
+                        if other or not covered:
+                            return {"tool": active.id, "inputs": other}
+                        return {"clarify": unclear}
+                    if covered:
+                        # Only an explicit field label or a structured edit may
+                        # resolve ambiguous fields withheld from a previous turn.
+                        return dialogue.extend({"tool": active.id, "inputs": draft["inputs"]}, choice)
                 elif result.get("continue_draft") is True:
                     return dialogue.carry(config, scope.allowed, draft, choice, text=text)
             return choice
@@ -351,8 +361,8 @@ def select_request(
     return {}
 
 
-def prepare_connected(store: Store, scope: Exposure, config: Config, choice: Json) -> Json | None:
-    """Contact an approved adapter without a SQLite write lock. No effects in this phase."""
+def connected_fields(scope: Exposure, config: Config, choice: Json) -> tuple[Connected, Json] | None:
+    """Validate the selected operation and fields without contacting the adapter."""
     name = choice.get("tool")
     if not isinstance(name, str) or name not in scope.allowed or set(choice) - {"tool", "inputs"}:
         return None
@@ -366,19 +376,23 @@ def prepare_connected(store: Store, scope: Exposure, config: Config, choice: Jso
     inputs = choice.get("inputs", {})
     if not isinstance(inputs, dict):
         raise Problem("Use only the requested fields.")
-    clean = runtime.connected_inputs(cap, inputs)
+    return cap, runtime.connected_inputs(cap, inputs)
+
+
+def prepare_connected(store: Store, scope: Exposure, cap: Connected, clean: Json) -> Json:
+    """Contact an approved adapter without a SQLite write lock. No effects in this phase."""
     missing = [field for field in cap.fields if field.key not in clean]
     if missing:
         return {
             "status": "needs_details",
-            "tool": name,
+            "tool": cap.id,
             "inputs": clean,
             "missing": [field.key for field in missing],
             "text": "Please provide " + ", ".join(runtime.field_hint(field) for field in missing) + ".",
         }
     return {
         **connectors.preview(store, cap, clean, customer=scope.customer),
-        "tool": name,
+        "tool": cap.id,
         "inputs": clean,
     }
 
@@ -514,8 +528,7 @@ def process(
         # A bare date could refer to pickup or return. Preserve the draft, never its approval.
         draft = doc["draft"]
         keys = selection["clarify"]
-        if len(keys) == 1:
-            draft["inputs"].pop(keys[0], None)
+        dialogue.clarify(draft, keys)
         intro = "Which field did you mean?" if len(keys) > 1 else "Please check this field."
         return {
             "status": "needs_details",
@@ -638,6 +651,37 @@ def exchange(store: Store, scope: Exposure, turn: Turn) -> Json:
             _inflight.notify_all()
 
 
+def _continue(
+    db: sqlite3.Connection, turn: Turn, previous: Json, now: int, *, edit: Json | None = None
+) -> Json:
+    """Only finish work for the conversation and draft that started it."""
+    assert turn.context
+    doc = load(db, turn.actor, turn.context, now)
+    if doc["closed"] and turn.action != "close":
+        raise Problem("conversation_closed", 409)
+    if turn.action == "message":
+        changed = doc.get("draft") != previous.get("draft")
+        same_edit = edit is not None and doc.get("draft") == edit
+        if doc["count"] != previous["count"] or (changed and not same_edit):
+            raise Problem("The conversation changed. Read the latest reply.", 409)
+    return doc
+
+
+def _remember_edit(store: Store, scope: Exposure, turn: Turn, existing: Json, edit: Json) -> Json | None:
+    """Preserve corrected fields even on an outage, without a price or approval."""
+    with store.connect(write=True) as db:
+        now = int(time.time())
+        latest(db, scope.workspace, scope.revision)
+        if scope.customer:
+            scope.customer.check_time()
+        if prior := replay(db, turn, now):
+            return prior
+        doc = _continue(db, turn, existing, now, edit=edit)
+        doc["draft"] = edit
+        db.execute("UPDATE exchanges SET body=? WHERE id=?", (json.dumps(doc), turn.context))
+    return None
+
+
 def _exchange(store: Store, scope: Exposure, turn: Turn) -> Json:
     """Replay exact retries and atomically save the result with any staff request."""
     cmd = customer_memory.command(turn)
@@ -663,8 +707,7 @@ def _exchange(store: Store, scope: Exposure, turn: Turn) -> Json:
             existing = load(db, turn.actor, turn.context, now)
             if existing["closed"] and turn.action != "close":
                 raise Problem("conversation_closed", 409)
-            sequence = existing["count"]
-            if sequence >= MAX_MESSAGES and turn.action == "message":
+            if existing["count"] >= MAX_MESSAGES and turn.action == "message":
                 raise Problem("rate_limited", 429)
             pending = existing.get("pending")
             if editing and pending and not pending.get("reference"):
@@ -675,7 +718,6 @@ def _exchange(store: Store, scope: Exposure, turn: Turn) -> Json:
         else:
             if db.execute("SELECT COUNT(*) FROM exchanges WHERE expires>?", (now,)).fetchone()[0] >= 512:
                 raise Problem("rate_limited", 429)
-            sequence = 0
         if cmd.get("memory") == "resume_request":
             restored = customer_memory.resume(db, scope, turn, cmd, now)
         if not cmd and not turn.context and turn.data:
@@ -704,7 +746,26 @@ def _exchange(store: Store, scope: Exposure, turn: Turn) -> Json:
                         503,
                     ) from None
                 raise
-    prepared = prepare_connected(store, scope, snapshot.config, chosen)
+    prepared = None
+    fields = connected_fields(scope, snapshot.config, chosen)
+    if fields:
+        cap, inputs = fields
+        edited = {"tool": cap.id, "inputs": inputs}
+        if (
+            editing
+            and existing.get("draft")
+            and edited != existing["draft"]
+            and len(inputs) == len(cap.fields)
+        ):
+            if prior := _remember_edit(store, scope, turn, existing, edited):
+                return prior
+            existing["draft"] = edited
+        try:
+            prepared = prepare_connected(store, scope, cap, inputs)
+        except Problem:
+            if saved := _saved_reply(store, scope, turn):
+                return saved
+            raise
     jobs: list[actions.Job] = []
     with store.connect(write=True) as db:
         now = int(time.time())
@@ -716,11 +777,7 @@ def _exchange(store: Store, scope: Exposure, turn: Turn) -> Json:
             return prior
         cid = turn.context or "cnv_" + secrets.token_hex(24)
         if turn.context:
-            doc = load(db, turn.actor, cid, now)
-            if doc["closed"] and turn.action != "close":
-                raise Problem("conversation_closed", 409)
-            if doc["count"] != sequence and turn.action == "message":
-                raise Problem("The conversation changed. Read the latest reply.", 409)
+            doc = _continue(db, turn, existing, now)
             if turn.channel == "Poppy":
                 _poppy_pending(doc, now)
         else:

@@ -236,6 +236,48 @@ class CustomerMemory(unittest.TestCase):
         self.assertEqual(self.previews[-1]["branch"], "West")
         self.assertTrue(revised.get("error") == 503 or revised.get("status") == "needs_details")
         self.send({"confirm": first["confirmation"]}, first["context"], expected=409)
+        self.before_quote = None
+        updated = self.send("just 3", first["context"])
+        self.assertEqual(updated["inputs"], {"branch": "West", "quantity": "3"})
+        self.assertNotEqual(updated["confirmation"], first["confirmation"])
+        self.assertEqual(self.previews[-1], updated["inputs"])
+        self.assertFalse(self.orders)
+
+    def test_late_quote_error_replays_the_successful_correction(self):
+        first = self.send(request(**FIELDS))
+        mid = uuid.uuid4().hex
+        checking, release = threading.Event(), threading.Event()
+
+        def delayed():
+            if not checking.is_set():
+                checking.set()
+                self.assertTrue(release.wait(5))
+                raise Problem("Unavailable", 503)
+
+        def edit():
+            return self.send(request(branch="West"), first["context"], mid=mid)
+
+        self.before_quote = delayed
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            waiting = pool.submit(edit)
+            try:
+                self.assertTrue(checking.wait(5))
+                current = edit()
+            finally:
+                release.set()
+            self.assertEqual(waiting.result(), current)
+        self.assertEqual(current["inputs"]["branch"], "West")
+        self.assertFalse(self.orders)
+
+    def test_a_failed_edit_cannot_save_the_previous_branch(self):
+        first = self.send(request(**FIELDS))
+        self.before_quote = Mock(side_effect=Problem("The business is unavailable.", 503))
+        self.send(request(branch="West"), first["context"], expected=503)
+        saved = self.send(SAVE, first["context"])
+        self.before_quote = None
+        renewed = self.send(resume(saved))
+        self.assertEqual(renewed["inputs"], {**FIELDS, "branch": "West"})
+        self.assertEqual(renewed["status"], "awaiting_confirmation")
         self.assertFalse(self.orders)
 
     def test_model_must_explicitly_continue_a_valid_draft(self):

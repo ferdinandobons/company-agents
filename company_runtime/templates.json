@@ -52,7 +52,7 @@
       "needs": "Opening or support hours, time zone and regular exceptions.",
       "label": "Opening hours",
       "icon": "Clock3",
-      "pattern": "\\b(?:opening hours|hours|open times|orari\\w*)\\b",
+      "pattern": "^hours[?!. ]*$|\\b(?:(?:opening|business|office|store|working|service|trading|support|open|shop|your|the) hours|open times|orari\\w*)\\b",
       "description": "Share opening hours and the local time zone.",
       "prompt": "Share opening hours once I confirm the schedule and time zone.",
       "question": "What are your opening hours?",

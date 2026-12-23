@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pydantic import Field, ValidationError
 
-from . import exchange, language, runtime
+from . import dialogue, exchange, language, runtime
 from .catalog import field_format
 from .models import (
     Capability,
@@ -122,9 +122,13 @@ def _observe(choice: Json, draft: Json, tools: dict[str, Capability]) -> tuple[J
     if "clarify" in choice:
         # Match exchange.process after a rejected edit. Never reuse the previous value.
         keys = choice["clarify"]
-        if len(keys) == 1:
-            draft["inputs"].pop(keys[0], None)
-        return {**draft, "missing": keys, "clarify": True}, draft
+        dialogue.clarify(draft, keys)
+        return {
+            "tool": draft["tool"],
+            "inputs": draft["inputs"],
+            "missing": keys,
+            "clarify": True,
+        }, draft
     key = choice.get("tool")
     if key is None:
         return {"tool": None, "inputs": {}, "missing": []}, {}

@@ -15,7 +15,7 @@ The example requires `opening_hours` and `request_rental` with their standard re
 - `tools` lists the enabled IDs that may compete for each question. Match the customer-facing selection. Use separate model tests for guests and protected services. Each protected model test must use the same access level, connector and adapter build.
 - Each case starts a separate draft. The optional `language` label is only for reporting.
 - Each turn has `text` and the expected `tool`, or `null` for no match. Supply all expected `inputs` after that turn as strings, including fields carried over. The default is an empty object.
-- Use `missing` to check the remaining field names. For an ambiguous edit use `"clarify": true` and name the fields that need clarification in `missing`.
+- Use `missing` to check the remaining field names. For an ambiguous edit use `"clarify": true`, name the affected fields in `missing` and leave them out of `inputs`. Test both a direct clarification and a change to an unrelated field.
 
 ## Try a tool change offline
 

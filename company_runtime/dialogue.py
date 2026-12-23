@@ -72,7 +72,9 @@ def short_answer(cap: DraftTool, prior: Json, text: str) -> Json | list[str] | N
         elif kind in runtime.FORMATS:
             value = number if kind == "quantity" else word
             if kind == "date":
-                value = field_text.calendar_text(re.sub(r"^(?:on|il)\s+", "", word))
+                date = re.sub(r"^(?:please|grazie|per favore)[, ]+", "", word)
+                date = re.sub(r"[, ]+(?:please|thanks|grazie|per favore)$", "", date)
+                value = field_text.calendar_text(re.sub(r"^(?:on|il)\s+", "", date))
             if re.fullmatch(runtime.FORMATS[kind][0], value):
                 candidates[f.key] = value
     if len(candidates) > 1:
@@ -90,6 +92,22 @@ def short_answer(cap: DraftTool, prior: Json, text: str) -> Json | list[str] | N
         else runtime.intake_inputs(cap, candidates, suggested=True)
     )
     return clean or list(candidates)
+
+
+def ambiguous_dates(cap: DraftTool, draft: Json, values: Json) -> list[str]:
+    """A model suggestion alone cannot decide which of two known dates changed."""
+    dates = [
+        field.key
+        for field in cap.fields
+        if (field.format if isinstance(field, ConnectedField) else field_format(cap.id, field.key))
+        == "date"
+    ]
+    if len(dates) < 2 or len(values.keys() & set(dates)) != 1:
+        return []
+    missing = [key for key in dates if key not in draft["inputs"]]
+    if len(missing) == 1 and missing[0] in values:
+        return []
+    return dates
 
 
 def covers_reply(cap: DraftTool, text: str, values: Json, prior: Json) -> bool:
@@ -122,6 +140,22 @@ def covers_reply(cap: DraftTool, text: str, values: Json, prior: Json) -> bool:
     )
 
 
+def clarify(draft: Json, keys: list[str]) -> None:
+    """Keep ambiguous values out of quotes, saved requests and handoffs between tools."""
+    inputs = draft["inputs"]
+    if len(keys) == 1:
+        inputs.pop(keys[0], None)
+        if keys[0] in draft.get("held", {}):
+            draft.pop("held")
+        return
+    if set(keys) != draft.get("held", {}).keys():
+        draft.pop("held", None)
+        if all(key in inputs for key in keys):
+            draft["held"] = {key: inputs[key] for key in keys}
+    for key in keys:
+        inputs.pop(key, None)
+
+
 def extend(draft: Json, choice: Json) -> Json:
     """Merge a trusted patch for the same operation. The caller validates the full result."""
     if (
@@ -130,7 +164,11 @@ def extend(draft: Json, choice: Json) -> Json:
         and isinstance(choice.get("inputs"), dict)
         and choice["inputs"]
     ):
-        return {**choice, "inputs": {**draft["inputs"], **choice["inputs"]}}
+        # A direct correction, e.g. end_date, leaves the other date intact.
+        # Any other edit starts from the unambiguous fields alone.
+        held = draft.get("held", {})
+        other = held if held.keys() & choice["inputs"].keys() else {}
+        return {**choice, "inputs": {**draft["inputs"], **other, **choice["inputs"]}}
     return choice
 
 

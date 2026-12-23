@@ -143,11 +143,21 @@ def _options(field: ConnectedField, text: str) -> list[Mention]:
 
 def unclaimed_option(cap: Connected | Intake, rest: str) -> bool:
     """Look for missed edits before treating words such as MI and TO as filler."""
-    return any(
-        _options(field, rest)
-        for field in cap.fields
-        if isinstance(field, ConnectedField) and field.format == "text" and field.choices
-    )
+    for field in cap.fields:
+        if not isinstance(field, ConnectedField) or field.format != "text" or not field.choices:
+            continue
+        if _options(field, rest):
+            return True
+        # A lower-case code after a location cue is too ambiguous to infer a
+        # city, but it is also unsafe to silently reuse the previous city.
+        for match in re.finditer(
+            r"(\b(?:in|at|a|da|from|to|per|for)\s+|,\s*)([a-z]{2,3})\b", rest, re.I
+        ):
+            if match[1].startswith(",") and rest[match.end() :].strip(" \t.!?"):
+                continue
+            if choice(field, match[2]):
+                return True
+    return False
 
 
 def _counts(text: str, reserved: list[Mention]) -> list[Mention]:

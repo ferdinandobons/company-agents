@@ -220,7 +220,15 @@ class Verification(unittest.TestCase):
         for text in ("Mi servono quattro a TO", "4 in TO"):
             self.assertFalse(dialogue.covers_reply(cap, text, {"count": "4"}, prior))
             self.assertTrue(dialogue.covers_reply(cap, text, {"count": "4", "city": "TO"}, prior))
-        for text in ("What would those cost in MI?", "Preventivo per quelle, una"):
+        for text in ("Mi servono quattro a to", "4 in To", "Mi servono quattro per to", "4, To"):
+            self.assertFalse(dialogue.covers_reply(cap, text, {"count": "4"}, prior))
+        self.assertTrue(dialogue.covers_reply(cap, "Mi servono quattro", {"count": "4"}, prior))
+        for text in (
+            "What would those cost in MI?",
+            "What would those cost in mi?",
+            "What would those cost for mi?",
+            "Preventivo per quelle, una",
+        ):
             self.assertFalse(dialogue.refers_back(cap, text, {}))
         for text in ("How much are those?", "Mi fai un preventivo per gli stessi?"):
             self.assertTrue(dialogue.refers_back(cap, text, {}))
