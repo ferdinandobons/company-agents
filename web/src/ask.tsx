@@ -239,7 +239,7 @@ function Ask({ actions: a, close }: { actions: Actions; close: () => void }) {
             <section className="agent-reply stack">
               <div className="row spread">
                 <h3 className="row">
-                  <img src="/assets/mark.svg?v=9" alt="" width="20" height="20" />
+                  <img src="/assets/mark.svg?v=10" alt="" width="20" height="20" />
                   {result.title ?? "More details needed"}
                 </h3>
                 {result.status === "preview" && <span className="state">Preview</span>}

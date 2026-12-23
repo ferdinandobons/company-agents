@@ -1,4 +1,4 @@
-https://github.com/user-attachments/assets/9b6b00bf-c913-4cdc-950a-27cbbf8da668
+https://github.com/user-attachments/assets/db4f1f9c-a87c-45c0-8837-1fb9bd99fba7
 
 [Watch with captions](https://companyagents.org/#how-it-works) · [Read the example](#how-it-works) · [Setup prompt](#set-up-your-business) · [Technical guides](docs/README.md)
 

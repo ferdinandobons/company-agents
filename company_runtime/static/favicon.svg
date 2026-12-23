@@ -3,8 +3,7 @@
   <style>@media (prefers-color-scheme: dark) { svg { color: #fafafa } }</style>
   <mask id="face" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64">
     <rect width="64" height="64" fill="white"/>
-    <path class="seams" fill="none" stroke="black" stroke-width="4" stroke-linecap="round"
-      d="M0 40.35Q9.2 44.69 17.8 46.2M46.2 46.2Q54.8 44.69 64 40.35"/>
+    <path class="seams" fill="black" d="M1.8 39.9Q3.8 43.8 17.45 44.45C19.89 44.6 19.84 48.5 17.25 48.38Q4.6 47.75 1.8 44.05ZM62.2 39.9Q60.2 43.8 46.55 44.45C44.11 44.6 44.16 48.5 46.75 48.38Q59.4 47.75 62.2 44.05Z"/>
     <g class="eyes" fill="black">
       <ellipse cx="23" cy="31.65" rx="4.25" ry="7.65"/>
       <ellipse cx="41" cy="31.65" rx="4.25" ry="7.65"/>

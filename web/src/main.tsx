@@ -318,7 +318,7 @@ function App() {
         <div className="login-wrap">
           <ThemeButton />
           <div className="login-brand">
-            <img src="/assets/mark.svg?v=9" width="32" height="32" alt="" />
+            <img src="/assets/mark.svg?v=10" width="32" height="32" alt="" />
             Company Agents
           </div>
           <section className="login-card">
@@ -366,7 +366,7 @@ function App() {
   if (!book)
     return (
       <div className="loading">
-        <img alt="" width="42" src="/assets/mark.svg?v=9" />
+        <img alt="" width="42" src="/assets/mark.svg?v=10" />
         <h1>Company Agents</h1>
         {error ? (
           <>
@@ -476,7 +476,7 @@ function App() {
       )}
       <aside className="sidebar">
         <div className="brand">
-          <img width="30" height="30" alt="" src="/assets/mark.svg?v=9" />
+          <img width="30" height="30" alt="" src="/assets/mark.svg?v=10" />
           <span>Company Agents</span>
           <button aria-label="Close menu" onClick={() => setMobile(false)} className="icon mobile-button">
             <X size={18} />
@@ -558,7 +558,7 @@ function App() {
               <Menu size={19} />
             </button>
             <span className="divider" />
-            <img className="phone-brand" src="/assets/mark.svg?v=9" alt="" width="22" height="22" />
+            <img className="phone-brand" src="/assets/mark.svg?v=10" alt="" width="22" height="22" />
             <span className="crumb-name">{name}</span>
             <ChevronRight size={13} />
             <strong>{view}</strong>
