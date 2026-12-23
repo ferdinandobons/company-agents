@@ -1,6 +1,6 @@
-# <img src="company_runtime/static/mark.svg" width="36" height="36" align="absmiddle" alt=""> Company Agents
+[![Company Agents — Run an AI agent for your business. It answers questions and takes requests from your customers’ AI agents.](docs/brand/banner.png)](https://companyagents.org/)
 
-Company Agents lets you run an AI agent for your business. Your company agent answers questions from a customer’s AI agent and sends requests to your team.
+[Website](https://companyagents.org/) · [Setup prompt](#set-up-your-business) · [Examples](https://companyagents.org/#examples) · [Guides](docs/README.md)
 
 A customer might ask for your shop by name or simply ask, “Where can I rent two projectors this weekend?”
 

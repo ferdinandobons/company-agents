@@ -1,6 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill-rule="evenodd">
-  <title>Company Agents</title>
-  <style>@media (prefers-color-scheme: dark) { path:first-of-type { fill: #e6e6e6 } path:last-of-type { fill: #909090 } }</style>
-  <path fill="#191919" d="M17 3h19a14 14 0 0 1 14 14v9H36c-9 0-10 10-20 10h-3L3 46V17A14 14 0 0 1 17 3ZM18 14a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm13 0a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z"/>
-  <path fill="#707070" transform="rotate(180 32 32)" d="M17 3h19a14 14 0 0 1 14 14v9H36c-9 0-10 10-20 10h-3L3 46V17A14 14 0 0 1 17 3ZM18 14a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm13 0a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-labelledby="name">
+  <title id="name">Company Agents</title>
+  <style>@media (prefers-color-scheme: dark) { .chat { fill: #fafafa } .a { fill: #999 } }</style>
+  <g class="chat" fill="#171717">
+    <path d="M36 6H24Q1 6 1 29Q1 42 11 48V60L22 52H34L38 42H23Q11 42 11 29Q11 16 24 16H32Z"/>
+    <circle cx="16.9" cy="28.5" r="2.8"/>
+    <circle cx="24.4" cy="28.5" r="2.8"/>
+  </g>
+  <path class="a" fill="#737373" d="M25 39L39 6H47L64 56H53L42 24L36 39Z"/>
 </svg>
