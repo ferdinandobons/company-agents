@@ -53,7 +53,8 @@ class Job:
         ids = {"operation_id": self.operation_id, "offer_id": self.offer_id}
         if self.inputs is not None:
             try:
-                connectors.checked(store, self.cap)
+                # The adapter was checked before claiming the receipt. The SDK
+                # checks this request's build and permissions again at dispatch.
                 connectors.call(store, self.cap, "commit", inputs=self.inputs, customer=customer, **ids)
             except (ValueError, OSError):
                 # Submission may have succeeded. The only safe next step is to read.

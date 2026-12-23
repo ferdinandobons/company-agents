@@ -357,12 +357,26 @@ class CustomerMemory(unittest.TestCase):
         for offer in offers:
             self.assertEqual(offer["expires_in_seconds"], 30)
             self.assertIn("30 seconds", offer["reply"])
+            self.assertEqual(offer["expires_at"], int(self.clock.return_value) + 30)
+            self.assertIn("UTC", offer["reply"])
         self.clock.return_value += 29
         result = self.send({"confirm": offers[0]["confirmation"]}, contexts[0])
         self.assertEqual(result["status"], "confirmed")
         self.clock.return_value += 1
         self.send({"confirm": offers[1]["confirmation"]}, contexts[1], expected=404)
         self.assertEqual(len(self.orders), 1)
+
+    def test_offer_must_still_be_valid_after_checking_the_adapter(self):
+        offer = self.send(request(**FIELDS))
+
+        def delayed(*_):
+            self.clock.return_value = offer["expires_at"]
+
+        with patch.object(connectors, "checked", side_effect=delayed):
+            self.send({"confirm": offer["confirmation"]}, offer["context"], expected=409)
+        self.assertFalse(self.orders)
+        with self.store.connect() as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM operations").fetchone()[0], 0)
 
     def test_offer_requires_one_more_turn_for_confirmation(self):
         def partial_request(turns):
@@ -460,6 +474,33 @@ class CustomerMemory(unittest.TestCase):
         self.assertEqual(len({r["reference"] for r in approvals}), 1)
         self.assertEqual(len(self.orders), 1)
         self.send(resume(saved), expected=404)
+
+    def test_late_adapter_check_failure_returns_the_completed_retry(self):
+        offer = self.send(request(**FIELDS))
+        mid = uuid.uuid4().hex
+        checking, release = threading.Event(), threading.Event()
+        checked = connectors.checked
+
+        def delayed(*args, **kwargs):
+            if checking.is_set():
+                return checked(*args, **kwargs)
+            checking.set()
+            self.assertTrue(release.wait(5))
+            raise Problem("Unavailable", 503)
+
+        def confirm():
+            return self.send({"confirm": offer["confirmation"]}, offer["context"], mid=mid)
+
+        with patch.object(connectors, "checked", delayed), ThreadPoolExecutor(max_workers=1) as pool:
+            first = pool.submit(confirm)
+            try:
+                self.assertTrue(checking.wait(5))
+                completed = confirm()
+            finally:
+                release.set()
+            self.assertEqual(completed["status"], "confirmed")
+            self.assertEqual(first.result(), completed)
+        self.assertEqual(len(self.orders), 1)
 
     def test_expiry_revocation_and_cleanup_leave_business_receipts_alone(self):
         first = self.send(request(**FIELDS))

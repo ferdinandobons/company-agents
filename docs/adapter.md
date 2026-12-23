@@ -32,6 +32,8 @@ Define `operations` as a list of 1–60 Python dictionaries. Keep the whole list
 
 **Existing adapters** default to guest access and no extra memory. For protected tools obtain the current SDK with `connector init` in a separate folder. Review before replacing it. The build covers the SDK, main file, operations and `revision`. Change this revision string when imported code or mappings change. Keep secrets out of it. Inspect and review every affected tool again.
 
+**Before replacing an adapter**, stop taking new orders and check every outstanding action against the business system using the current build. An operation receipt requires the same enabled tool, adapter and build, including for a completed action. Switching builds can make the old receipt unusable immediately. Keep a way for staff to resolve questions using the original business record. Never submit the order again to recover a missing result.
+
 Map reserved names to public names before inspection. For example, rename a backend input called `request_id` to `order_number` if that is what the customer provides. Keep internal output fields such as `reference` and `confirmation` out of `values`.
 
 ### Names customers use

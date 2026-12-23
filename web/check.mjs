@@ -849,7 +849,13 @@ async function departmentTools() {
           message: {
             contextId: "sales-test",
             metadata: preview
-              ? { status: "awaiting_confirmation", effect: "action", confirmation, expires_in_seconds: 60 }
+              ? {
+                  status: "awaiting_confirmation",
+                  effect: "action",
+                  confirmation,
+                  expires_in_seconds: 60,
+                  expires_at: response === "old-preview" ? 1 : undefined,
+                }
               : { status: "confirmed" },
             parts: [{ text: preview ? details : "Confirmed." }],
           },
@@ -938,6 +944,10 @@ async function departmentTools() {
     await assert.rejects(confirm("server-expired"), /Offer expired/);
     await assert.rejects(confirm("repeat"), /Review the current request/);
     assert.equal(messages.length, 6);
+    response = "old-preview";
+    await assert.rejects(offer(), /new preview/);
+    await assert.rejects(confirm("repeat"), /Review the current request/);
+    assert.equal(messages.length, 7);
     for (const { headers } of messages) {
       assert.equal(headers["a2a-version"], "1.0");
       assert.equal(headers["x-company-webmcp"], "1");

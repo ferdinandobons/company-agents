@@ -389,6 +389,12 @@ def confirmation_window(doc: Json, now: int) -> int:
     return min(900, doc["expires"] - now)
 
 
+def deadline(until: int, ttl: int) -> str:
+    """A replay of a preview must show the original deadline, even after expiry."""
+    stop = datetime.fromtimestamp(until, UTC).strftime("%Y-%m-%d %H:%M:%S UTC")
+    return f"{stop} ({ttl} seconds from issue)"
+
+
 def connected_reply(doc: Json, prepared: Json, revision: int, now: int) -> Json:
     if prepared["status"] in {"offered", "unavailable", "needs_details", "answered"}:
         doc["draft"] = {"tool": prepared["tool"], "inputs": prepared["inputs"]}
@@ -416,9 +422,47 @@ def connected_reply(doc: Json, prepared: Json, revision: int, now: int) -> Json:
         "inputs": prepared["inputs"],
         "values": prepared["values"],
         "confirmation": code,
+        "expires_at": now + ttl,
         "expires_in_seconds": ttl,
-        "text": f"{prepared['text']} {details}. Nothing submitted yet. Only with customer approval, reply Confirm {code} in this conversation within {ttl} seconds. This changes business records.",
+        "text": (
+            f"{prepared['text']} {details}. Nothing submitted yet. Only with customer approval, "
+            f"reply Confirm {code} in this conversation before {deadline(now + ttl, ttl)}. "
+            "This changes business records."
+        ),
     }
+
+
+def _confirmation(
+    doc: Json, selection: Json, scope: Exposure, config: Config, now: int
+) -> tuple[Json, Connected | None]:
+    """Check the same conditions before adapter I/O and again under the claim lock."""
+    check = doc.get("pending")
+    code = selection["confirm"]
+    if (
+        set(selection) != {"confirm"}
+        or not check
+        or not isinstance(code, str)
+        or not secrets.compare_digest(check["code"].encode(), code.encode())
+        or check["revision"] != scope.revision
+    ):
+        raise Problem("Confirm the exact current preview in the same conversation.", 409)
+    if not check.get("reference") and check["until"] <= now:
+        raise Problem("This preview expired. Ask for a new preview.", 409)
+    if "offer_id" not in check:
+        if not scope.accept:
+            raise Problem("This staff request is unavailable.", 404)
+        return check, None
+    cap = config.find(check["tool"], enabled=True)
+    if (
+        not scope.actions
+        or not isinstance(cap, Connected)
+        or cap.mode != "action"
+        or cap.id not in scope.allowed
+    ):
+        raise Problem("This action is unavailable.", 404)
+    if scope.customer:
+        scope.customer.require(cap)
+    return check, cap
 
 
 def process(
@@ -447,35 +491,14 @@ def process(
         # A context update or a handoff cancellation never edits a quote or calls a tool.
         return {"status": "acknowledged"}
     if "confirm" in selection:
-        check = doc.get("pending")
-        code = selection["confirm"]
-        if (
-            set(selection) != {"confirm"}
-            or not check
-            or not isinstance(code, str)
-            or not secrets.compare_digest(check["code"].encode(), code.encode())
-            or check["revision"] != scope.revision
-        ):
-            raise Problem("Confirm the exact current preview in the same conversation.", 409)
-        if not check.get("reference") and check["until"] <= now:
-            raise Problem("This preview expired. Ask for a new preview.", 409)
+        check, operation = _confirmation(doc, selection, scope, config, now)
         doc.pop("draft", None)
-        if "offer_id" in check:
-            cap = config.find(check["tool"], enabled=True)
-            if (
-                not scope.actions
-                or not isinstance(cap, Connected)
-                or cap.mode != "action"
-                or cap.id not in scope.allowed
-            ):
-                raise Problem("This action is unavailable.", 404)
+        if operation:
             if check.get("reference"):
                 return actions.lookup(
                     db, config, scope.allowed, {"reference": check["reference"]}, jobs, scope.customer
                 )
-            return actions.claim(db, cap, check, jobs, scope.customer)
-        if not scope.accept:
-            raise Problem("This staff request is unavailable.", 404)
+            return actions.claim(db, operation, check, jobs, scope.customer)
         result = Store.invoke_in(
             db,
             config,
@@ -568,9 +591,23 @@ def process(
         "tool": name,
         "inputs": clean,
         "confirmation": code,
+        "expires_at": now + ttl,
         "expires_in_seconds": ttl,
-        "text": f"{cap.name}. {json.dumps(clean, ensure_ascii=False)}. Nothing sent. With the customer's approval reply Confirm {code} in this conversation within {ttl} seconds. Staff will review the request.",
+        "text": (
+            f"{cap.name}. {json.dumps(clean, ensure_ascii=False)}. Nothing sent. With the customer's "
+            f"approval reply Confirm {code} in this conversation before {deadline(now + ttl, ttl)}. "
+            "Staff will review the request."
+        ),
     }
+
+
+def _saved_reply(store: Store, scope: Exposure, turn: Turn) -> Json | None:
+    """Another request with the same ID may have completed while we were waiting."""
+    with store.connect() as db:
+        latest(db, scope.workspace, scope.revision)
+        if scope.customer:
+            scope.customer.check_time()
+        return replay(db, turn, int(time.time()))
 
 
 def exchange(store: Store, scope: Exposure, turn: Turn) -> Json:
@@ -590,12 +627,8 @@ def exchange(store: Store, scope: Exposure, turn: Turn) -> Json:
     if duplicate:
         # A failed attempt may already have incurred a cost. Never infer again
         # on behalf of an overlapping retry.
-        with store.connect() as db:
-            latest(db, scope.workspace, scope.revision)
-            if scope.customer:
-                scope.customer.check_time()
-            if saved := replay(db, turn, int(time.time())):
-                return saved
+        if saved := _saved_reply(store, scope, turn):
+            return saved
         raise Problem("No saved reply. Check the original request before retrying.", 503)
     try:
         return _exchange(store, scope, turn)
@@ -654,6 +687,23 @@ def _exchange(store: Store, scope: Exposure, turn: Turn) -> Json:
     )
     if defaults:
         chosen = {**chosen, "inputs": {**defaults, **chosen.get("inputs", {})}}
+    if "confirm" in chosen:
+        check, operation = _confirmation(existing, chosen, scope, snapshot.config, now)
+        if operation and not check.get("reference"):
+            # A failed preflight cannot have changed a business record. Do not
+            # issue an unresolvable receipt or hold the write lock across I/O.
+            try:
+                connectors.checked(store, operation)
+            except Problem as error:
+                if saved := _saved_reply(store, scope, turn):
+                    return saved
+                if error.status == 503:
+                    raise Problem(
+                        "The business system is unavailable. This attempt did not submit the action. "
+                        "Retry the same confirmation before it expires.",
+                        503,
+                    ) from None
+                raise
     prepared = prepare_connected(store, scope, snapshot.config, chosen)
     jobs: list[actions.Job] = []
     with store.connect(write=True) as db:
@@ -716,7 +766,7 @@ def _exchange(store: Store, scope: Exposure, turn: Turn) -> Json:
         if turn.channel == "Poppy" and turn.action in ("message", "handoff"):
             if jobs:
                 # Only expose a provisional receipt if dispatch is interrupted or delayed.
-                # Each of the four local adapter requests has a four-second deadline.
+                # Each remaining adapter request has a four-second deadline.
                 doc.setdefault("poppy_jobs", {})[turn.message_id] = {
                     "until": now + 30,
                     "receipt": _poppy_reply(turn, "msg_" + secrets.token_hex(16), result),

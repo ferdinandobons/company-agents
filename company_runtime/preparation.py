@@ -327,6 +327,16 @@ def evaluate(db: sqlite3.Connection | None, current: Snapshot, plan: Proposal) -
                 effect += f" Customers can save {', '.join(cap.memory.request_fields)} for {cap.memory.request_hours} hours."
             if cap.memory.preferences:
                 effect += " Signed-in customers may remember " + ", ".join(cap.memory.preferences) + "."
+            if (
+                isinstance(before, Connected)
+                and before.mode == "action"
+                and (before.mode, before.connector, before.build, before.access)
+                != (cap.mode, cap.connector, cap.build, cap.access)
+            ):
+                effect += (
+                    " Customers may lose access to earlier receipts. Check outstanding orders"
+                    " in the business system before approving this change."
+                )
         if isinstance(cap, Intake):
             effect += " Includes a private receipt and a status lookup."
         reports.append(

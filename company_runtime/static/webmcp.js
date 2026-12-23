@@ -41,24 +41,29 @@
     const { contextId, metadata, parts } = data.message;
     const text = parts[0].text;
     if (metadata.status === "awaiting_confirmation") {
-      const { confirmation, expires_in_seconds: seconds } = metadata;
+      const { confirmation, expires_in_seconds: seconds, expires_at: deadline } = metadata;
       if (
         !contextId ||
         !confirmation ||
         typeof text !== "string" ||
         !text.trim() ||
         !Number.isSafeInteger(seconds) ||
-        seconds <= 0
+        seconds <= 0 ||
+        (deadline !== undefined && !Number.isSafeInteger(deadline))
       )
         throw new Error("The business did not return a complete preview.");
+      // Replaying the same message returns the original offer and its original lifetime.
+      const now = Date.now();
+      const expires = Math.min(now + seconds * 1000, deadline === undefined ? Infinity : deadline * 1000);
+      if (expires <= now) throw new Error("Ask the business for a new preview.");
       previews.set(confirmation, {
         confirmation,
         context: contextId,
         action: metadata.effect === "action",
         details: text,
         id: crypto.randomUUID(),
-        expires: Date.now() + seconds * 1000,
-        timer: setTimeout(() => previews.delete(confirmation), seconds * 1000),
+        expires,
+        timer: setTimeout(() => previews.delete(confirmation), expires - now),
       });
     }
     return { content: [{ type: "text", text }], structuredContent: metadata };

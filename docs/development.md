@@ -82,7 +82,7 @@ Each business uses a SQLite file under `$COMPANY_AGENT_HOME/workspaces/ID/`. The
 
 Opening a version 6 database with the new code upgrades it to version 7 in a transaction. The upgrade keeps existing action receipts, adds an optional customer reference to them and creates empty tables for saved requests and customer preferences. Back up the original data before the first open. Older code cannot read version 7. To roll back, restore matching software and data together and reconcile any intervening changes.
 
-Resolved receipts expire seven days after submission and are pruned on later traffic. Pending receipts require reconciliation. Restoring settings cannot undo a business action.
+Resolved receipts expire seven days after submission and are pruned on later traffic. Checking a receipt still requires access to the original action and adapter build. [Reconcile pending operations](adapter.md) before changing either. Restoring settings cannot undo a business action.
 
 Use a service secret manager for model keys. If the owner selects file storage, an unencrypted `deepseek.key` is present in that workspace and can also appear in backups. Protect the host volume and backups.
 

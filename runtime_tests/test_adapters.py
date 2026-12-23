@@ -489,17 +489,54 @@ os.execv(sys.executable,[sys.executable,"-B","adapter.py","--socket",sys.argv[2]
         self.script.write_text(DOUBLE + "\n# New build\n")
         self.start()
         self.send(code=409)
-        self.assertEqual(self.confirm(offer)["status"], "verifying")
+        self.confirm(offer, code=409)
         self.assertNotIn("commit", self.calls())
+        with self.store.connect() as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM operations").fetchone()[0], 0)
+
+    def test_review_warns_before_replacing_an_action_build(self):
+        self.activate()
+        self.stop(self.server)
+        self.script.write_text(DOUBLE + "\n# New build\n")
+        self.start()
+        current = assistant.dispatch(self.store, "inspect_connector", {"connector": "press"})
+        update = assistant.dispatch(
+            self.store,
+            "prepare_connector",
+            {**self.options, "build": current["build"], "revision": current["revision"]},
+        )
+        reports = preparation.details(self.store, update["request"])["proposal"]["reports"]
+        effects = {report["id"]: report["effect"] for report in reports}
+        self.assertIn("earlier receipts", effects["print_labels"])
+        self.assertNotIn("earlier receipts", effects["label_colors"])
+        self.assertNotIn("commit", self.calls())
+
+    def test_preflight_outage_allows_the_same_confirmation_after_recovery(self):
+        self.activate()
+        offer = self.send()
+        mid = str(uuid.uuid4())
+        self.stop(self.server)
+        self.confirm(offer, mid=mid, code=503)
+        with self.store.connect() as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM operations").fetchone()[0], 0)
+        self.start()
+        saved = self.confirm(offer, mid=mid)
+        self.assertEqual(saved["status"], "confirmed")
+        self.assertEqual(self.confirm(offer, mid=mid), saved)
+        self.assertEqual(self.calls().count("commit"), 1)
 
     def test_offline_preview_and_expiry(self):
         self.activate()
         cap = self.store.read().config.find("print_labels")
         self.assertEqual(runtime.answer(cap, PRINT)["status"], "preview")
         self.assertEqual(self.calls(), [])
-        offer = self.send()
+        mid = str(uuid.uuid4())
+        offer = self.send(mid=mid)
         import time
 
         with patch("company_runtime.exchange.time.time", return_value=time.time() + 620):
+            replay = self.send(mid=mid)
+            self.assertEqual(replay, offer)
+            self.assertLess(replay["expires_at"], time.time())
             self.confirm(offer, code=409)
         self.assertNotIn("commit", self.calls())

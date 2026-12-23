@@ -59,6 +59,10 @@ An operation marked `connected: action` needs a separately supervised [adapter](
 
 Only a reply with `awaiting_confirmation` contains an offer. Check the returned terms and expiry. Send the exact second turn described above with the customer's approval. A `confirmed` reply includes the business record ID. A `declined` reply is a definitive refusal. With `verifying`, keep the private reference and use `operation_status` with that reference and a fresh message ID. Never submit a second action to check the first. Guest receipts are private links to an outcome. A protected status check also requires the same customer account or verified contact and permission for the original action. Keep references out of logs and public messages.
 
+Both staff previews and connected offers include `expires_at` in Unix seconds and a UTC deadline in the reply. `expires_in_seconds` is the lifetime **at issue**. Retrying the same message returns the original reply and never extends its deadline.
+
+If the service explicitly says the adapter failed before submission, retry the same confirmation with the same message ID before the deadline. After an interrupted response, keep the same message ID and body. If you have a receipt, check its status. A new order is unsafe until the business can establish the first outcome.
+
 ## Other channels
 
 ### WebMCP
