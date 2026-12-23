@@ -6,13 +6,13 @@ For service changes, read the current `conversation_plan` in `context` and follo
 
 ## Keep the instructions with the business
 
-At handover, offer one short note in the file the owner already uses. It identifies the workspace and links here. Put it in the **business project**, separate from the Company Agents checkout. If the software and website live on different machines, the coding agent can generate the note on the server and apply only the approved text in the business project. No server credentials belong in the note.
+At handover, offer one short note in the file the owner already uses. It identifies the workspace and links here. Put it in the **business project**, outside the Company Agents checkout and data directory. If the software and website live on different machines, the coding agent can generate the note on the server and apply only the approved text in the business project. No server credentials belong in the note.
 
 ```sh
 ./companyagents -w studio-example handoff --client codex --location production --project ../studio
 ```
 
-Use `--client claude` for `CLAUDE.md` or `--client codex` for `AGENTS.md`. `--location` is an optional non-secret label that the owner recognizes. Leave out `--project` to get just a suggestion, including for other coding agents. If no business project exists, keep the note in a private location the owner chooses or use the instructions in the installed checkout.
+Use `--client claude` for `CLAUDE.md`, `--client codex` for `AGENTS.md` or `--client gemini` for `GEMINI.md`. `--location` is an optional non-secret label that the owner recognizes. Leave out `--project` to get just a suggestion, including for other coding agents. If no business project exists, keep the note in a private location the owner chooses or use the instructions in the installed checkout.
 
 Review the selected file, domain, workspace and proposed text. Explain that others may see these details in a shared project. With permission, repeat the same command with `--approve REVIEW_ID`. Check for `saved`. The command creates the file or appends the note, preserves existing text and does not commit anything. A second run returns `already_present`. If the file changed or is linked, review the actual file with the owner. Never replace their rules. Remove only the marked Company Agents section if they no longer want it.
 
@@ -50,13 +50,49 @@ To undo a settings change, inspect `history`. After approval, `restore TARGET --
 
 ## Update the software
 
-The launcher is now `./companyagents`. When upgrading an earlier installation, regenerate service files, client launch commands and any scripts that used the old name. Keep the existing data directory. Rerun `handoff` with the original project and location to review a `refresh_launcher` change. It updates only a matching generated note after approval. If someone edited the note, review it with them.
+> Check for Company Agents updates. Explain what changes for us. Test a private copy and show me the restart and recovery plan before applying anything.
 
-> Check for Company Agents updates. Explain changes that affect our installation, test on a private copy and show me the restart and recovery plan before applying anything.
+Your coding agent can do this on the existing server, in the cloud or on site. For a change to hours or services, use [everyday requests](#everyday-requests).
 
-1. Record the current code revision, paths, active services and configuration revision. Check the trusted [repository](https://github.com/ferdinandobons/company-agents), installed documentation and any local changes. Preserve local adapters. Get the update from the public repository or a verified source archive. No GitHub login is needed to download it. Do not overwrite a modified checkout.
-2. Review the change and any database migration. Prepare the selected revision in a new directory. Run `./companyagents` with a separate empty test data directory. Expect `first_setup` and a passing example before pointing the new code at business data. Keep test secrets and public traffic disconnected.
-3. With authorization, stop writers, back up the complete private data directory, record the remaining model allowance and verify a restore on a separate private copy. Allow only the new code to open that copy. Check `status`, `verify`, connection behavior and admin access. A configuration export omits the inbox and admin account.
-4. Agree on downtime. Back up the final state before switching. Update the reviewed units and paths, start services, check sign-in and public behavior and confirm no new data is stranded. If migration prevents a downgrade, restore the matching code and database together and reconcile any intervening requests and model usage before reopening. Never run two live copies.
+### 1. Prepare a separate installation
 
-See [development and removal](development.md) for tests and files. Upgrading the software is separate from changing business hours or enabling a service.
+Record the current software and settings revisions, service account, data location, active services and remaining model allowance. Keep the current checkout and business adapters intact. Review the [repository](https://github.com/ferdinandobons/company-agents) changes, especially database migrations. Get the chosen revision in a new directory. Use a separate, empty, private `COMPANY_AGENT_HOME` to run `./companyagents` there. Expect `first_setup` and a passing example. Keep the new installation offline from customers.
+
+### 2. Make a backup and test the update
+
+Agree on downtime with the owner. Stop customer and admin services, model and adapter processes, scheduled imports and all other writers. Check the supervisor. The `--stopped` flag confirms you did this. It cannot stop services itself.
+
+If a service uses socket activation, stop its socket unit before the service. A stopped service may leave a Unix socket behind. The backup tool refuses to copy or connect to sockets. Have the host operator confirm the exact socket has no listener and no service can restart. Then have the operator move only that stale socket out of the data directory. Leave an unknown or active socket in place and investigate.
+
+**Protect the backup like live data.** It contains the private databases of **all workspaces**, including requests, admin credentials and any saved customer details. An optional `deepseek.key` is copied in plain text. Use an encrypted volume and a trusted parent directory owned by the service account with mode `0700`, outside Git, the web root and live data. Back up the application code, service configuration, adapters, external credentials and business systems separately.
+
+Run these commands from the reviewed new installation. Replace both example paths. Use the actual live data location for the backup, even if the old launcher did not support maintenance. Use a fresh backup name each time. Omit `-w`.
+
+```sh
+export COMPANY_AGENT_HOME=/var/lib/company-agents
+copy=/srv/private-backups/before-update
+./companyagents maintenance backup "$copy" --stopped
+./companyagents maintenance check "$copy"
+```
+
+- `backed_up` means the tool copied the workspace databases and optional key files, checked SQLite integrity and saved a checksum manifest. It leaves out the temporary dashboard port. It stops on database locks, unexpected files, journals, links or unsafe permissions. Inspect any failure with the operator. Never discard a journal to make a backup pass.
+- `checked` means the reviewed software opened a disposable copy, applied database migrations there, checked the required tables and columns, and ran local `verify` for businesses with enabled tools. The backup and live databases keep their original versions. Compare the workspace IDs and revisions. Check the reported database versions. For a disabled business expect `none_enabled`. Checksums detect changed contents. Only use trusted backups.
+- Neither step tests live APIs, model answers, owner sign-in or public access. If either step fails, keep the old installation and investigate. If writers resume, repeat both steps with a fresh backup before switching.
+
+### 3. Switch with approval
+
+Confirm the final backup and the recovery plan with the owner. Point the reviewed services at the new code and the **original** data location. Start just one installation. Follow the [server guide](server.md#reuse-the-public-settings), test sign-in and verify discovery and a customer read from outside. Recheck approved adapter and model behavior. Review pending proposals. If `review REQUEST` reports `outdated`, run `retest REQUEST --version N` and ask the owner to approve the new review. Keep the backup under the owner's retention policy.
+
+When upgrading from an earlier launcher, regenerate services, client commands and scripts to use `./companyagents`. Rerun `handoff` with the original project and location to review a `refresh_launcher` change. If someone edited the project note, review it with them.
+
+### Recover if needed
+
+Stop all writers again. Preserve any data recorded after the backup. With approval, recover into a **new** private location using the same backup path and a fresh destination.
+
+```sh
+./companyagents maintenance recover "$copy" /srv/private-backups/recovered --stopped
+```
+
+`recovered` means a separate copy passed checksum and database integrity checks. This command leaves the live installation untouched and keeps the original database version. Use matching code and set `COMPANY_AGENT_HOME` to the recovered location for isolated tests. Review any later orders, unresolved actions, messages, customer deletions, credentials and model usage before reopening. Ask the business system for the outcome of an uncertain order instead of submitting it again. Rebuild service and adapter paths as needed. Never run two live copies.
+
+See [development and removal](development.md) for additional tests and files.

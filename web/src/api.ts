@@ -26,6 +26,7 @@ type Common = {
 };
 export type Pair = { key: string; value: string };
 export type Question = { key: string; label: string; example: string };
+type CustomerAccess = "guest" | "verified_contact" | "signed_in";
 export type Capability = Common &
   (
     | { kind: "answer"; answer: string }
@@ -35,8 +36,9 @@ export type Capability = Common &
         kind: "connected";
         connector: string;
         mode: "read" | "action";
+        access?: CustomerAccess;
         build: string;
-        fields: (Question & { format: string; choices: string[] })[];
+        fields: (Question & { format: string; choices: string[]; aliases?: Record<string, string> })[];
         outputs: string[];
       }
     | { kind: "feed"; feed: string; label: string; example_key: string }
@@ -60,6 +62,8 @@ export type Tool = {
   title: string;
   description: string;
   readOnly: boolean;
+  connected?: "read" | "action";
+  access?: CustomerAccess;
   inputSchema: object;
 };
 export type Details = Snapshot & {

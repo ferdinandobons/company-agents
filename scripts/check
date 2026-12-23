@@ -38,6 +38,7 @@ def main() -> None:
         }
         env.update(
             COMPANY_AGENT_HOME=str(Path(folder).resolve()),
+            PYTHON=str(PYTHON),
             PYTHONDONTWRITEBYTECODE="1",
             OTEL_SDK_DISABLED="true",
             NODE_PATH=str(ROOT / "web/node_modules"),
@@ -70,6 +71,7 @@ def main() -> None:
             sources = [
                 "company_runtime",
                 "runtime_tests",
+                "scripts/check_a2a.py",
                 "scripts/clean_install.py",
                 "scripts/check",
                 "examples/staff_queue.py",

@@ -42,10 +42,47 @@ Verify the result and prepare my project for future changes.
 
 **Enter passwords and keys privately. Never paste them into chat.**
 
+<details>
+<summary>Install manually and try a local example</summary>
+
+Use a terminal on macOS, Linux or WSL. Start in an empty folder. If you already have this project, open it and run `./companyagents` to resume.
+
+```sh
+git clone https://github.com/ferdinandobons/company-agents.git
+cd company-agents
+./companyagents
+```
+
+The launcher sets up Python and the required packages. If you do not have Git, follow the [ZIP instructions](SETUP.md#start-with-an-empty-computer). On a clean installation, look for `first_setup` and a passing example.
+
+**Try a fictional business.** This example needs no AI key, dashboard, DNS change or external service.
+
+```sh
+./companyagents setup examples/company.json
+```
+
+Use the `request` and `version` printed by setup in place of `REQUEST` and `N`. Review the proposed answers and inputs. Only approve the version you reviewed. If setup says `unchanged`, skip the review and approval commands.
+
+```sh
+./companyagents -w studio-example review REQUEST
+./companyagents -w studio-example decide REQUEST approve --version N
+./companyagents -w studio-example readiness
+./companyagents -w studio-example gateway --port 0 --expose opening_hours
+```
+
+Open the printed `guide` address on that computer. It shows the website instructions, the Agent Card and the fields for this service. Press Ctrl+C to stop the local server. The example stays in its own workspace.
+
+**Set up your business.** On the intended server, make a private copy of [the setup file](examples/company.json) outside this folder. Change the name, exact website domain and services. Before saving, [check how the website is hosted](docs/hosting.md#choose-the-website-address). Keep the same domain if you can route requests. If the site only serves files, include the approved subdomain in `runtime_host` now. Use `./companyagents templates` for options. For a new business run `./companyagents setup PATH` with the path to your copy. Repeat the review with the returned workspace, request and version. For an existing business, follow [the change guide](docs/maintenance.md) instead. Keep keys out of this file.
+
+Follow [business connections](SETUP.md#3-business-connections), [model choices](SETUP.md#4-model-and-cost) and [optional sign-in](SETUP.md#6-private-admin-access). Run `./companyagents -w ID hosting --expose TOOL` for a plan. The [website guide](docs/hosting.md#prepare-a-website-change) explains HTTPS, discovery and the checks to run after publishing. A local test leaves your public site unchanged.
+
+</details>
+
 ## What do I need?
 
 - **For a test**, your coding agent can download the [public repository](https://github.com/ferdinandobons/company-agents) without a GitHub account. You can use macOS, Linux or Windows with the Windows Subsystem for Linux (WSL).
 - **For customers to reach you**, use an always-on server at your business or in the cloud. Your coding agent uses your [existing deployment access](docs/server.md#what-runs-where) to set it up and connect your website. Your current business software can stay where it runs.
+- **For customers’ AI agents to find you**, keep your website and domain. Publish a small description of your services and a [link for AI assistants](docs/hosting.md#prepare-a-website-change). Compatible agents can contact you without a separate installation for each business. Some agents still need help finding the site.
 - **For questions in everyday language**, you can run an AI model on your server or pay to use DeepSeek. Requests that already include the right fields can work without a model.
 
 ## What can my company agent do?
@@ -53,6 +90,7 @@ Verify the result and prepare my project for future changes.
 - Answer questions using details you approve, like opening hours and locations.
 - Check a stock list you choose to share. You decide how long the information stays valid.
 - Ask for missing details and update a request when a customer changes their mind. Each [conversation](docs/conversations.md) keeps its own draft.
+- Let a customer save a request or remember a choice for next time. You decide [which services need a login](docs/adapter.md#customer-access) and what can be saved.
 - Collect requests for quotes, rentals or appointments. Your team decides whether to accept.
 - [Connect your existing systems](docs/connections.md) for live answers or actions. Your coding agent builds the connection in your business project. It can reuse the same connection for several services without changing Company Agents.
 

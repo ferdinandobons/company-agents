@@ -6,6 +6,7 @@ import asyncio
 import os
 import tempfile
 import uuid
+from itertools import batched
 from pathlib import Path
 
 from mcp import Client, StdioServerParameters
@@ -14,7 +15,7 @@ from starlette.testclient import TestClient
 from . import onboarding, preparation, runtime
 from .exchange import Exposure
 from .gateway import Endpoint, build
-from .models import Connected, Decision, Feed, Intake, Json, Problem, Snapshot
+from .models import Capability, Connected, Decision, Feed, Intake, Json, Problem, Snapshot
 from .protocols import AGENT, CARD, MANIFEST, SEND, a2a
 from .storage import HOME, STATE, private_dir
 from .store import Store, latest, source_version
@@ -53,10 +54,14 @@ async def check_stdio(store: Store, current: Snapshot) -> list[str]:
             "PATH": os.environ.get("PATH", os.defpath),
         },
     )
+    # Customer identity is carried by the authenticated HTTP channel only.
+    guest_tools = [
+        cap
+        for cap in current.config.capabilities
+        if not isinstance(cap, Connected) or cap.access == "guest"
+    ]
     expected = sorted(
-        row["name"]
-        for row in runtime.tools(current.config.capabilities)
-        if row.get("connected") != "action"
+        row["name"] for row in runtime.tools(guest_tools) if row.get("connected") != "action"
     )
     async with asyncio.timeout(45), Client(params, read_timeout_seconds=15) as client:
         listing = await client.list_tools()
@@ -96,7 +101,19 @@ def check_http(store: Store, current: Snapshot) -> tuple[list[str], list[str]]:
     api = Endpoint(store, scope, current.config.business, base)
     checked: list[str] = []
     confirmed: list[str] = []
-    with TestClient(build(api), base_url=base, client=("127.0.0.1", 11234)) as session:
+    # Each intake needs four POSTs. Give each batch a fresh in-process gateway
+    # and keep the full discovery catalog and receipt ledger across batches.
+    for batch in batched(scope.tools(current.config), 24, strict=False):
+        _check_batch(api, batch, checked, confirmed)
+    expect(sum(r["channel"] == "A2A" for r in store.inbox()) == len(confirmed), "A2A receipt count")
+    return checked, confirmed
+
+
+def _check_batch(
+    api: Endpoint, batch: tuple[Capability, ...], checked: list[str], confirmed: list[str]
+) -> None:
+    store = api.store
+    with TestClient(build(api), base_url=api.origin, client=("127.0.0.1", 11234)) as session:
 
         def send(part: Json, context: str | None = None, *, retry: bool = False) -> Json:
             message: Json = {
@@ -121,7 +138,7 @@ def check_http(store: Store, current: Snapshot) -> tuple[list[str], list[str]]:
             expect(session.get(path).status_code == 200, path)
         listed = {row["id"] for row in session.get(CARD).json()["skills"]}
         expect(listed == {item["name"] for item in api.catalog()}, "Agent Card")
-        for cap in scope.tools(current.config):
+        for cap in batch:
             if cap.id not in listed:
                 continue
             example = runtime.example(cap)
@@ -151,8 +168,6 @@ def check_http(store: Store, current: Snapshot) -> tuple[list[str], list[str]]:
             else:
                 expect(result["status"] == "answered", "A2A " + cap.id)
             checked.append(cap.id)
-    expect(sum(r["channel"] == "A2A" for r in store.inbox()) == len(confirmed), "A2A receipt count")
-    return checked, confirmed
 
 
 def check_drafts(store: Store, current: Snapshot) -> list[str]:
@@ -162,6 +177,8 @@ def check_drafts(store: Store, current: Snapshot) -> list[str]:
         if not cap.enabled or not isinstance(cap, (Intake, Connected)) or len(cap.fields) < 2:
             continue
         if isinstance(cap, Intake) and cap.paused:
+            continue
+        if isinstance(cap, Connected) and cap.access != "guest":
             continue
         scope = Exposure.select(current, [cap.id], True, actions=True)
 
@@ -265,6 +282,11 @@ def verify(source: Store | None) -> Json:
             "mcp_stdio": available,
             "connected_schema_only": [
                 c.id for c in current.config.capabilities if c.enabled and isinstance(c, Connected)
+            ],
+            "requires_customer_access": [
+                c.id
+                for c in current.config.capabilities
+                if c.enabled and isinstance(c, Connected) and c.access != "guest"
             ],
             "a2a_examples": tested,
             "isolated_drafts": drafts,

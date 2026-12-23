@@ -18,6 +18,28 @@ import { Editor } from "./editor";
 import { TestPanel } from "./test-panel";
 
 type Filter = "All" | "Enabled" | "Drafts";
+
+function enableNotice(cap: Capability) {
+  if (cap.kind === "connected") {
+    const identity =
+      cap.access === "verified_contact"
+        ? "Your business must verify the customer’s contact details through A2A."
+        : cap.access === "signed_in"
+          ? "Customers must sign in with your business and use A2A."
+          : "";
+    if (cap.mode === "action") {
+      return [
+        identity,
+        "Customers must confirm before this tool changes records. Website access requires separate approval.",
+      ]
+        .filter(Boolean)
+        .join(" ");
+    }
+    if (identity) return identity;
+  }
+  return "Connected apps on this computer can use this tool.";
+}
+
 type Props = {
   actions: Actions;
   selection: string;
@@ -84,9 +106,7 @@ export function Capabilities({ actions, selection, select, add, setAdd, initialD
     setAction({
       title: (enabled ? "Enable " : "Disable ") + cap.name + "?",
       message: enabled
-        ? cap.kind === "connected" && cap.mode === "action"
-          ? "The tool can change business records after customer confirmation. Publishing it also requires a separate server setting."
-          : "Connected apps on this computer can use this tool."
+        ? enableNotice(cap)
         : cap.kind === "intake"
           ? "New requests stop. Staff keep the history, but customers cannot read replies until you enable this capability again."
           : "Stops new calls.",

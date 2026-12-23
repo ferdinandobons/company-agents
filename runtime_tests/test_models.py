@@ -71,6 +71,17 @@ class ModelFlow(unittest.TestCase):
             send.assert_not_called()
         self.assertEqual(agent.status()["remaining"], 1)
 
+    def test_session_change_before_inference_costs_no_attempt(self):
+        agent = language.Agent(self.store, providers.Local("other", 11434), limit=1, service=True)
+        form = language.RouteOnly(
+            question=QUESTION, expected_provider="local", expected_model="reviewed"
+        )
+        with patch.object(providers.Local, "_request") as send, self.assertRaises(Problem) as failure:
+            agent.ask(form)
+        send.assert_not_called()
+        self.assertEqual(failure.exception.status, 409)
+        self.assertEqual(agent.status()["remaining"], 1)
+
     def test_service_allowance_survives_restarts_and_counts_failed_requests(self):
         q = language.Question(question=QUESTION, confirm_paid=True, expected_provider="deepseek")
 
@@ -277,6 +288,7 @@ class ModelFlow(unittest.TestCase):
             {"tool": "opening_hours", "inputs": {}},
             {"tool": "leave_message", "inputs": {"message": "invented"}},
             {**SELECTION, "approved": True},
+            {**SELECTION, "continue_draft": True},
             {"confirm": "OK-EXAMPLE"},
             {"tool": "leave_message", "inputs": {"message": QUESTION, "request_id": "other"}},
         ):

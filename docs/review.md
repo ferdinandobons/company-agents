@@ -18,9 +18,18 @@ The acceptance test for a new owner is simple. Open a clean copy, describe the b
 ## Setup and ongoing changes
 
 - **Starting with no tools.** The [launcher](../companyagents) can prepare Python and locked packages on supported systems. The [first request](../PROMPT.txt) is readable before installation. Your coding agent can [download the public project](../SETUP.md#start-with-an-empty-computer) without a GitHub account.
-- **Returning to the right business.** [The handoff](../company_runtime/handoff.py) offers a reviewed note for Codex or Claude Code. The [clean installation test](../scripts/clean_install.py) changes hours in the same workspace and checks the previous answer before approval.
+- **Returning to the right business.** [The handoff](../company_runtime/handoff.py) offers a reviewed note for Codex, Claude Code or Gemini CLI. The [clean installation test](../scripts/clean_install.py) changes hours in the same workspace and checks the previous answer before approval.
 - **Data freshness.** A repeat refresh can change approved values from the same export. A stale list stops answering. [Data tests](../runtime_tests/test_data.py) also cover a retry to a separate private staff queue. Real upstream data quality and downstream delivery need validation at each business.
 - **Server reliability.** [Installation tests](../runtime_tests/test_installation.py) check the launcher's checksum failure, owner setup, generated services, reuse of approved public settings and preservation of existing project rules. [Customer tests](../runtime_tests/test_gateway.py) cover quick restarts, structured reads during model outages and provider mismatches. Verify the actual proxy and restart policy at deployment.
+
+## What the tests cover
+
+- [Installation](../runtime_tests/test_installation.py) and [readiness](../runtime_tests/test_readiness.py) distinguish local checks, optional business probes, model checks and a public site check. A skipped check is still unverified.
+- [Discovery](../runtime_tests/test_discovery.py) and [catalog checks](../runtime_tests/test_agent_catalog.py) cover a shared domain, a separate gateway, additional agents and preserving unrelated resources. Static markup alone cannot predict client behavior.
+- [A2A](../runtime_tests/test_a2a_binding.py), [Poppy](../runtime_tests/test_poppy_lifecycle.py) and [browser checks](../web/check.mjs) cover a request, consent, retries and different access paths. Check the [implemented protocol limits](protocols.md) before choosing a client.
+- [Customer access](../runtime_tests/test_customer_access.py) and [memory](../runtime_tests/test_customer_memory.py) cover separate customers, changed permissions, saved requests and expired offers. Verify the customer’s actual identity provider and authorization rules separately.
+- [Field checks](../runtime_tests/test_field_text.py) cover names, quantities and dates in English and Italian. [Conversation tests](evaluation.md) let you check the actual model separately with fictional requests.
+- [Backups and recovery](../runtime_tests/test_maintenance.py) check a separate restore destination. Practice recovery with the business and protect the backup.
 
 ## What still needs a pilot
 

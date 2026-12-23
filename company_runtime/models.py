@@ -25,6 +25,9 @@ MAX_BYTES = 2_000_000
 SLUG = r"^[a-z][a-z0-9_]{0,39}$"
 KEY = r"^[a-z0-9][a-z0-9-]{0,39}$"
 PRIVATE = planner.SENSITIVE
+PRIVATE_REFERENCE = re.compile(
+    r"(?i)(?:draft_[a-f0-9]{48}|(?:op|req)_[a-f0-9]{40}|cnv_[a-f0-9]{48}|OK-[a-f0-9]{16})"
+)
 
 
 class Problem(ValueError):
@@ -79,7 +82,7 @@ AnswerText = TypeAdapter(Content)
 FieldValue = TypeAdapter(Description)
 
 
-def parse(raw: bytes) -> Json:
+def json_value(raw: bytes) -> Any:
     """Bound document size and depth. Do not silently drop duplicate fields."""
     if len(raw) > MAX_BYTES:
         raise Problem("Use a JSON file smaller than 2 MB.", 413)
@@ -89,12 +92,17 @@ def parse(raw: bytes) -> Json:
             object_pairs_hook=planner.unique_keys,
             parse_constant=reject_constant,
         )
-        if not isinstance(data, dict):
-            raise ValueError
         json.dumps(data, ensure_ascii=False, allow_nan=False).encode("utf-8")
         return data
     except (ValueError, RecursionError, UnicodeError):
         raise Problem("Use a UTF-8 JSON object with unique fields and finite numbers.") from None
+
+
+def parse(raw: bytes) -> Json:
+    data = json_value(raw)
+    if not isinstance(data, dict):
+        raise Problem("Use a UTF-8 JSON object with unique fields and finite numbers.")
+    return data
 
 
 def reject_constant(_: str) -> None:
@@ -232,6 +240,18 @@ class FeedData(Model):
 class ConnectedField(Question):
     format: Literal["text", "quantity", "date", "time"] = "text"
     choices: list[Short] = Field(default_factory=list, max_length=32)
+    aliases: dict[Short, Short] = Field(default_factory=dict, max_length=48, exclude_if=lambda v: not v)
+
+    @model_validator(mode="before")
+    @classmethod
+    def distinct_aliases(cls, raw: Any) -> Any:
+        # Reject duplicates before validation can strip whitespace from a key.
+        aliases = raw.get("aliases") if isinstance(raw, dict) else None
+        if isinstance(aliases, dict) and any(
+            not isinstance(key, str) or key != " ".join(key.split()) for key in aliases
+        ):
+            raise ValueError("Use single spaces between words in an alias.")
+        return raw
 
     @model_validator(mode="after")
     def valid_choices(self) -> Self:
@@ -239,7 +259,27 @@ class ConnectedField(Question):
             self.example not in self.choices or len(self.choices) != len(set(self.choices))
         ):
             raise ValueError("Choose distinct values and use one of them as the example.")
+        if self.aliases:
+            if self.format != "text" or not set(self.aliases.values()) <= set(self.choices):
+                raise ValueError("Map each alias to an exact choice on a text field.")
+            names = [*self.choices, *self.aliases]
+            if len({" ".join(n.casefold().split()) for n in names}) != len(names) or any(
+                PRIVATE_REFERENCE.search(name) for name in names
+            ):
+                raise ValueError("Use distinct public choices and aliases, without private codes.")
         return self
+
+
+Access = Literal["guest", "verified_contact", "signed_in"]
+
+
+class MemoryPolicy(Model):
+    """Only fields named by the business may leave the current tool or conversation."""
+
+    carry_from: dict[Handle, dict[Handle, Handle]] = Field(default_factory=dict, max_length=8)
+    request_hours: int = Field(default=0, ge=0, le=720)
+    request_fields: list[Handle] = Field(default_factory=list, max_length=16)
+    preferences: list[Handle] = Field(default_factory=list, max_length=8)
 
 
 class Connected(BaseCapability):
@@ -251,6 +291,8 @@ class Connected(BaseCapability):
     mode: Literal["read", "action"]
     fields: list[ConnectedField] = Field(max_length=16)
     outputs: list[Handle] = Field(max_length=24)
+    access: Access = "guest"
+    memory: MemoryPolicy = Field(default_factory=MemoryPolicy)
 
     @model_validator(mode="after")
     def contract(self) -> Self:
@@ -261,7 +303,41 @@ class Connected(BaseCapability):
             raise ValueError("Use distinct public output identifiers. Keep internal references private.")
         if self.mode == "action" and (not self.fields or not self.outputs):
             raise ValueError("An action requires inputs and public terms for the customer to approve.")
+        fields = {f.key: f for f in self.fields}
+        policy = self.memory
+        if bool(policy.request_hours) != bool(policy.request_fields):
+            raise ValueError("Choose both the request fields and the number of hours to keep them.")
+        for keys in (policy.request_fields, policy.preferences):
+            if len(keys) != len(set(keys)) or not set(keys) <= fields.keys():
+                raise ValueError("Choose distinct memory fields from this tool's inputs.")
+        if policy.preferences and (
+            self.access != "signed_in" or any(not fields[k].choices for k in policy.preferences)
+        ):
+            raise ValueError("Preferences require signed-in customers and fields with fixed choices.")
+        for source, mapping in policy.carry_from.items():
+            if source == self.id or not mapping or not mapping.keys() <= fields.keys():
+                raise ValueError("Map inputs from another tool to named fields on this tool.")
         return self
+
+    def check_sources(self, operations: dict[str, Connected]) -> None:
+        targets = {field.key: field for field in self.fields}
+        for name, mapping in self.memory.carry_from.items():
+            other = operations.get(name)
+            if not other or other.access != self.access or other.connector != self.connector:
+                raise ValueError("Carry fields only between tools with the same adapter and access.")
+            sources = {f.key: f for f in other.fields}
+            for dest, key in mapping.items():
+                origin = sources.get(key)
+                target = targets[dest]
+                if (
+                    not origin
+                    or origin.format != target.format
+                    or (
+                        target.choices
+                        and (not origin.choices or not set(origin.choices) <= set(target.choices))
+                    )
+                ):
+                    raise ValueError("Choose compatible source fields, formats and choices.")
 
 
 Capability = Annotated[Answer | Lookup | Intake | Feed | Connected, Field(discriminator="kind")]

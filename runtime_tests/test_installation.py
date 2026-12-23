@@ -32,6 +32,10 @@ from company_runtime.store import Store
 BASE = {"domain": "studio.example", "name": "Example Studio", "runtime_host": "agent.studio.example"}
 
 
+def bundle_contents(directory: Path) -> dict[Path, bytes]:
+    return {f.relative_to(directory): f.read_bytes() for f in directory.rglob("*") if f.is_file()}
+
+
 class Installation(unittest.TestCase):
     def test_owner_prompt_and_everyday_guide_match_the_installed_steps(self):
         setup = (HOME / "SETUP.md").read_text()
@@ -77,8 +81,9 @@ class Installation(unittest.TestCase):
             request["request"],
             preparation.Review(action="approve", version=request["version"]),
         )
-        self.project = self.root / "Client project"
-        self.project.mkdir(mode=0o700)
+        project = tempfile.TemporaryDirectory(prefix="Client project ")
+        self.addCleanup(project.cleanup)
+        self.project = Path(project.name).resolve()
 
     def test_guide_shows_progress_without_exposing_owner_or_marking_public(self):
         outline = guidance.guide(None)
@@ -147,7 +152,9 @@ class Installation(unittest.TestCase):
 
     def test_instructions_are_reviewed_scoped_and_repeatable(self):
         with chdir(self.store.folder):
-            relative = handoff(self.store, "codex", project=Path("..") / self.project.name)
+            relative = handoff(
+                self.store, "codex", project=self.project.relative_to(self.store.folder, walk_up=True)
+            )
         self.assertEqual(
             relative["review_id"], handoff(self.store, "codex", project=self.project)["review_id"]
         )
@@ -257,6 +264,42 @@ class Installation(unittest.TestCase):
         with patch.object(language, "endpoint", return_value=self.store.folder / "model.sock"):
             return services.generate(self.store, hosting.plan(self.store, args), args)
 
+    def test_static_site_only_gets_public_discovery_documents(self):
+        result = self.bundle("--poppy", "--poppy-client", "https://assistant.example/client")
+        directory = self.root / "plan"
+        documents = bundle_contents(directory / "website")
+        self.assertCountEqual(
+            result["static_files"],
+            [
+                f"website/.well-known/{name}.json"
+                for name in ("agent-card", "poppy", "ai-catalog", "ard")
+            ],
+        )
+        self.assertCountEqual(["website/" + str(path) for path in documents], result["static_files"])
+        for path, body in documents.items():
+            self.assertEqual(json.loads(body), result["discovery"]["primary_files"]["/" + str(path)])
+            for private in (b"assistant.example/client", b"selection.json", b"leave_message"):
+                self.assertNotIn(private, body)
+        self.assertEqual(
+            documents[Path(".well-known/ai-catalog.json")], documents[Path(".well-known/ard.json")]
+        )
+        self.assertEqual(
+            json.loads(documents[Path(".well-known/poppy.json")])["organization"]["domain"],
+            "studio.example",
+        )
+        # A previous export is never trusted as input to a new one.
+        original = documents[Path(".well-known/agent-card.json")]
+        (directory / "website/.well-known/agent-card.json").write_text("stale")
+        self.reuse("plan", "--bundle", str(self.root / "next"))
+        self.assertEqual((self.root / "next/website/.well-known/agent-card.json").read_bytes(), original)
+
+    def test_website_export_uses_only_fixed_paths(self):
+        with self.assertRaises(Problem):
+            services._website_files({"discovery": {"primary_files": {"/../selection.json": {}}}})
+        result = self.bundle("--agent-path", "sales")
+        self.assertEqual(result["static_files"], [])
+        self.assertFalse((self.root / "plan/website").exists())
+
     def test_default_bundle_has_one_public_reader_and_no_admin_or_credential(self):
         result = self.bundle()
         self.assertFalse(result["published"])
@@ -302,12 +345,23 @@ class Installation(unittest.TestCase):
         with patch.object(language, "endpoint", return_value=self.store.folder / "model.sock"):
             return services.generate(self.store, plan, flags)
 
+    def test_reuse_keeps_new_service_files_outside_old_website(self):
+        self.bundle()
+        original = self.root / "plan"
+        alias = self.root / "public"
+        alias.symlink_to(original / "website", target_is_directory=True)
+        before = bundle_contents(original)
+        for parent in (original, original / "website", alias, alias / ".well-known"):
+            with self.subTest(path=parent), self.assertRaisesRegex(Problem, "outside"):
+                self.reuse("plan", "--bundle", str(parent / "next"))
+        self.assertEqual(bundle_contents(original), before)
+
     def test_reuse_keeps_public_scope_when_other_tools_are_added(self):
         self.bundle("--poppy", "--poppy-client", "https://assistant.example/client", "--port", "9224")
         previous = self.root / "plan"
         initial = self.reuse()
         self.assertEqual(initial["reused_revision"], 2)
-        first_files = {f.name: f.read_bytes() for f in previous.iterdir()}
+        first_files = bundle_contents(previous)
         changes = onboarding.setup(
             self.store,
             onboarding.Setup.model_validate(
@@ -337,7 +391,7 @@ class Installation(unittest.TestCase):
         self.assertEqual(settings["selection"], initial["selection_record"]["selection"])
         self.assertEqual(settings["selection"]["port"], 9224)
         self.assertEqual(settings["selection"]["poppy_client"], ["https://assistant.example/client"])
-        self.assertEqual(first_files, {f.name: f.read_bytes() for f in previous.iterdir()})
+        self.assertEqual(first_files, bundle_contents(previous))
         self.assertNotIn("West entrance", (new / "selection.json").read_text())
 
     def test_reuse_never_merges_overrides_or_accepts_a_changed_business_or_file(self):
@@ -382,7 +436,7 @@ class Installation(unittest.TestCase):
         )
         self.assertIn("admin.studio.example.nginx", result["files"])
         self.assertIn("company-studio-admin.service", result["files"])
-        self.assertNotIn(secret, "".join(p.read_text() for p in (self.root / "plan").iterdir()))
+        self.assertNotIn(secret.encode(), b"".join(bundle_contents(self.root / "plan").values()))
         local = (self.root / "plan/company-studio-model.service").read_text()
         self.assertIn('"--model" "local/one"', local)
         self.assertNotIn("LoadCredential", local)

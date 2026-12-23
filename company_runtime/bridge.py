@@ -36,7 +36,7 @@ def server(store: Store, *, with_model: bool = False) -> Server[Any]:
                 ),
             )
             for item in rows
-            if item.get("connected") != "action"
+            if item.get("connected") != "action" and item.get("access", "guest") == "guest"
         ]
         if with_model and language.connected(store):
             available.append(
@@ -70,6 +70,8 @@ def server(store: Store, *, with_model: bool = False) -> Server[Any]:
                     (c for c in snapshot.config.capabilities if c.id == params.name and c.enabled), None
                 )
                 if isinstance(cap, Connected):
+                    if cap.access != "guest":
+                        return failure("Use a customer conversation with business verification.")
                     if cap.mode != "read":
                         return failure(
                             "Use a customer conversation to review and confirm business actions."

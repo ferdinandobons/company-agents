@@ -201,7 +201,9 @@ class Adapters(unittest.TestCase):
         other = self.project.parent / "another"
         init = self.cli("connector", "init", "another", str(other))
         self.assertEqual(init["project"], str(other))
-        self.assertEqual({x.name for x in other.iterdir()}, {"company_adapter.py", "adapter.md"})
+        self.assertEqual(
+            {x.name for x in other.iterdir()}, {"company_adapter.py", "adapter.md", "starter.py"}
+        )
         self.assertEqual(self.cli("connector", "address", "another")["socket"], init["socket"])
         self.assertNotEqual(init["socket"], str(self.path))
         self.assertEqual(self.cli("connector", "address", "press")["socket"], str(self.path))
@@ -372,7 +374,7 @@ os.execv(sys.executable,[sys.executable,"-B","adapter.py","--socket",sys.argv[2]
         self.assertEqual(answer("Print 2", {"copies": "2", "color": "Green"})["inputs"], {"copies": "2"})
         self.assertEqual(
             answer("Print three blue labels", {"copies": "three", "color": "blue"})["inputs"],
-            {"color": "Blue"},
+            PRINT,
         )
         self.assertEqual(answer("3 blue", {"copies": "3", "color": "Blue"})["inputs"], PRINT)
         self.send(inputs={"copies": "3", "color": "blue"}, code=400)

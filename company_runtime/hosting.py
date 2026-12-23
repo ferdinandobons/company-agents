@@ -12,11 +12,12 @@ from typing import Literal
 
 from pydantic import Field
 
-from . import owner
+from . import customer_access, owner
+from .discovery import ARD, CATALOG, INDEX, Routes, validate_clients
 from .exchange import Exposure
-from .identity import BadSession, https_url
+from .gateway import Endpoint
 from .models import MAX_BYTES, Handle, Json, LocalModel, Model, Problem, Snapshot, parse
-from .protocols import AGENT, BASE, CARD, MANIFEST, SEND
+from .protocols import BASE, CARD, MANIFEST
 from .store import Store
 
 
@@ -24,6 +25,9 @@ class Selection(Model):
     """Only these choices travel to the next revision. Never load a command from a bundle."""
 
     expose: list[Handle] = Field(default_factory=list)
+    agent_path: str | None = None
+    list_agent: list[str] = Field(default_factory=list)
+    example_query: list[str] = Field(default_factory=list, max_length=85)
     accept_requests: bool = False
     allow_actions: bool = False
     questions: Literal["off", "local", "deepseek"] = "off"
@@ -110,16 +114,6 @@ def select(snapshot: Snapshot, args: Namespace) -> tuple[Selection, int | None]:
     return saved.selection, saved.revision
 
 
-def validate_clients(signed: bool, clients: list[str]) -> None:
-    if clients and not signed:
-        raise Problem("Use --poppy to enable signed clients.")
-    for issuer in clients:
-        try:
-            https_url(issuer)
-        except (BadSession, ValueError):
-            raise Problem("Choose an HTTPS client identity document.") from None
-
-
 def plan(store: Store, flags: Namespace) -> Json:
     snapshot = store.read()
     args, reused = select(snapshot, flags)
@@ -129,14 +123,23 @@ def plan(store: Store, flags: Namespace) -> Json:
     if args.port == args.admin_port or not all(1 <= n <= 65535 for n in (args.port, args.admin_port)):
         raise Problem("Choose separate ports from 1 to 65535 for the customer and admin services.")
     validate_clients(args.poppy, args.poppy_client)
+    paths = Routes(args.agent_path, tuple(args.list_agent), tuple(args.example_query))
+    paths.check_options(signed=args.poppy, admin=args.include_admin)
     scope = Exposure.select(
         snapshot, args.expose, args.accept_requests, args.questions, args.allow_actions
     )
+    customer_access.check_gateway(scope.tools(snapshot.config), proxy=True, signed=args.poppy)
     tools = scope.catalog(snapshot.config)
     prefix = ["./companyagents", "-w", store.key]
     cmd = [*prefix, "gateway", "--proxy", "--port", str(args.port), "--revision", str(snapshot.revision)]
     for name in sorted(scope.allowed):
         cmd.extend(["--expose", name])
+    if args.agent_path:
+        cmd.extend(["--agent-path", args.agent_path])
+    for role in args.list_agent:
+        cmd.extend(["--list-agent", role])
+    for query in args.example_query:
+        cmd.append("--example-query=" + query)
     if args.allow_actions:
         cmd.append("--allow-actions")
     if args.accept_requests:
@@ -147,15 +150,45 @@ def plan(store: Store, flags: Namespace) -> Json:
         cmd.append("--poppy")
     for issuer in args.poppy_client:
         cmd.extend(["--poppy-client", issuer])
-    paths = [CARD, MANIFEST]
-    routes = {domain: list(paths)}
-    routes.setdefault(agent, list(paths)).extend(
-        [AGENT, AGENT + "/", SEND, AGENT + "/tools", AGENT + "/webmcp.js", AGENT + "/guide.css"]
-    )
+    origin = "https://" + agent
+    guide = origin + paths.guide
+    routes = {agent: paths.public()}
+    primary_files: Json = {}
+    publisher = "https://" + domain
+    catalog: Json = {}
+    addresses = {
+        "agent_card": origin + paths.card,
+        "guide": guide,
+        "customer_messages": origin + paths.send,
+        "json_rpc": origin + paths.rpc,
+    }
+    commands = {"customer": shlex.join(cmd)}
+    if not args.agent_path:
+        routes[admin] = ["/*"]
+        addresses.update(
+            agent_card="https://" + domain + CARD,
+            manifest="https://" + domain + MANIFEST,
+            optional_admin="https://" + admin,
+        )
+        addresses.update(ard=publisher + ARD, ai_catalog=publisher + CATALOG)
+        catalog = paths.catalog(domain, origin, addresses["agent_card"], business.name, tools)
+        commands["optional_admin"] = shlex.join(
+            [*prefix, "admin", "serve", "--proxy", "--port", str(args.admin_port)]
+        )
+        if domain != agent:
+            # A static website can publish these discovery documents without a proxy.
+            routes[domain] = [CARD, MANIFEST]
+            endpoint = Endpoint(store, scope, business, origin, True, args.poppy, routes=paths)
+            primary_files = {
+                CARD: endpoint.card(tools),
+                MANIFEST: endpoint.manifest(domain),
+                ARD: catalog,
+                CATALOG: catalog,
+            }
+        routes[domain].extend(INDEX)
     if args.poppy:
         routes[agent].extend([BASE, BASE + "/*"])
-    routes[admin] = ["/*"]
-    guide = "https://" + agent + AGENT
+        addresses["signed_poppy_manifest"] = origin + MANIFEST
     return {
         "workspace": store.key,
         "revision": snapshot.revision,
@@ -167,6 +200,9 @@ def plan(store: Store, flags: Namespace) -> Json:
             {
                 "id": t["name"],
                 "fields": t["inputSchema"]["required"],
+                "access": "original_action"
+                if t["name"] == "operation_status"
+                else t.get("access", "guest"),
                 "effect": "read"
                 if t["readOnly"]
                 else (
@@ -180,14 +216,23 @@ def plan(store: Store, flags: Namespace) -> Json:
         "questions": args.questions,
         "paid_questions": args.questions == "deepseek",
         "signed_poppy": args.poppy,
-        "addresses": {
-            "agent_card": "https://" + domain + CARD,
-            "manifest": "https://" + domain + MANIFEST,
-            "guide": guide,
-            "customer_messages": "https://" + agent + SEND,
-            "optional_admin": "https://" + admin,
+        "addresses": addresses,
+        "website_link": f'<a href="{guide}">For AI assistants</a>',
+        "discovery": {
+            "placement": "With approval, add html_head inside the shared site head and website_link to the footer. Keep existing links."
+            if not args.agent_path
+            else "Link this department from the main agent with --list-agent "
+            + args.agent_path
+            + ". Use these links only on matching department pages.",
+            "html_head": paths.head(publisher, addresses["agent_card"]),
+            "http_link": paths.link_header(publisher, addresses["agent_card"]),
+            "catalog": catalog,
+            "hosting": "same_domain" if agent == domain else "subdomain",
+            "tools": guide + "/tools",
+            "primary_files": primary_files,
+            "listed_agents": paths.links(origin),
+            "agent_path": args.agent_path,
         },
-        "website_link": f'<a href="{guide}">For customers’ AI agents</a>',
         "https_routes": {
             host: {
                 "paths": group,
@@ -196,14 +241,9 @@ def plan(store: Store, flags: Namespace) -> Json:
             }
             for host, group in routes.items()
         },
-        "after_approval": {
-            "customer": shlex.join(cmd),
-            "optional_admin": shlex.join(
-                [*prefix, "admin", "serve", "--proxy", "--port", str(args.admin_port)]
-            ),
-        },
+        "after_approval": commands,
         "admin_owner_set": owner.plan(store)["owner_set"],
-        "note": "Keep existing website routes. Use a separate HTTPS host for admin access. Review the customer fields and model costs before publishing. Restart with the reviewed revision after settings change.",
+        "note": "Keep existing website routes and discovery entries. Use a distinct port per workspace. Include each Nginx snippet separately on a shared host. Review all public examples, tools and model costs before publishing.",
     }
 
 

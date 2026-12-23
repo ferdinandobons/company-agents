@@ -16,6 +16,7 @@ import company_agent as planner
 
 from .catalog import field_format
 from .models import (
+    PRIVATE_REFERENCE,
     Answer,
     Capability,
     Connected,
@@ -110,6 +111,26 @@ def tools(capabilities: list[Capability]) -> list[Json]:
                 continue
             description += " Saves a request in the local staff inbox. It makes no commitment."
         action = isinstance(item, Connected) and item.mode == "action"
+        policy: Json = {}
+        if isinstance(item, Connected):
+            policy["access"] = item.access
+            if item.access != "guest":
+                description += (
+                    " Requires "
+                    + (
+                        "a verified contact"
+                        if item.access == "verified_contact"
+                        else "a signed-in customer"
+                    )
+                    + " via A2A."
+                )
+            if item.memory.request_hours:
+                policy["requestMemory"] = {
+                    "hours": item.memory.request_hours,
+                    "fields": item.memory.request_fields,
+                }
+            if item.memory.preferences:
+                policy["customerPreferences"] = item.memory.preferences
         if action:
             description += " Get terms first. Only the customer can authorize the separate confirmation."
         result.append(
@@ -120,6 +141,7 @@ def tools(capabilities: list[Capability]) -> list[Json]:
                 "inputSchema": schema(item),
                 "readOnly": not isinstance(item, Intake) and not action,
                 **({"connected": item.mode} if isinstance(item, Connected) else {}),
+                **policy,
             }
         )
     if intake:
@@ -158,9 +180,12 @@ def check_format(label: str, kind: str, value: str) -> None:
 
 def field_value(value: object) -> str:
     try:
-        return FieldValue.validate_python(value, strict=True)
+        clean = FieldValue.validate_python(value, strict=True)
     except ValidationError:
         raise Problem("Fill each field with one short line. Leave out credentials.") from None
+    if PRIVATE_REFERENCE.search(clean):
+        raise Problem("Use private references only with the matching status or memory command.")
+    return clean
 
 
 def connected_inputs(cap: Connected, fields: Json, *, suggested: bool = False) -> Json:

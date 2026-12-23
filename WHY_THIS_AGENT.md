@@ -53,14 +53,14 @@ With Company Agents, you run the service on your own server. You decide what to 
 
 MCP stands for Model Context Protocol. It lets an AI agent use a tool, such as a booking system. If your customers can already get what they need through that tool, keep it.
 
-Company Agents includes the steps for handling a request. It checks for missing details, asks for confirmation, saves the request for staff and lets the customer’s AI agent check for a reply.
+Company Agents checks for missing details and lets customers change a request before they approve it. A customer’s AI agent can send it to staff or complete an approved action in your existing system. It can then check the result.
 
 <details>
 <summary>How agents connect and when setup is needed</summary>
 
 Some apps, like [Claude Code](https://code.claude.com/docs/en/mcp), let you add an MCP server in advance. Other apps can handle the connection. [ChatGPT's restaurant beta](https://developers.openai.com/plugins/guides/restaurant-reservation-conversion-spec) uses partner listings and MCP servers. [Shopify](https://shopify.dev/docs/agents/get-started/build-a-cart) shows how to find a store's MCP server through its website.
 
-Depending on what it supports, the customer’s AI agent can contact your company agent in three ways.
+A compatible customer’s AI agent can follow a small link on your website, look up your Agent Card or find your services in a [public catalog](docs/hosting.md#publish-the-public-documents). It can contact your company agent in three ways.
 
 - [A2A](https://a2a-protocol.org/latest/topics/agent-discovery/) sends a message directly.
 - [WebMCP](https://developer.chrome.com/docs/ai/webmcp) uses a compatible browser.

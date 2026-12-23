@@ -4,38 +4,44 @@ from __future__ import annotations
 
 import re
 
-from . import runtime
+from . import field_text, runtime
 from .catalog import field_format
-from .models import Connected, ConnectedField, Intake, Json
+from .models import Config, Connected, ConnectedField, Intake, Json, Problem
 
 DraftTool = Connected | Intake
 RESET = {"discard draft", "start over", "annulla bozza", "ricomincia"}
 
-# These are complete replies to an unambiguous quantity question, not substitutions
-# inside names, dates, prices or longer sentences.
-QUANTITIES = {
-    word: str(i)
-    for i, words in enumerate(
-        (
-            "one uno una",
-            "two due",
-            "three tre",
-            "four quattro",
-            "five cinque",
-            "six sei",
-            "seven sette",
-            "eight otto",
-            "nine nove",
-            "ten dieci",
-        ),
-        1,
-    )
-    for word in words.split()
-}
 SHORT_COUNT = re.compile(
     r"(?:(?:make it|just|only|actually|allora|solo|invece|facciamo)[ ,]+)*"
     r"([1-9][0-9]{0,8}|[a-z]+)(?:[ ,]+(?:please|instead|only|thanks|solo|sola|grazie|per favore))*"
 )
+
+
+_REFERENCE = re.compile(
+    r"\b(?:same|those|these|that|them|as before|previous|stess[aoei]|quell[aeoi]|quei|"
+    r"quest[aeoi]|precedent[ei]|come prima)\b",
+    re.I,
+)
+
+
+def refers_back(target: Connected, text: str, supplied: Json) -> bool:
+    """Only reuse fields for a clear follow-up. Unexplained words may be a missed edit."""
+    grounded, rest = field_text.extract(target, text, supplied)
+    if grounded != supplied or not _REFERENCE.search(rest) or field_text.unclaimed_option(target, rest):
+        return False
+    remaining = _REFERENCE.sub(" ", rest.casefold())
+    return not re.sub(
+        r"\b(?:what|how|much|would|do|does|are|can|could|i|you|get|give|me|a|the|price|quote|cost|"
+        r"for|in|at|please|thanks|quanto|costano|costa|prezzo|preventivo|per|a|mi|fai|puoi|"
+        r"fare|un preventivo|un prezzo|gli|le|lo|la|il|vorrei|grazie)\b|[\s,.!?]",
+        "",
+        remaining,
+    )
+
+
+def _quantity(text: str) -> str:
+    word = text.casefold()
+    return "1" if word in ("un", "una") else field_text.QUANTITIES.get(word, text)
 
 
 def hint(cap: DraftTool, prior: Json) -> list[str]:
@@ -46,19 +52,27 @@ def short_answer(cap: DraftTool, prior: Json, text: str) -> Json | list[str] | N
     """Return one validated edit, field names to clarify, or None for a new question."""
     word = text.casefold().rstrip(".! ").strip()
     count = SHORT_COUNT.fullmatch(word)
-    number = count[1] if count else ""
-    number = QUANTITIES.get(number, number)
+    number = _quantity(count[1]) if count else ""
     candidates: Json = {}
     for f in cap.fields:
         kind = f.format if isinstance(f, ConnectedField) else field_format(cap.id, f.key)
         field = re.fullmatch(rf"(?:{re.escape(f.key)}|{re.escape(f.label)})\s*[:=]\s*(.+)", text, re.I)
         if field:
-            candidates[f.key] = field[1].strip()
-        elif isinstance(f, ConnectedField) and f.choices:
-            if any(option.casefold() == word for option in f.choices):
-                candidates[f.key] = word
+            value = field[1].strip()
+            if isinstance(f, ConnectedField) and f.choices and kind == "text":
+                value = field_text.choice(f, value) or value
+            elif kind == "quantity":
+                value = _quantity(value)
+            elif kind == "date":
+                value = field_text.calendar_text(value)
+            candidates[f.key] = value
+        elif isinstance(f, ConnectedField) and f.choices and kind == "text":
+            if selected := field_text.choice(f, word):
+                candidates[f.key] = selected
         elif kind in runtime.FORMATS:
             value = number if kind == "quantity" else word
+            if kind == "date":
+                value = field_text.calendar_text(re.sub(r"^(?:on|il)\s+", "", word))
             if re.fullmatch(runtime.FORMATS[kind][0], value):
                 candidates[f.key] = value
     if len(candidates) > 1:
@@ -78,26 +92,33 @@ def short_answer(cap: DraftTool, prior: Json, text: str) -> Json | list[str] | N
     return clean or list(candidates)
 
 
-def covers_reply(text: str, values: Json) -> bool:
+def covers_reply(cap: DraftTool, text: str, values: Json, prior: Json) -> bool:
     """Reject partial model interpretations of edits before inheriting any old fields.
 
     Every value must come from this turn and every other word must be harmless
     connective text. A missed new product, date, alternative or negation starts
     a fresh draft instead of silently recycling terms.
     """
-    if not values:
+    if not values or field_text.negated(text):
         return False
-    rest = text.casefold()
-    for value in sorted(values.values(), key=len, reverse=True):
-        pattern = r"(?<![\w-])" + re.escape(value.casefold()) + r"(?![\w-])"
-        rest, matches = re.subn(pattern, " ", rest)
-        if matches != 1:
-            return False
+    # A correction can repeat an already selected option. Only exact options
+    # and approved aliases may serve as context, never arbitrary saved text.
+    options = {
+        f.key: prior[f.key]
+        for f in cap.fields
+        if isinstance(f, ConnectedField) and f.format == "text" and f.choices and f.key in prior
+    }
+    grounded, rest = field_text.extract(cap, text, {**options, **values})
+    if field_text.unclaimed_option(cap, rest) or not values.items() <= grounded.items():
+        return False
     return not re.sub(
-        r"\b(?:from|to|through|until|and|in|at|please|thanks|instead|only|for|make it|just|"
-        r"da|dal|a|al|il|e|per|grazie|solo|invece|allora)\b|[\s,.!]",
+        r"\b(?:from|to|through|until|and|in|at|please|thanks|instead|only|for|make it|just|inclusive|"
+        r"i(?: would|'d) like to|pick (?:it|them) up|pickup|collect|"
+        r"da|dal|a|al|e|per|grazie|solo|invece|allora|inclus[ie]|rettifico|il preventivo|il|"
+        r"mi serv(?:e|ono)|lascia(?:mo)? invariat[ei] (?:le date|la sede)(?: e (?:la sede|le date))?)\b|"
+        r"\b(?:dall|all)['’](?=\s)|(?<=\s)[–-](?=\s)|[\s,.!]",
         "",
-        rest,
+        rest.casefold(),
     )
 
 
@@ -111,3 +132,55 @@ def extend(draft: Json, choice: Json) -> Json:
     ):
         return {**choice, "inputs": {**draft["inputs"], **choice["inputs"]}}
     return choice
+
+
+def structured(config: Config, allowed: frozenset[str], draft: Json, choice: Json) -> Json:
+    merged = extend(draft, choice)
+    if merged is choice:
+        return carry(config, allowed, draft, choice)
+    # A rejected correction must never quietly reinstate the old value.
+    cap = config.find(draft["tool"], enabled=True)
+    if isinstance(cap, Connected):
+        names = {field.key for field in cap.fields}
+        for key, value in choice["inputs"].items():
+            if key not in names or not isinstance(value, str):
+                raise Problem("Use only the requested fields with string values.")
+            try:
+                runtime.connected_inputs(cap, {key: value})
+            except Problem:
+                merged["inputs"].pop(key)
+    return merged
+
+
+def carry(
+    config: Config, allowed: frozenset[str], draft: Json, choice: Json, *, text: str | None = None
+) -> Json:
+    """Translate only reviewed fields. Never reuse an offer, a receipt or a confirmation."""
+    origin, name = draft.get("tool"), choice.get("tool")
+    supplied = choice.get("inputs", {})
+    if (
+        not origin
+        or not isinstance(name, str)
+        or name == origin
+        or name not in allowed
+        or origin not in allowed
+        or not isinstance(supplied, dict)
+        or set(choice) - {"tool", "inputs"}
+    ):
+        return choice
+    target = config.find(name, enabled=True)
+    previous = config.find(origin, enabled=True)
+    if (
+        not isinstance(target, Connected)
+        or not isinstance(previous, Connected)
+        or target.connector != previous.connector
+        or target.build != previous.build
+        or target.access != previous.access
+    ):
+        return choice
+    mapping = target.memory.carry_from.get(origin)
+    if not mapping or (text is not None and not refers_back(target, text, supplied)):
+        return choice
+    known = draft["inputs"]
+    fields = {dest: known[key] for dest, key in mapping.items() if key in known}
+    return {"tool": name, "inputs": runtime.connected_inputs(target, {**fields, **supplied})}

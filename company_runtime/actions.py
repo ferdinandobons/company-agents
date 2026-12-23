@@ -11,6 +11,7 @@ from dataclasses import dataclass
 
 from . import connectors
 from .connector_sdk import encode
+from .customer_access import Customer, credentials
 from .models import Config, Connected, Json, Problem
 from .store import Store
 
@@ -48,18 +49,18 @@ class Job:
             "text": f"The outcome is not known yet. Do not send the action again. Check operation_status with {self.reference}.",
         }
 
-    def execute(self, store: Store) -> Json:
+    def execute(self, store: Store, customer: Customer | None = None) -> Json:
         ids = {"operation_id": self.operation_id, "offer_id": self.offer_id}
         if self.inputs is not None:
             try:
                 connectors.checked(store, self.cap)
-                connectors.call(store, self.cap, "commit", inputs=self.inputs, **ids)
+                connectors.call(store, self.cap, "commit", inputs=self.inputs, customer=customer, **ids)
             except (ValueError, OSError):
                 # Submission may have succeeded. The only safe next step is to read.
                 pass
         try:
             connectors.checked(store, self.cap)
-            reply = connectors.call(store, self.cap, "status", **ids)
+            reply = connectors.call(store, self.cap, "status", customer=customer, **ids)
         except (ValueError, OSError):
             return self.pending()
         if any(reply.get(k) != v for k, v in ids.items()):
@@ -71,7 +72,12 @@ class Job:
 
 
 def lookup(
-    db: sqlite3.Connection, config: Config, allowed: frozenset[str], inputs: Json, jobs: list[Job]
+    db: sqlite3.Connection,
+    config: Config,
+    allowed: frozenset[str],
+    inputs: Json,
+    jobs: list[Job],
+    customer: Customer | None = None,
 ) -> Json:
     ref = inputs.get("reference")
     if set(inputs) != {"reference"} or not isinstance(ref, str) or not REFERENCE.fullmatch(ref):
@@ -80,6 +86,7 @@ def lookup(
     if (
         not row
         or row["tool"] not in allowed
+        or row["customer"] != (customer.key if customer else None)
         or (row["outcome"] and row["created"] <= int(time.time()) - RETENTION)
     ):
         raise Problem("This operation is unavailable.", 404)
@@ -91,21 +98,29 @@ def lookup(
         or row["build"] != cap.build
     ):
         raise Problem("This operation is unavailable. Check with the business.", 404)
-    if row["outcome"]:
+    credentials(cap, customer)
+    if row["outcome"] and not customer:
         return dict(json.loads(row["outcome"]))
     job = Job(cap, ref, row["operation_id"], row["offer"], json.loads(row["terms"]))
     jobs.append(job)
     return job.pending()
 
 
-def claim(db: sqlite3.Connection, cap: Connected, check: Json, jobs: list[Job]) -> Json:
+def claim(
+    db: sqlite3.Connection,
+    cap: Connected,
+    check: Json,
+    jobs: list[Job],
+    customer: Customer | None = None,
+) -> Json:
+    credentials(cap, customer)
     now = int(time.time())
     if db.execute("SELECT COUNT(*) FROM operations").fetchone()[0] >= 10000:
         raise Problem("The action queue is full. Contact the business.", 503)
     ref = "op_" + secrets.token_hex(20)
     job = Job(cap, ref, check["id"], check["offer_id"], check["values"], check["inputs"])
     db.execute(
-        "INSERT INTO operations VALUES (?,?,?,?,?,?,?,?,NULL)",
+        "INSERT INTO operations VALUES (?,?,?,?,?,?,?,?,NULL,?)",
         (
             ref,
             job.operation_id,
@@ -115,6 +130,7 @@ def claim(db: sqlite3.Connection, cap: Connected, check: Json, jobs: list[Job]) 
             job.offer_id,
             json.dumps(job.terms),
             now,
+            customer.key if customer else None,
         ),
     )
     check["reference"] = ref
@@ -123,11 +139,15 @@ def claim(db: sqlite3.Connection, cap: Connected, check: Json, jobs: list[Job]) 
 
 
 def save(db: sqlite3.Connection, job: Job, outcome: Json) -> Json:
+    if job.cap.access != "guest" and outcome["status"] == "verifying":
+        return job.pending()
     if outcome["status"] in {"confirmed", "declined"}:
         db.execute(
             "UPDATE operations SET outcome=? WHERE reference=? AND outcome IS NULL",
             (json.dumps(outcome), job.reference),
         )
+    if job.cap.access != "guest":
+        return outcome
     row = db.execute("SELECT outcome FROM operations WHERE reference=?", (job.reference,)).fetchone()
     if row and row["outcome"]:
         return dict(json.loads(row["outcome"]))

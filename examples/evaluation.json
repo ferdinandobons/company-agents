@@ -1,0 +1,27 @@
+{
+  "tools": ["opening_hours", "request_rental"],
+  "cases": [
+    {
+      "language": "en",
+      "turns": [
+        {"text": "What are your opening hours?", "tool": "opening_hours"}
+      ]
+    },
+    {
+      "language": "it",
+      "turns": [
+        {"text": "Vorrei fare un noleggio.", "tool": "request_rental", "missing": ["item", "quantity", "start_date", "end_date"]},
+        {"text": "Due", "tool": "request_rental", "inputs": {"quantity": "2"}},
+        {"text": "Allora uno solo", "tool": "request_rental", "inputs": {"quantity": "1"}},
+        {"text": "2027-05-04", "tool": "request_rental", "inputs": {"quantity": "1"}, "clarify": true, "missing": ["start_date", "end_date"]},
+        {"text": "start_date: 2027-05-04", "tool": "request_rental", "inputs": {"quantity": "1", "start_date": "2027-05-04"}}
+      ]
+    },
+    {
+      "language": "en",
+      "turns": [
+        {"text": "Can I buy a plane ticket?", "tool": null}
+      ]
+    }
+  ]
+}

@@ -1,9 +1,109 @@
 import { useState } from "react";
-import { Box, Cable, ChevronDown, CircleCheck, FileJson, Fingerprint, Plus, Trash2 } from "lucide-react";
-import { api, when, type Actions, type Source } from "./api";
+import {
+  Box,
+  Cable,
+  ChevronDown,
+  CircleCheck,
+  FileJson,
+  Fingerprint,
+  Globe2,
+  Plus,
+  Trash2,
+} from "lucide-react";
+import { api, when, type Actions, type Business, type Source, type Tool } from "./api";
 import { Alert, Confirm, Field, Header, JsonView, Modal, Snippet, type Confirmation } from "./ui";
 
 const kinds = { mcp: "MCP tools", openapi: "OpenAPI 3", views: "Database views" };
+
+export function safeForPrompt(...fields: string[]) {
+  const privateValue =
+    /https?:\/\/|\b(?:sk-[\w.-]{12,}|(?:akia|asia)[a-z0-9]{16}|bearer\s+|password\s*[:=]|api[_-]?key\s*[:=])|-----BEGIN [\w ]*PRIVATE KEY/i;
+  return fields.every((field) => !privateValue.test(field));
+}
+
+// Drafts are local previews. The server validates both hosts again when saved.
+export function websiteAddresses({ domain, runtime_host }: Business) {
+  const host = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:[a-z]{2,63}|xn--[a-z0-9-]+)$/;
+  if (
+    !safeForPrompt(domain, runtime_host) ||
+    domain.length > 253 ||
+    runtime_host.length > 253 ||
+    /\.(local|localhost|internal|onion)$/.test(domain) ||
+    !host.test(domain) ||
+    !host.test(runtime_host) ||
+    (runtime_host !== domain && !runtime_host.endsWith("." + domain)) ||
+    runtime_host === "admin." + domain
+  )
+    return null;
+  return {
+    guide: `https://${runtime_host}/agent`,
+    card: `https://${domain}/.well-known/agent-card.json`,
+  };
+}
+
+export function WebsiteAddresses({ business }: { business: Business }) {
+  const routes = websiteAddresses(business);
+  if (!routes) return <small>Enter your public website and agent host to preview the addresses.</small>;
+  return (
+    <div className="routes">
+      <strong>
+        <Globe2 size={15} />
+        Proposed addresses
+      </strong>
+      <small>Customer guide</small>
+      <code>{routes.guide}</code>
+      <small>Agent Card (A2A)</small>
+      <code>{routes.card}</code>
+    </div>
+  );
+}
+
+function WebsiteAccess({ actions: a }: { actions: Actions }) {
+  const { workspace, config, tools } = a.details;
+  const routes = websiteAddresses(config.business);
+  const command = `./companyagents -w ${workspace}`;
+  return (
+    <section className="panel pad stack">
+      <h2>Website access</h2>
+      <p>Help customers’ AI agents find your business. This preview leaves your website unchanged.</p>
+      <WebsiteAddresses business={config.business} />
+      {routes && safeForPrompt(workspace) && tools.length > 0 ? (
+        <>
+          <p>
+            Ask your coding agent to add a visible <strong>For AI assistants</strong> link to your website
+            footer.
+          </p>
+          <Snippet
+            primary
+            label="Copy request for coding agent"
+            code={`Read AGENTS.md. Run ${command} readiness locally.
+Plan HTTPS with ${command} hosting --expose ID. Repeat --expose only for tools I select.
+Add --accept-requests only for approved staff requests and --allow-actions only for approved business actions.
+Show me the access rules, actions, costs and Agent Card at ${routes.card}.
+Propose a visible footer link on ${config.business.domain} using this HTML.
+<a href="${routes.guide}">For AI assistants</a>
+
+Wait for my approval before making changes, spending money or publishing.
+After deployment, run ${command} readiness --check-site BUNDLE with the reviewed hosting directory. Check the footer link and report any untested steps.`}
+          />
+        </>
+      ) : (
+        <p className="hint">Check your settings and enable a capability to plan website access.</p>
+      )}
+    </section>
+  );
+}
+
+function toolLabel(tool: Tool) {
+  const effect = tool.readOnly
+    ? "Read only"
+    : tool.connected === "action"
+      ? "Action after confirmation"
+      : "Staff review";
+  if (tool.access === "verified_contact") return effect + " · Verified contact";
+  if (tool.access === "signed_in") return effect + " · Signed-in customer";
+  return tool.access === "guest" ? effect + " · Guest" : effect;
+}
 
 function Inventory({ source }: { source: Source }) {
   return (
@@ -139,38 +239,7 @@ export function Connections({ actions: a }: { actions: Actions }) {
       </Header>
       <div className="page-grid">
         <div className="stack">
-          <section className="panel pad stack">
-            <h2>Customer access</h2>
-            <p>
-              Help the customer’s AI agent find your company agent on your website. Start with a local check.
-            </p>
-            {d.tools.length ? (
-              <>
-                <Snippet code={"./companyagents -w " + d.workspace + " verify"} />
-                <details className="json">
-                  <summary>
-                    Prepare website access <ChevronDown size={16} />
-                  </summary>
-                  <p>
-                    Give your coding agent this request. It will show what each tool can do before you
-                    publish.
-                  </p>
-                  <Snippet
-                    code={
-                      "Read AGENTS.md. Use ./companyagents -w " +
-                      d.workspace +
-                      " hosting to plan HTTPS access for " +
-                      config.business.runtime_host +
-                      ". Review the published fields and staff inbox permissions with me. Wait for approval before any changes."
-                    }
-                    label="Copy request"
-                  />
-                </details>
-              </>
-            ) : (
-              <p className="hint">Enable your first capability to check the connection.</p>
-            )}
-          </section>
+          <WebsiteAccess actions={a} />
           <section className="panel pad stack">
             <div className="row">
               <span className="glyph">
@@ -203,7 +272,8 @@ export function Connections({ actions: a }: { actions: Actions }) {
             </details>
             <p className="hint">
               <Fingerprint size={16} />
-              The client can call every enabled tool.
+              Local MCP supports guest lookups and staff requests. Use A2A for connected actions or verified
+              access.
             </p>
           </section>
           <section className="panel pad stack">
@@ -304,7 +374,7 @@ export function Connections({ actions: a }: { actions: Actions }) {
                 <CircleCheck size={16} />
                 <span>
                   <strong>{t.title}</strong>
-                  <small>{t.readOnly ? "Read only" : "Staff review"}</small>
+                  <small>{toolLabel(t)}</small>
                 </span>
                 <ChevronDown size={15} />
               </summary>

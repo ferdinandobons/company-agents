@@ -11,15 +11,36 @@ Start with a customer question. Identify the authoritative system with the peopl
 | Hours, locations or contact details | A reviewed answer, with time zone or service area | Use a public list if different branches change independently |
 | Public catalogue | A small lookup or a reviewed [CSV, JSON or SQLite export](operations.md#connect-a-public-list) | Connect the producer if updates are frequent |
 | Public stock by product code | An approved key set, a short freshness limit and a read-only export | Use the authoritative stock service for reservations. A stock answer cannot hold an item |
-| Quote, booking or rental request | Collect the minimum fields for a staff reply | Connect a private staff queue if the team already uses one |
+| A request your team needs to review | Collect the minimum fields for a staff reply | Connect a private staff queue if the team already uses one |
+| A customer wants to place an order | Use the business's quote, order and receipt operations | Allow guest orders with payment at pickup only if the business already permits that workflow |
 | Live answer or low-risk action | [Connect only the approved operations](adapter.md) | The business system must enforce its own rules, permissions and duplicate protection |
-| Payments or personal account data | Keep them off the anonymous gateway | Require verified customer authorization and an appropriate private flow |
+| An account-specific answer | Choose a [protected tool](adapter.md#customer-access) and check the existing business login | Limit both the account and each record it may access |
+| Payment or identity verification | Keep these in the business's own secure flow | Pass only its short-lived customer credential through the supported HTTPS headers |
 
 For each selected service give the owner one recommendation and its main trade-off. Name the source owner, fields, access required, maximum delay, failure behavior, test, rollback and maintenance cost. Distinguish an installed adapter, an export, a staff handoff and a proposal. If only metadata exists, use [the inventory commands](operations.md#inventory-an-existing-system) to plan. Reading an API description cannot establish that the API works.
 
+## Try a connection before touching the backend
+
+Your coding agent runs these commands from the installed project. Replace `ID` with the workspace and choose a **new folder inside the business project**. Leave the product files unchanged.
+
+```sh
+./companyagents -w ID connector init press /srv/business/press
+python3 /srv/business/press/starter.py
+```
+
+The starter uses a fictional print shop. It checks stock, gets a price without changing stock, delivers the same order twice and checks that only one order exists. All records disappear on exit. The sample has no server and cannot accept a customer request. Passing this check proves only that the example works.
+
+Use the example to agree on the real flow with the owner.
+
+1. **Who can do what?** Choose [Customer Access](adapter.md#customer-access) for each tool. A shop can accept a `guest` order with payment at pickup, require a `verified_contact` to change it and use `signed_in` for account history. The business verifies the customer and grants access to the specific record. A confirmation alone cannot establish identity.
+2. **What should carry over?** The example [memory settings](adapter.md#memory-settings) let Company Agents pass the chosen color from the stock check to the order tool. Customers could save just the color and quantity for 24 hours. Test these settings separately in Company Agents. Omit them unless the owner wants that behavior. Always get current terms before a new confirmation.
+3. **Which record proves success?** Find the backend's order ID and status lookup. If it only receives a message for staff, tell the customer their request is waiting for review. If the backend lacks a required operation, explain the gap and get approval before changing it.
+
+Write `adapter.py` next to the generated `company_adapter.py`. Use the [adapter guide](adapter.md) to define approved operations and map inputs and outputs. Replace the sample logic with calls to the test backend. Start with a guest read. Inspect and probe it, then test a full order in the test system. For protected tools, connect `authorize` to the business's identity service and test its grants through A2A over HTTPS. Setup probes have no customer identity.
+
 ## Build the smallest connection
 
-One [private adapter](adapter.md) can provide several tools. For example, an owner could allow a stock check but keep price changes and supplier costs private. Enforce that boundary in the business system as well. If the owner excludes a service, do not inspect or test it with the adapter.
+One [private adapter](adapter.md) can provide several tools. For example, an owner could allow a stock check but keep price changes and supplier costs private. Enforce that boundary in the business system as well. Leave excluded operations out of the adapter catalog and its credentials. `connector inspect` reads every definition in that catalog, even if you propose just one.
 
 **Existing API.** Prefer an existing, supported business operation. In the approved business project create a separate adapter with a fixed destination, request timeouts, an explicit field mapping and the least access needed. Reuse an existing service identity or have the owner create a scoped one privately. Use a test environment or a local test double first. Avoid recording request bodies, secrets and private identifiers. Return only the approved public fields.
 

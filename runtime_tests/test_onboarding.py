@@ -58,7 +58,9 @@ class SetupFlow(unittest.TestCase):
         self.assertEqual(draft["status"], "preview")
         self.assertFalse(draft["published"])
         self.assertEqual(draft["conversation_url"], "https://company.example/agent/message:send")
-        self.assertEqual(draft["discovery_url"], "https://company.example/.well-known/poppy.json")
+        self.assertEqual(draft["discovery_url"], "https://company.example/.well-known/ard.json")
+        self.assertIn("poppy_manifest_url", draft)
+        self.assertIn("assistant_guide_url", draft)
         missing = self.prepare(
             {
                 **BUSINESS,

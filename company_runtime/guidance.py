@@ -14,17 +14,16 @@ STAGES: list[Json] = json.loads(Path(__file__).with_name("stages.json").read_tex
 
 def installation() -> Json:
     assets = Path(__file__).parent / "static"
-    if not all(
-        (assets / name).is_file()
-        for name in ("index.html", "app.js", "styles.css", "guide.css", "webmcp.js", "inter.woff2")
-    ):
-        raise Problem("Restore the missing packaged assets from the same project revision.")
-    return {"status": "installed", "dashboard": "optional"}
+    if not all((assets / name).is_file() for name in ("guide.css", "webmcp.js")):
+        raise Problem("Restore the customer guide assets from the same project revision.")
+    dashboard = ("index.html", "app.js", "styles.css", "inter.woff2")
+    available = all((assets / name).is_file() for name in dashboard)
+    return {"status": "installed", "dashboard": "optional" if available else "assets_missing"}
 
 
 def start(workspace: str | None) -> Json:
     """Choose one next step. A new install tests a temporary business before collecting details."""
-    installation()
+    installed = installation()
     if not workspace:
         entries = workspaces()
         if not entries:
@@ -33,6 +32,7 @@ def start(workspace: str | None) -> Json:
             check = verify(None)
             return {
                 "mode": "first_setup",
+                "installation": installed,
                 "status": "ready",
                 "example": check["status"],
                 "business_created": False,
@@ -43,6 +43,7 @@ def start(workspace: str | None) -> Json:
         if len(entries) > 1:
             return {
                 "mode": "choose_business",
+                "installation": installed,
                 "workspaces": [{"workspace": x["workspace"], "domain": x["domain"]} for x in entries],
                 "next": "./companyagents -w ID",
                 "instruction": "Match the business and exact domain. Ask if the choice is unclear.",
@@ -57,6 +58,7 @@ def start(workspace: str | None) -> Json:
     managing = state["status"] == "enabled_locally"
     return {
         "mode": "manage" if managing else "resume",
+        "installation": installed,
         **state,
         "admin_account": owner.plan(store)["owner_set"],
         "model_process": language.connected(store),
@@ -105,6 +107,7 @@ def guide(store: Store | None, phase: int | None = None) -> Json:
                 p: model_access.used(store, remote=p == "deepseek") for p in ("local", "deepseek")
             },
             "local_action": status["next"],
+            "verification": status["verification"],
         }
         local = response["observed"]
         if phase in (None, 3, 4, 5, 8):

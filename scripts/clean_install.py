@@ -14,25 +14,16 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def check_external_project(root: Path, env: dict[str, str]) -> None:
+def check_external_project(root: Path, env: dict[str, str], sources: list[Path]) -> None:
     """An installed product can remain read-only while a coding agent configures a business."""
     # The test owns a new data folder and adapter project, both outside this installation.
     sample = root / "test_adapters.py"
     shutil.copy2(ROOT / "runtime_tests" / sample.name, sample)
-    sources = [
-        root,
-        root / "companyagents",
-        root / "company_agent.py",
-        root / "requirements.lock",
-        sample,
-    ]
-    for folder in (root / "company_runtime", root / "docs"):
-        sources.extend((folder, *folder.rglob("*")))
-    modes = {path: path.stat().st_mode & 0o777 for path in sources}
+    modes = {path: path.stat().st_mode & 0o777 for path in [*sources, sample]}
 
     def fingerprint():
         return {
-            p.relative_to(root): hashlib.sha256(p.read_bytes()).digest() for p in sources if p.is_file()
+            p.relative_to(root): hashlib.sha256(p.read_bytes()).digest() for p in modes if p.is_file()
         }
 
     before = fingerprint()
@@ -66,7 +57,10 @@ def check_external_project(root: Path, env: dict[str, str]) -> None:
 
 
 def main():
-    with tempfile.TemporaryDirectory(prefix="Company Agents ") as folder:
+    with (
+        tempfile.TemporaryDirectory(prefix="Company Agents ") as folder,
+        tempfile.TemporaryDirectory(prefix="Existing business ") as client,
+    ):
         root = Path(folder).resolve()
         for name in (
             "companyagents",
@@ -77,6 +71,8 @@ def main():
             "requirements.in",
             "AGENTS.md",
             "CLAUDE.md",
+            "GEMINI.md",
+            "SECURITY.md",
             "SETUP.md",
             "README.md",
             "LICENSE",
@@ -106,6 +102,8 @@ def main():
                 output = root / path.relative_to(ROOT)
                 output.parent.mkdir(exist_ok=True, parents=True)
                 shutil.copy2(path, output)
+        # Record the entire source distribution before installation adds environments and private data.
+        sources = [root, *root.rglob("*")]
         env = {
             k: v
             for k, v in os.environ.items()
@@ -176,6 +174,10 @@ def main():
         assert key == "studio-example" and pending["status"] == "awaiting_review"
         assert pending["mode"] == "resume" and proposal["request"] in pending["next"]
         approve(proposal)
+        ready = w("readiness")
+        assert ready["status"] == "local_only" and ready["services"]["local_check"] == "passed"
+        assert ready["https"]["status"] == ready["model"]["status"] == "not_requested"
+        assert not ready["backend"] and not ready["model"]["session_available"]
         plan = w("context")["conversation_plan"]
         assert plan == w("guide", "--phase", "3")["observed"]["conversation_plan"]
         assert plan["guide"] == "docs/conversations.md" and (root / plan["guide"]).is_file()
@@ -185,8 +187,7 @@ def main():
         assert result["next"] is None and not result["business_inbox_changed"]
         assert run("admin")["owner_set"] is False
         assert w("inbox") == []
-        project = root / "Existing business"
-        project.mkdir(mode=0o700)
+        project = Path(client).resolve()
         instructions = project / "AGENTS.md"
         instructions.write_text("# Existing business\n")
         handoff = ("handoff", "--project", str(project), "--client", "codex")
@@ -268,7 +269,7 @@ def main():
         )
         assert w()["mode"] == "manage"
         print("Imported a second business from an offline plan with no active tools.")
-        check_external_project(root, env)
+        check_external_project(root, env, sources)
 
 
 if __name__ == "__main__":

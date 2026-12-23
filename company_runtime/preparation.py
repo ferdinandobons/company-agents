@@ -213,7 +213,10 @@ def conversation_plan(snapshot: Snapshot) -> Json:
             effect = "quote_then_confirm"
         elif isinstance(cap, Intake):
             effect = "staff_review"
-        services.append({"tool": cap.id, "effect": effect, "fields": fields})
+        service: Json = {"tool": cap.id, "effect": effect, "fields": fields}
+        if isinstance(cap, Connected):
+            service.update(access=cap.access, memory=cap.memory.model_dump(exclude_defaults=True))
+        services.append(service)
         if fields:
             groups.setdefault(tuple(sorted(fields)), []).append(cap.id)
     return {
@@ -317,6 +320,13 @@ def evaluate(db: sqlite3.Connection | None, current: Snapshot, plan: Proposal) -
                 if cap.mode == "action"
                 else f"Reads current information from {cap.connector}."
             ) + " A local example checks fields only. Probe the adapter before activation."
+            effect += " Customer access is " + cap.access.replace("_", " ") + "."
+            if cap.memory.carry_from:
+                effect += " Reuse approved fields from " + ", ".join(cap.memory.carry_from) + "."
+            if cap.memory.request_hours:
+                effect += f" Customers can save {', '.join(cap.memory.request_fields)} for {cap.memory.request_hours} hours."
+            if cap.memory.preferences:
+                effect += " Signed-in customers may remember " + ", ".join(cap.memory.preferences) + "."
         if isinstance(cap, Intake):
             effect += " Includes a private receipt and a status lookup."
         reports.append(

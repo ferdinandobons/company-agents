@@ -57,13 +57,15 @@ Expect `prepared` and `published: false`. Check the workspace, revision, account
 | Business action | `--expose ACTION_ID --allow-actions` | Explicitly name every approved tool. Test the [private adapter](adapter.md) and check what happens if the price changes or the reply is lost. |
 | Local questions | `--questions local --model NAME --model-port 11434 --limit 1000` | Test the installed loopback model separately. The service runs the adapter, not the inference engine |
 | Paid questions | `--questions deepseek --key-source credential --limit 20` | Agree on provider data, public access and spending. Install the encrypted credential below |
-| Signed Poppy sessions | `--poppy` and optionally repeated `--poppy-client URL` | Agree on permitted identity lookups and signed clients. A2A still serves the public selection |
+| Signed Poppy sessions | `--poppy` and optionally repeated `--poppy-client URL` | Choose the main agent with at least one guest service. Agree on identity lookups and signed clients. |
+
+For [protected A2A tools](adapter.md#customer-access), use one trusted verifier per agent. It can cover multiple operations.
 
 The numbers are examples. Model limits are totals **per workspace and provider across service restarts**. Failed attempts also consume the allowance. These limits count requests, not money. Temporary sessions have their own counters. Check `model-status` and `guide` before changing a limit. A limit of 30 after 20 used allows ten more attempts. Confirm increases with the owner. Public questions can spend the shared allowance. Direct tools remain available while inference is offline. Verify actual model access separately.
 
 ## Choose private credential storage
 
-No key is needed for direct tools or a local model. Prefer the host's secret manager. For the generated paid service, the bundle reports the path for [an encrypted systemd credential](https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html#LoadCredentialEncrypted=). Check host support and back up recovery access before relying on host-bound encryption.
+Direct tools and a local model need no model API key. Business systems can still require credentials. Prefer the host's secret manager. For the generated paid service, the bundle reports the path for [an encrypted systemd credential](https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html#LoadCredentialEncrypted=). Check host support and back up recovery access before relying on host-bound encryption.
 
 **The owner does this privately on the intended server**, outside the coding agent and any session recording. A system administrator can prepare the protected directory and confirm the exact destination is new. This example uses a private interactive Bash session with permission to write there, tracing disabled and the [systemd credential utility](https://www.freedesktop.org/software/systemd/man/latest/systemd-creds.html).
 
@@ -80,7 +82,7 @@ If this is unavailable and the owner accepts the risk, use `./companyagents -w s
 
 ## Install after approval
 
-1. Review the unit files, working directory, account, dependencies and absolute paths. On the target run `systemd-analyze verify .company-hosting/*.service`. Fix missing executables, account or unsupported directives. Have a privileged operator install only the reviewed files as root-owned, non-writable service definitions. Check for name conflicts and back up existing definitions first.
+1. Review the unit files, working directory, account, dependencies and absolute paths. For multiple agents, give each workspace a distinct service name, port, private bundle and path. Install the same-host proxy snippets under separate filenames. On the target run `systemd-analyze verify .company-hosting/*.service`. Fix missing executables, account or unsupported directives. Have a privileged operator install only the reviewed files as root-owned, non-writable service definitions. Check for name conflicts and back up existing definitions first.
 2. The following example assumes the two named services were approved. Include the model file only when selected. The customer service requests its generated model dependency. Reload the supervisor after replacing a definition. Restart existing processes so changed definitions take effect.
 
 ```sh
@@ -92,8 +94,8 @@ systemctl is-active company-studio-example-customer.service company-studio-examp
 ```
 
 3. Expect `active` for the chosen services. For a selected model verify its process and an authorized synthetic query. Treat a missing credential or failed model startup as a separate issue even if direct reads work.
-4. Configure the [website routes](hosting.md#prepare-a-website-change) in the correct HTTPS server blocks. Merge only the reviewed Nginx locations. Preserve existing DNS records, unrelated routes and renewal settings. Issue a valid certificate for each new hostname using the owner's preferred method. Protect requests with rate limits, body limits and appropriate log settings. Keep the upstream ports private. Run `nginx -t` and only reload after a successful check and approval.
-5. Verify the existing homepage, `hosting --reuse .company-hosting --check`, `admin check` if included and an external read. Check after a controlled restart. Keep settings, allowlists, service definitions, backup procedures and recovery instructions in the owner's private operations records.
+4. Configure the [website routes](hosting.md#prepare-a-website-change) in the correct HTTPS server blocks. Merge only the reviewed Nginx locations. For a static main site, separately review the four public files under `website/.well-known/`. Never upload the whole bundle. Preserve existing DNS records, unrelated routes and renewal settings. Issue a valid certificate for each new hostname using the owner's preferred method. Protect requests with rate limits, body limits and appropriate log settings. Keep the upstream ports private. Run `nginx -t` and only reload after a successful check and approval.
+5. Verify the existing homepage, `readiness --check-site .company-hosting`, `admin check` if included and an external read. Check the [four public discovery files and site links](hosting.md#publish-the-public-documents). If a static site serves copies, refresh those files after every approved change. Check after a controlled restart. Keep settings, allowlists, service definitions, backup procedures and recovery instructions in the owner's private operations records.
 
 ## Reuse the public settings
 

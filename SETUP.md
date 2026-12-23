@@ -39,7 +39,9 @@ For a different business choose different questions. Separate confirmed facts fr
 
 ## 2. Server and installation
 
-Find the existing host, region, website and business systems. Recommend an always-on server with durable local storage and an unprivileged account. Reuse an existing one when suitable. For a static website or an ephemeral host, propose a small persistent Linux server and a route from the website. Explain the cost, maintenance, access and data location before creating anything. A test on a laptop stays local. A public installation needs HTTPS and permission to change the website's routes.
+Find the existing host, region, website and business systems. Recommend an always-on server with durable local storage and an unprivileged account. Reuse an existing one when suitable. For a static website or an ephemeral host, propose a small persistent Linux server and a route from the website. Explain the cost, maintenance, access and data location before creating anything. A test on a laptop stays local. Public access needs HTTPS.
+
+**Choose the address before you create the workspace.** Check [website access](docs/hosting.md#choose-the-website-address) and existing discovery files. If the site can route requests, use the exact website host as `domain` and omit `runtime_host`. If it can only serve files, agree on a subdomain and include it as `runtime_host` in the first setup. For `studio.example` this could be `agent.studio.example`. Keep `admin.studio.example` for optional sign-in. These settings identify the installation. Do not create a second workspace to change an existing address.
 
 From the project directory on that host run one command. On a server set the [private data location](docs/server.md) first. Use the same user and data location in later sessions.
 
@@ -59,6 +61,8 @@ Run `./companyagents templates` and `./companyagents setup-schema`. For an exist
 - For changing data, follow [the connection guide](docs/connections.md) to create a narrow public export or an adapter to the approved API or database view. Show one successful example, one missing record and one failure.
 - For a live result, [build a private adapter](docs/adapter.md) in the business project. Start with only the approved operations. Use a separate test identity with limited access. Obtain permission before probing the business system. Test failures and retries against a disposable environment. Keep real customer records out of the test.
 - For a staff decision, use an inbox request. Identify who will answer. Call a booking confirmed only after the actual calendar or authorized staff has confirmed it.
+
+For each live service, agree on [who can use it](docs/adapter.md#customer-access). A business can allow a guest to place an order and pay at pickup. For private records use the business's verified contact or account checks. Decide which details can carry into another step. Saving a request or account preferences is optional and needs the customer's permission.
 
 Use the [conversation guide](docs/conversations.md) to name tools by what they do. Ask how a customer might change a request. In an existing workspace, check `conversation_plan` in `context` for tools that take the same fields.
 
@@ -81,13 +85,13 @@ Select the least complex option that serves the business. Your coding agent help
 The same command prepares new services, edits and requests the owner has already saved. It runs tests, stores a proposal and leaves active services unchanged. Supply the owner's approved facts as JSON on standard input. For example, a fictional studio might use the following.
 
 ```sh
-printf '%s\n' '{"domain":"studio.example","name":"Example Studio","tasks":[{"template":"opening_hours","answer":"Weekdays, 9 am to 5 pm London time."},{"template":"leave_message"}]}' |
+printf '%s\n' '{"domain":"studio.example","name":"Example Studio","tasks":[{"template":"opening_hours","answer":"Monday to Friday, 9 am to 5 pm London time. Closed on weekends."},{"template":"leave_message"}]}' |
   ./companyagents setup -
 ```
 
-For an existing business use `./companyagents -w ID setup -` with the current `revision`. For a dashboard request include its `request` and `request_version`. Use `runtime_host` at creation if your company agent runs on a separate approved subdomain.
+If you already approved the README example, run `./companyagents -w studio-example readiness`. For an existing business use `./companyagents -w ID setup -` with the current `revision`. For a dashboard request include its `request` and `request_version`. Use `runtime_host` at creation if your company agent runs on a separate approved subdomain.
 
-`needs_input` lists missing facts without saving. `review` includes the exact proposed services, previous settings and test results. `unchanged` means the tools already match. `empty` means the workspace has no proposed tasks. Use the actual workspace, `REQUEST` and version `N` returned. To resume, run `./companyagents -w ID review REQUEST`.
+`needs_input` lists missing facts without saving. `review` includes the exact proposed services, previous settings and test results. `unchanged` means the tools already match. Skip approval and run `./companyagents -w ID readiness`. `empty` means the workspace has no proposed tasks. Use the actual workspace, `REQUEST` and version `N` returned. To resume, run `./companyagents -w ID review REQUEST`.
 
 Show answers, changed fields, data destination and test results. Confirm the proposed version. For an existing deployed service, plan the restart **before** activation. Only after approval run the returned `after_approval` command and verify. For this example the commands are below.
 
@@ -97,7 +101,7 @@ Show answers, changed fields, data destination and test results. Confirm the pro
 ./companyagents -w studio-example status
 ```
 
-Expect `approved`, `passed` and `enabled_locally`. Verification runs an MCP client and A2A requests against a disposable copy. It checks staff confirmation, retries and replies without sending a real request. Check `isolated_drafts` for services tested with two partial requests. Live connections appear under `connected_schema_only`. Run `connector probe` separately for authorized sample reads or quotes. Test natural questions and corrections in a test workspace if a model is enabled. If settings changed, use `retest REQUEST --version N` and review that new version. If a source expired, get a fresh approved export. A successful local test does not establish internet access.
+Expect `approved`, `passed` and `enabled_locally`. Verification runs an MCP client and A2A requests against a disposable copy. It checks staff confirmation, retries and replies without sending a real request. Check `isolated_drafts` for services tested with two partial requests. Live connections appear under `connected_schema_only`. Run `connector probe` separately for authorized sample reads or quotes. Test natural questions and corrections in a test workspace if a model is enabled. If settings changed, use `retest REQUEST --version N` and review that new version. If a source expired, get a fresh approved export. Use `./companyagents -w ID evaluate` with fictional inputs. Try two customers, a missing field, a correction and a retry. The [evaluation guide](docs/evaluation.md) explains how to add the business's own cases. A successful local test does not establish internet access.
 
 ## 6. Private admin access
 
@@ -111,10 +115,26 @@ Check only `owner_set`. Explain [sign-in, mobile access, passkeys and recovery](
 
 ## 7. Publish on the internet
 
-Review the exact tools, staff inbox, model exposure and domain with the owner. For the fictional studio an example is `./companyagents -w studio-example hosting --expose opening_hours --expose leave_message --accept-requests`. This is a plan. Live actions require `--allow-actions` and an explicit `--expose` for each public tool. Never add those permissions by default. With the owner's authorization, follow [server setup](docs/server.md) and [website routing](docs/hosting.md) to install and start the approved processes, configure DNS, HTTPS and traffic limits, and add the discovery link without replacing the website. If access is missing, state which service is still local and what access would unblock it.
+Start with one agent on the exact website address customers use, including `www` if present. No new domain is needed. Ask who controls the website, DNS and HTTPS routing. Check existing discovery files before suggesting changes. Keep the website and its content.
+
+1. **Show the plan.** For the example run `./companyagents -w studio-example hosting --expose opening_hours --expose leave_message --accept-requests`. This creates a plan only. Show every public service, access requirement, field, model choice, cost and example question. A live action needs `--allow-actions` plus explicit `--expose` selections. Keep other services private.
+2. **Check the address from phase 2.** Forward only the listed `https_routes`. A website and gateway can share a domain even on separate servers. For a static website, review the four public documents in `discovery.primary_files`. The Linux bundle prepares them in `website/.well-known/`. Keep all other files private. If neither route nor file changes are possible, explain the limits of discovery on the main domain.
+3. **Make the agent easy to find.** The Agent Card at `/.well-known/agent-card.json` describes services and connection methods. Publish the same catalog at `/.well-known/ai-catalog.json` and `/.well-known/ard.json`. Check the Poppy manifest too. Preserve existing entries and resolve conflicts with the owner. For separate teams see [several agents](docs/hosting.md#several-agents-on-one-domain).
+4. **Show what changes on the page.** Offer to add `discovery.html_head` to the shared page head and `website_link` to the footer. The head links are invisible. The footer says “For AI assistants” and leads to `/agent` with help and tool definitions. A compatible client may go straight to the card. Other clients need the visible link or the website address. No booking form or chat widget is needed.
+5. **Get approval and deploy.** Follow [server setup](docs/server.md) and [website routing](docs/hosting.md). Confirm costs, DNS changes, HTTPS certificates, backups and rollback. Publish only the approved files and routes. Keep admin access separate. If access is missing, report which service is still local and what access is needed.
 
 ## 8. Verify and hand over
 
-Keep the approved service files privately and check them with `hosting --reuse DIR --check`. Check the addresses from another network, make one harmless read, confirm admin sign-in is protected if enabled and verify after restart. Never create a live booking for a test. Give the owner a short report of what works locally, what is connected, what is verified online, what costs money and what is pending. Include the verified addresses, a customer example, the person handling requests and the recovery path. Avoid sharing private links.
+Keep the approved service files private. Start with `./companyagents -w ID readiness`. Ask which extra checks the owner wants before making network requests. Add the flags for the approved checks.
+
+| What to check | What to add |
+|---|---|
+| An approved guest operation | `--probe TOOL` for each read or price preview. Check the sample inputs first. |
+| The running model | `--check-model local` or, after approval for a paid call, `--check-model deepseek --confirm-paid`. Then [test real questions with fictional details](docs/evaluation.md#test-the-model-with-permission). |
+| The public site | `--check-site DIR` with the reviewed hosting bundle. See [website checks](docs/hosting.md). |
+
+Review the homepage links separately. `found` means the link was present in the static HTML. Check `missing` or `unverified` links manually. This check cannot tell which agent visited. Check the addresses from another network, make one harmless read, confirm admin sign-in is protected if enabled and verify after restart. Never create a live booking for a test.
+
+Give the owner a short report of what works locally, what is connected, what is verified online, what costs money and which checks are pending. Include the verified addresses, a customer example, the person handling requests and the recovery path. Avoid sharing private links.
 
 Offer a [short project note](docs/maintenance.md#keep-the-instructions-with-the-business) for their coding agent. On a later visit the owner can just say “We now close at 7 on weekdays.” Return to `./companyagents` to resume. A running process or proposed address still needs a fresh external check.

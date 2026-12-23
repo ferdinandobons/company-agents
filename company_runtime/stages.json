@@ -9,7 +9,7 @@
   },
   {
     "name": "Server and installation",
-    "action": "Find the existing host, domain manager, HTTPS proxy and data location. Use the existing authorized deployment channel and the same commands on premises or in the cloud. Prefer a persistent server near the business systems. If one is missing, explain hosting cost and region choices before provisioning. A laptop is for local tests unless it is an approved always-on host.",
+    "action": "Find the existing host, domain manager, HTTPS proxy and data location. Before creating a workspace, use the exact website domain by default or agree on a runtime_host subdomain if the website only serves files. Use the existing authorized deployment channel and the same commands on premises or in the cloud. Prefer a persistent server near the business systems. If one is missing, explain hosting cost and region choices before provisioning. A laptop is for local tests unless it is an approved always-on host.",
     "success": "On the intended host the isolated example passes and the correct workspace is selected. Name any missing access.",
     "commands": [
       "./companyagents"
@@ -17,7 +17,7 @@
   },
   {
     "name": "Business connections",
-    "action": "For each chosen service identify the owner, source of truth, fields, freshness, permissions, failure behavior and test. Reuse an existing API or narrow export. For authorized live operations, use docs/adapter.md and connector init in the business project. Use docs/conversations.md to name tools by outcome. Check conversation_plan for tools with matching fields. Inspect, probe and propose the selected operations. Label staff decisions and live transactions accurately.",
+    "action": "For each chosen service identify the owner, source of truth, fields, freshness, permissions, failure behavior and test. Agree on guest access, verified contact or sign-in. Ask before retaining customer details. Reuse an existing API or narrow export. For authorized live operations, use docs/adapter.md and connector init in the business project. Use docs/conversations.md to name tools by outcome. Check conversation_plan for tools with matching fields. Inspect, probe and propose the selected operations. Label staff decisions and live transactions accurately.",
     "success": "For every connection show a successful example and a missing or unavailable case. Flag snapshots, manual work and missing systems.",
     "commands": [
       "./companyagents setup-schema"
@@ -53,7 +53,7 @@
   },
   {
     "name": "Publish on the internet",
-    "action": "Choose the exact public tools and model access. Show the hosting plan, server processes, HTTPS routes, rate limits, backup and rollback. Get approval for costs, DNS and publication. Keep the existing site and protect admin separately.",
+    "action": "Check the address from phase 2, routes and existing files. For static sites review only the four public discovery documents for upload. Show the hosting plan, public tools and access, model costs, Agent Card, catalog, head links and optional footer link to /agent. Explain how to keep the homepage and add departments only when needed. Review HTTPS, limits, backup and rollback. Get approval before spending or publishing. Keep admin separate.",
     "success": "The approved services run under supervision on the target server. Report any missing hostname, route, certificate or permission.",
     "commands": [
       "hosting"
@@ -61,10 +61,10 @@
   },
   {
     "name": "Verify and hand over",
-    "action": "Check the selected public routes from outside the server. Test a read-only request and the admin sign-in page if enabled. Verify after restart. Separate direct API results from browser tests. Show one follow-up and any limits found in testing. Offer a short maintenance note in the owner's business project for their coding agent. Review the file and get permission before saving.",
+    "action": "Run readiness. With approval, probe selected tools, test the chosen model and check the public site against the reviewed hosting bundle. Check the routes from outside the server and test admin sign-in if enabled. Repeat after restart. Show a follow-up and report skipped checks separately from failures. Offer a short maintenance note in the business project. Review it with the owner before saving.",
     "success": "Report local, connected, online, deferred and blocked items separately. Include verified addresses, operating costs and the next step for any blocker.",
     "commands": [
-      "status",
+      "readiness",
       "admin plan",
       "handoff"
     ]

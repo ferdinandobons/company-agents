@@ -106,6 +106,10 @@ class Gateway(unittest.TestCase):
 
         def public_get(host, path, mime):
             requests.append((host, path))
+            if path == "/.well-known/oauth-protected-resource":
+                raise Problem("No OAuth metadata.", 404)
+            if path == "/" and host == "studio.example":
+                return b'<a href="https://agent.studio.example/agent">For AI assistants</a>'
             response = web.get(path, headers={"Host": host})
             self.assertEqual(response.status_code, 200)
             self.assertIn(response.headers["Content-Type"].split(";")[0], mime)
@@ -119,8 +123,14 @@ class Gateway(unittest.TestCase):
         with patch.object(website, "get", side_effect=public_get):
             report = website.customer(self.store, flags("leave_message"))
             self.assertEqual(report["status"], "discovery_matches")
+            self.assertEqual(
+                report["homepage_markup"],
+                {"guide": "found", "card": "missing", "ard": "missing", "ai-catalog": "missing"},
+            )
             self.assertIn(("studio.example", CARD), requests)
             self.assertIn(("agent.studio.example", MANIFEST), requests)
+            self.assertIn(("agent.studio.example", "/.well-known/oauth-protected-resource"), requests)
+            self.assertNotIn(("studio.example", "/.well-known/oauth-protected-resource"), requests)
             self.assertIn(("agent.studio.example", "/agent/tools"), requests)
             directory = str(self.store.folder.parent / "approved")
             selection = cli.parser().parse_args(
@@ -188,6 +198,11 @@ class Gateway(unittest.TestCase):
             a2a({"data": {"confirm": preview["metadata"]["confirmation"], "inputs": RENTAL}}, context),
             409,
         )
+        # A proposed edit retires the previous code even when validation fails.
+        self.send(a2a(confirm, context), 409)
+        updated = self.send(action("request_rental", RENTAL, context=context))
+        self.assertNotEqual(updated["metadata"]["confirmation"], preview["metadata"]["confirmation"])
+        confirm = {"text": "Confirm " + updated["metadata"]["confirmation"]}
         self.assertFalse(self.store.inbox())
         accepted = a2a(confirm, context)
         receipt = self.send(accepted)
@@ -552,6 +567,26 @@ class Gateway(unittest.TestCase):
         self.assertEqual(
             web.post(path, json={**payload, "id": "new_one"}, headers=self.sign(path)).status_code, 409
         )
+
+    def test_poppy_version_compatibility_and_error_format(self):
+        self.signed_client()
+        body = {"id": "hello", "message": {"author": {"type": "human"}, "text": "Opening hours?"}}
+        for version in ("2.0", "1.0.0", "missing"):
+            headers = {**self.sign(), "Poppy-Version": version}
+            response = self.signed.post(BASE, headers=headers, json=body)
+            self.assertEqual(response.status_code, 400)
+            self.assertEqual(response.json(), {"error": "version_unsupported"})
+        response = self.signed.post(BASE, headers={**self.sign(), "Poppy-Version": "1.1"}, json=body)
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.headers["Poppy-Version"], "1.0")
+        invalid = self.signed.post(BASE, headers=self.sign(), json={})
+        self.assertEqual(invalid.json(), {"error": "invalid_request"})
+        for _ in range(120):
+            limited = self.signed.post(BASE, headers={"Poppy-Version": "1.0"}, json={})
+            if limited.status_code == 429:
+                break
+        self.assertEqual(limited.status_code, 429)
+        self.assertGreater(int(limited.headers["Retry-After"]), 0)
 
     def test_identity_required_no_unsigned_fallback(self):
         self.signed_client()

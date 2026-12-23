@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-import html
 import ipaddress
 import json
 import os
+import re
 import socket
 import sqlite3
 import threading
@@ -22,27 +22,25 @@ from starlette.requests import Request
 from starlette.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from starlette.routing import Route
 
-from . import language
+from . import a2a_binding, customer_access, language
+from .discovery import INDEX, MEDIA, Routes, validate_clients
 from .exchange import Exposure
-from .hosting import validate_clients
-from .models import Business, Json, Problem, parse
+from .models import Business, Connected, Json, Problem, parse
 from .protocols import (
-    AGENT,
     BASE,
     CARD,
     MANIFEST,
     MIME,
-    SEND,
     a2a,
     poppy,
     require,
     signed_actor,
 )
+from .public_guide import render
 from .store import Store
 
 STATIC = Path(__file__).parent / "static"
 PUBLIC_HEADERS = {
-    "Cache-Control": "no-store",
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
     "Content-Security-Policy": "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
@@ -58,6 +56,11 @@ class Endpoint:
     proxy: bool = False
     signed: bool = False
     clients: frozenset[str] = frozenset()
+    routes: Routes = Routes()
+
+    @property
+    def publisher(self) -> str:
+        return "https://" + self.business.domain if self.proxy else self.origin
 
     def catalog(self) -> list[Json]:
         snapshot = self.store.read()
@@ -76,18 +79,30 @@ class Endpoint:
         return "Send structured fields for exact results. No model is connected to this endpoint."
 
     def card(self, tools: list[Json]) -> Json:
-        return {
+        card: Json = {
             "name": self.business.name,
             "version": "1.0.0",
-            "description": "Ask the business about its services. Read /agent/tools for the exact inputs. "
+            "description": "Ask the business about its services. Read "
+            + self.origin
+            + self.routes.guide
+            + "/tools for the exact inputs. "
             + self.notice,
-            "documentationUrl": self.origin + AGENT,
+            "documentationUrl": self.origin + self.routes.guide,
             "supportedInterfaces": [
-                {"url": self.origin + AGENT, "protocolBinding": "HTTP+JSON", "protocolVersion": "1.0"}
+                {
+                    "url": self.origin + self.routes.guide,
+                    "protocolBinding": "HTTP+JSON",
+                    "protocolVersion": "1.0",
+                },
+                {
+                    "url": self.origin + self.routes.rpc,
+                    "protocolBinding": "JSONRPC",
+                    "protocolVersion": "1.0",
+                },
             ],
             "capabilities": {"streaming": False, "pushNotifications": False},
             "defaultInputModes": ["text/plain", "application/json"],
-            "defaultOutputModes": ["text/plain"],
+            "defaultOutputModes": ["text/plain", "application/json"],
             "skills": [
                 {
                     "id": t["name"],
@@ -103,22 +118,55 @@ class Endpoint:
             ],
         }
 
-    def manifest(self) -> Json:
+        if self.routes.listed:
+            card["description"] += (
+                " For "
+                + ", ".join(item["name"] for item in self.routes.links(self.origin))
+                + ", see the separate Agent Cards at "
+                + self.origin
+                + self.routes.guide
+                + "."
+            )
+        protected = [t for t in tools if t.get("access", "guest") != "guest"]
+        if any(t.get("connected") == "action" for t in protected) and not any(
+            t.get("connected") == "action" and t.get("access", "guest") == "guest" for t in tools
+        ):
+            protected.extend(t for t in tools if t["name"] == "operation_status")
+        if protected:
+            card["securitySchemes"] = {
+                "customer": {
+                    "httpAuthSecurityScheme": {
+                        "scheme": "Bearer",
+                        "description": "Use a business-issued credential and send X-Company-Tool with the protected tool name.",
+                    }
+                }
+            }
+            for skill, tool in zip(card["skills"], tools, strict=True):
+                if tool in protected:
+                    skill["securityRequirements"] = [{"schemes": {"customer": {"list": []}}}]
+            if len(protected) == len(tools):
+                card["securityRequirements"] = card["skills"][0]["securityRequirements"]
+        return card
+
+    def manifest(self, host: str | None = None) -> Json:
+        # A Poppy document speaks for the host that serves it. Only the
+        # runtime host accepts signed sessions for its own audience.
+        host = host or self.business.runtime_host
         methods = []
-        if self.signed:
+        if self.signed and host == self.business.runtime_host:
             methods.append(
                 {
                     "type": "poppy",
                     "access": "session",
                     "endpoint": self.origin + BASE,
-                    "description": "Use a signed Poppy session for the services listed in the Agent Card. "
+                    "description": "Use a signed Poppy session for guest services listed in the Agent Card. "
                     + self.notice,
                 }
             )
         methods.append(
             {
                 "type": "a2a",
-                "endpoint": self.origin + AGENT,
+                "endpoint": self.origin + self.routes.guide,
                 "description": "A2A 1.0 over HTTPS. Read the Agent Card at "
                 + self.origin
                 + CARD
@@ -128,63 +176,23 @@ class Endpoint:
         )
         return {
             "protocol_version": "1.0",
-            "organization": {"name": self.business.name, "domain": self.business.domain},
+            "organization": {"name": self.business.name, "domain": host},
             "agent": {"protocols": methods},
         }
 
     def guide(self, tools: list[Json]) -> str:
-        lines = []
-        for t in tools:
-            labels = ", ".join(t["inputSchema"]["properties"])
-            lines.append(
-                "<li><strong>"
-                + html.escape(t["title"])
-                + "</strong> <code>"
-                + html.escape(t["name"])
-                + "</code><br>"
-                + html.escape(t["description"])
-                + (" Fields include " + html.escape(labels) + "." if labels else "")
-                + "</li>"
-            )
-        write = (
-            "Show the customer the exact fields and terms first. Only with approval, send a second message with a fresh messageId and the same contextId containing Confirm followed by the returned OK- code."
-            if any(not t["readOnly"] for t in tools)
-            else ""
+        return render(
+            self.business.name, self.origin, self.routes, tools, self.notice, self.signed, self.publisher
         )
-        if any(t["name"] == "request_status" for t in tools):
-            write += " Staff requests are pending review. Use request_status with the private reference to read the reply."
-        if any(t["name"] == "operation_status" for t in tools):
-            write += " A connected action can change business records without staff review. Only confirmed means success. For verifying, check operation_status with the private reference. Do not resubmit."
-        signed = '<a href="' + MANIFEST + '">Signed Poppy sessions</a>' if self.signed else ""
-        name = html.escape(self.business.name)
-        first = next((t for t in tools if t["readOnly"] and not t["inputSchema"]["required"]), tools[0])
-        example = json.dumps(
-            {
-                "message": {
-                    "messageId": "<fresh UUID>",
-                    "role": "ROLE_USER",
-                    "parts": [
-                        {
-                            "data": {
-                                "tool": first["name"],
-                                "inputs": dict.fromkeys(first["inputSchema"]["required"], "<value>"),
-                            }
-                        }
-                    ],
-                }
-            },
-            indent=2,
-        )
-        return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{name} · Customer services</title><link rel="stylesheet" href="/agent/guide.css"><script defer src="/agent/webmcp.js"></script></head>
-<body><main><h1>{name}</h1><p>Customer services</p><ul>{"".join(lines)}</ul>
-<h2>For customers’ AI agents</h2><p>Contact the business directly using A2A 1.0. Read the <a href="{CARD}">Agent Card</a> and <a href="/agent/tools">available fields</a>. {signed}</p>
-<p>POST to <code>{html.escape(self.origin)}{SEND}</code> with <code>A2A-Version: 1.0</code> and <code>Content-Type: application/json</code>. Use a fresh UUID for each message and repeat it only for identical retries. Send one text or data part.</p>
-<pre>{html.escape(example)}</pre><p>{write}</p><p>{html.escape(self.notice)} Keep personal details and credentials out of requests.</p>
-<p>Browsers with WebMCP support can use the same services.</p></main></body></html>"""
 
 
 def build(endpoint: Endpoint) -> Starlette:
+    routes = endpoint.routes
+    routes.check_options(signed=endpoint.signed)
+    if endpoint.proxy:
+        customer_access.check_gateway(
+            endpoint.scope.tools(endpoint.store.read().config), proxy=True, signed=endpoint.signed
+        )
     authority = urlsplit(endpoint.origin).netloc
     writes: deque[float] = deque()
     lock = threading.Lock()
@@ -206,10 +214,23 @@ def build(endpoint: Endpoint) -> Starlette:
         )
         paths = (CARD, MANIFEST)
         hosts = {authority}
-        if endpoint.proxy and request.url.path in paths:
+        if endpoint.proxy and not routes.agent_path and request.url.path in paths:
             hosts.add(endpoint.business.domain)
+        if endpoint.proxy and not routes.agent_path and request.url.path in INDEX:
+            hosts = {endpoint.business.domain}
         require(len(h.getlist("host")) == 1 and h["host"] in hosts, "Use the configured address.", 403)
-        require(not h.get("authorization"), "This endpoint only accepts public business requests.", 403)
+        if "authorization" in h or "x-company-tool" in h:
+            require(
+                request.method == "POST"
+                and request.url.path in (routes.send, routes.rpc)
+                and len(h.getlist("authorization")) == 1
+                and len(h.getlist("x-company-tool")) <= 1
+                and "x-company-webmcp" not in h
+                and "poppy-session" not in h
+                and endpoint.proxy,
+                customer_access.DENIED,
+                403,
+            )
         if endpoint.proxy:
             require(
                 h.getlist("x-forwarded-proto") == ["https"]
@@ -251,31 +272,103 @@ def build(endpoint: Endpoint) -> Starlette:
         method, path, h = request.method, request.url.path, request.headers
         tools = endpoint.catalog()
         if method in ("GET", "HEAD"):
-            if path == CARD:
-                return JSONResponse(endpoint.card(tools))
-            if path == MANIFEST:
-                return JSONResponse(endpoint.manifest())
-            if path == "/agent/tools":
+            if path == routes.card:
+                return a2a_binding.card_response(endpoint.card(tools), h)
+            if path in INDEX and not routes.agent_path:
+                return JSONResponse(
+                    routes.catalog(
+                        endpoint.business.domain,
+                        endpoint.origin,
+                        endpoint.publisher + CARD,
+                        endpoint.business.name,
+                        tools,
+                    ),
+                    media_type=MEDIA,
+                    headers={"Access-Control-Allow-Origin": "*"},
+                )
+            if path == MANIFEST and not routes.agent_path:
+                return JSONResponse(endpoint.manifest(h["host"] if endpoint.proxy else None))
+            if path == routes.guide + "/tools":
                 return JSONResponse({"tools": tools})
-            if path in (AGENT, "/agent/"):
-                return HTMLResponse(endpoint.guide(tools))
-            if path in ("/agent/webmcp.js", "/agent/guide.css"):
+            if path in (routes.guide, routes.guide + "/"):
+                return HTMLResponse(
+                    endpoint.guide(tools),
+                    headers={
+                        "Link": routes.link_header(endpoint.publisher, endpoint.origin + routes.card)
+                    },
+                )
+            if path in (routes.guide + "/webmcp.js", routes.guide + "/guide.css"):
                 return FileResponse(STATIC / path.split("/")[-1])
-        if path == SEND and method == "POST":
+        task_path = a2a_binding.task_path(routes.guide, path)
+        if task_path or (path in (routes.send, routes.rpc) and method == "POST"):
+            rpc = path == routes.rpc
             versions = h.getlist("a2a-version") + request.query_params.getlist("A2A-Version")
-            require(not versions or versions == ["1.0"], "Use A2A-Version 1.0.")
+            if len(versions) != 1 or not re.fullmatch(r"1\.0(?:\.[0-9]+)?", versions[0]):
+                raise a2a_binding.ProtocolError(
+                    "VERSION_NOT_SUPPORTED", "Set the A2A-Version header to 1.0."
+                )
+            if task_path:
+                listing = a2a_binding.direct_http(routes.guide, path, method, dict(request.query_params))
+                return JSONResponse(listing, media_type=MIME)
+            params = a2a_binding.rpc_params(body) if rpc else body
             require(not h.get("poppy-session") and not set(request.query_params) - {"A2A-Version"})
-            via = "WebMCP" if h.get("x-company-webmcp") == "1" else "A2A"
+            require(h.getlist("x-company-webmcp") in ([], ["1"]))
+            if rpc and body["method"] == "ListTasks":
+                return JSONResponse(
+                    {"jsonrpc": "2.0", "id": body["id"], "result": a2a_binding.empty_tasks(params)}
+                )
+            via = "WebMCP" if "x-company-webmcp" in h else "A2A"
             if via == "WebMCP":
-                require(h.get("origin") == endpoint.origin, "Use WebMCP on the business site.", 403)
-            return JSONResponse(a2a(endpoint.store, endpoint.scope, body, via), media_type=MIME)
+                require(
+                    not rpc and h.get("origin") == endpoint.origin,
+                    "Use WebMCP on the business site.",
+                    403,
+                )
+            current = endpoint.store.read()
+            require(current.revision == endpoint.scope.revision, "Settings changed.", 409)
+            customer = None
+            requested = a2a_binding.tool_name(params)
+            if "authorization" in h:
+                # A structured first request already identifies the protected tool.
+                # Never try credentials against multiple adapters to find a match.
+                name = h.get("x-company-tool", requested)
+                require(name in endpoint.scope.allowed, customer_access.DENIED, 403)
+                cap = current.config.find(name, enabled=True)
+                if not isinstance(cap, Connected):
+                    raise Problem(customer_access.DENIED, 403)
+                if requested and requested not in (name, "operation_status"):
+                    raise Problem(customer_access.DENIED, 403)
+                customer = customer_access.authorize(endpoint.store, cap, h["authorization"])
+                require(customer.credential not in json.dumps(body), customer_access.DENIED, 403)
+            elif requested in endpoint.scope.allowed:
+                target = current.config.find(requested, enabled=True)
+                if isinstance(target, Connected) and target.access != "guest":
+                    raise Problem(customer_access.DENIED, 401)
+            else:
+                exposed = endpoint.scope.tools(current.config)
+                guests = [t for t in exposed if not isinstance(t, Connected) or t.access == "guest"]
+                if not guests or (
+                    requested == "operation_status"
+                    and any(isinstance(t, Connected) and t.mode == "action" for t in exposed)
+                    and not any(isinstance(t, Connected) and t.mode == "action" for t in guests)
+                ):
+                    raise Problem(customer_access.DENIED, 401)
+            scope = endpoint.scope.for_customer(current.config, customer)
+            answer = a2a(endpoint.store, scope, params, via, published=endpoint.scope.allowed)
+            if rpc:
+                return JSONResponse({"jsonrpc": "2.0", "id": body["id"], "result": answer})
+            return JSONResponse(answer, media_type=MIME)
         if endpoint.signed and (path == BASE or path.startswith(BASE + "/")):
-            require(h.getlist("poppy-version") == ["1.0"], "version_unsupported")
+            versions = h.getlist("poppy-version")
+            require(
+                len(versions) == 1 and re.fullmatch(r"1\.[0-9]+", versions[0]), "version_unsupported"
+            )
             require(len(h.getlist("poppy-session")) == 1, "invalid_session")
             require(len(request.query_params.multi_items()) == len(request.query_params))
+            scope = endpoint.scope.for_customer(endpoint.store.read().config)
             subject = signed_actor(
                 endpoint.store,
-                endpoint.scope,
+                scope,
                 h["poppy-session"],
                 method,
                 path,
@@ -283,45 +376,69 @@ def build(endpoint: Endpoint) -> Starlette:
                 endpoint.clients,
             )
             result, status = poppy(
-                endpoint.store, endpoint.scope, subject, method, path, dict(request.query_params), body
+                endpoint.store, scope, subject, method, path, dict(request.query_params), body
             )
             return JSONResponse(result, status_code=status, headers={"Poppy-Version": "1.0"})
         raise Problem("No customer service at this path.", 404)
 
     async def dispatch(request: Request) -> Response:
+        data: Json = {}
+        rpc = request.url.path == routes.rpc
+
+        def failure(problem: Problem) -> JSONResponse:
+            if request.url.path in (routes.send, routes.rpc) or a2a_binding.task_path(
+                routes.guide, request.url.path
+            ):
+                # Never reflect a bearer credential submitted inside the RPC ID.
+                identifier = a2a_binding.request_id(data)
+                token = request.headers.get("authorization", "").partition(" ")[2]
+                if identifier is not None and token and token in str(identifier):
+                    identifier = None
+                return a2a_binding.error_response(problem, rpc, identifier)
+            if endpoint.signed and (request.url.path == BASE or request.url.path.startswith(BASE + "/")):
+                reason = str(problem)
+                status = problem.status
+                if reason not in {
+                    "version_unsupported",
+                    "invalid_session",
+                    "conversation_not_found",
+                    "conversation_closed",
+                    "request_id_conflict",
+                    "invalid_cursor",
+                    "invalid_request",
+                    "rate_limited",
+                    "session_ended",
+                }:
+                    # A missing receipt or stale offer does not close the conversation.
+                    if status in (404, 409):
+                        status = 400
+                    reason = {429: "rate_limited", 503: "unavailable"}.get(status, "invalid_request")
+                return JSONResponse(
+                    {"error": reason}, status_code=status, headers={"Poppy-Version": "1.0"}
+                )
+            return JSONResponse({"error": str(problem)}, status_code=problem.status)
+
         try:
             validate(request)
-            data: Json = {}
             if request.method == "POST" or request.url.path.startswith(BASE):
                 allow_write()
             if request.method == "POST":
-                data = parse(await request.body())
+                raw = await request.body()
+                data = a2a_binding.parse_rpc(raw) if rpc else parse(raw)
             reply = await run_in_threadpool(route, request, data)
         except Problem as exc:
-            if request.url.path == SEND:
-                code = {
-                    400: "INVALID_ARGUMENT",
-                    403: "PERMISSION_DENIED",
-                    404: "NOT_FOUND",
-                    409: "FAILED_PRECONDITION",
-                    429: "RESOURCE_EXHAUSTED",
-                    503: "UNAVAILABLE",
-                }.get(exc.status, "INVALID_ARGUMENT")
-                reply = JSONResponse(
-                    {"code": exc.status, "status": code, "message": str(exc)}, status_code=exc.status
-                )
-            else:
-                reply = JSONResponse({"error": str(exc)}, status_code=exc.status)
+            reply = failure(exc)
         except (ValueError, TypeError, KeyError, RecursionError, OverflowError):
-            reply = JSONResponse({"error": "Check the message and fields."}, status_code=400)
+            reply = failure(Problem("Check the message and fields."))
         except (sqlite3.Error, OSError):
-            reply = JSONResponse(
-                {"error": "Service unavailable. Retry the identical message."}, status_code=503
-            )
+            reply = failure(Problem("Service unavailable. Retry the identical message.", 503))
+        if reply.status_code == 429:
+            reply.headers["Retry-After"] = "60"
         reply.headers.update(PUBLIC_HEADERS)
+        reply.headers.setdefault("Cache-Control", "no-store")
         return reply
 
-    return Starlette(routes=[Route("/{path:path}", dispatch, methods=["GET", "POST"])])
+    return Starlette(routes=[Route("/{path:path}", dispatch, methods=["GET", "POST", "DELETE"])])
 
 
 def serve(
@@ -336,6 +453,9 @@ def serve(
     questions: str,
     signed: bool,
     clients: list[str],
+    agent_path: str | None = None,
+    listed: list[str] | None = None,
+    queries: list[str] | None = None,
 ) -> None:
     current = store.read()
     if proxy and (not names or revision != current.revision):
@@ -347,6 +467,8 @@ def serve(
     if not 0 <= port <= 65535:
         raise Problem("Choose a valid local port.")
     validate_clients(signed, clients)
+    routes = Routes(agent_path, tuple(listed or ()), tuple(queries or ()))
+    routes.check_options(signed=signed)
     # A supervisor may start the two processes concurrently. Direct tools must
     # survive a delayed model. The provider is checked again for every question.
     if questions != "off" and (
@@ -356,20 +478,21 @@ def serve(
         if bool(model["remote"]) != (questions == "deepseek"):
             raise Problem("Start a matching model session first.")
     scope = Exposure.select(current, names, accept, questions, actions)
+    customer_access.check_gateway(scope.tools(current.config), proxy=proxy, signed=signed)
     org = current.config.business
     with socket.create_server(("127.0.0.1", port)) as listener:
         actual = listener.getsockname()[1]
         local = f"http://127.0.0.1:{actual}"
         origin = "https://" + org.runtime_host if proxy else local
-        endpoint = Endpoint(store, scope, org, origin, proxy, signed, frozenset(clients))
+        endpoint = Endpoint(store, scope, org, origin, proxy, signed, frozenset(clients), routes)
         print(
             json.dumps(
                 {
                     "workspace": store.key,
                     "revision": current.revision,
                     "listener": local,
-                    "agent_card": origin + CARD,
-                    "guide": origin + AGENT,
+                    "agent_card": origin + routes.card,
+                    "guide": origin + routes.guide,
                     "exposed": sorted(scope.allowed),
                     "external_access": "unverified",
                     "questions": questions,

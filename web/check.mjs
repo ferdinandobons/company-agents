@@ -117,9 +117,27 @@ async function setup() {
   await modal.getByLabel("Business domain", { exact: false }).fill("https://www.studio.example/contact");
   await modal.getByLabel("Business name").fill("Example Workshop");
   await modal.getByText("Advanced settings", { exact: true }).click();
-  await modal.getByLabel("Company agent host").fill("agent.www.studio.example");
-  await modal.getByLabel("Workspace ID").fill("workshop");
+  await modal.getByText("https://www.studio.example/agent", { exact: true }).waitFor();
+  await modal.getByText("https://www.studio.example/.well-known/agent-card.json", { exact: true }).waitFor();
+  assert.equal(await modal.getByText(/poppy\/conversations/).count(), 0);
   await modal.getByText("Set up with a coding agent", { exact: true }).click();
+  await modal.getByLabel("Workspace ID").fill("workshop");
+  for (const suffix of ["local", "localhost", "internal", "onion"]) {
+    await modal.getByLabel("Business domain").fill("studio." + suffix);
+    assert.equal(await modal.locator(".routes").count(), 0);
+    assert.equal((await modal.locator(".snippet pre").innerText()).trim(), setupPrompt);
+  }
+  await modal.getByLabel("Business domain").fill("www.studio.example");
+  for (const host of [
+    "admin.www.studio.example",
+    "https://user:example@agent.www.studio.example/",
+    "sk-" + "x".repeat(16) + ".www.studio.example",
+  ]) {
+    await modal.getByLabel("Company agent host").fill(host);
+    assert.equal(await modal.locator(".routes").count(), 0);
+    assert.equal((await modal.locator(".snippet pre").innerText()).trim(), setupPrompt);
+  }
+  await modal.getByLabel("Company agent host").fill("agent.www.studio.example");
   const handoff = await modal.locator(".snippet pre").innerText();
   assert(handoff.startsWith(setupPrompt));
   for (const fact of ["workshop", "agent.www.studio.example", "Example Workshop"])
@@ -177,11 +195,106 @@ async function setup() {
   await modal.waitFor({ state: "hidden" });
   await check(p, "capabilities");
   assert.deepEqual(run(["status"]).customer_tools, ["leave_message", "request_status"]);
+  const plan = run([...w, "hosting", "--expose", "leave_message", "--accept-requests"]);
+  await button(p.getByRole("navigation", { name: "Workspace" }), "Settings").click();
+  await p.getByText(plan.addresses.guide, { exact: true }).waitFor();
+  await p.getByText(plan.addresses.agent_card, { exact: true }).waitFor();
+  assert.equal(await p.getByText(/poppy\/conversations/).count(), 0);
+  await button(p, "Review connections").click();
+  await heading(p, "Connections").waitFor();
+  const proposed = p.locator("section").filter({ has: heading(p, "Website access") });
+  await proposed.getByText("For AI assistants", { exact: true }).waitFor();
+  await button(proposed, "Copy request for coding agent").waitFor();
+  await proposed.getByText("Read instructions", { exact: true }).click();
+  const request = await proposed.locator("pre").innerText();
+  for (const part of [
+    "./companyagents -w workshop hosting --expose ID",
+    "--allow-actions",
+    "--accept-requests",
+    "./companyagents -w workshop readiness --check-site",
+    plan.addresses.agent_card,
+    plan.website_link,
+    "Wait for my approval",
+  ])
+    assert(request.includes(part));
+  assert.doesNotMatch(request, /admin\.|poppy\/conversations|#session|#enroll/);
+  await proposed.getByText("Read instructions", { exact: true }).click();
+  await p.getByText("Approved and enabled locally", { exact: true }).waitFor({ state: "hidden" });
+  await check(p, "connections");
   await p.reload();
   await heading(p, "Company agent setup").waitFor();
   await button(p, "Switch to light mode").first().click();
   await check(p, "light", { all: false });
+  await connectionLabels(p);
   await p.context().close();
+}
+
+async function connectionLabels(p) {
+  stage = "connection labels";
+  // Overlay read-only fixtures for display tests. No adapter or second workspace is created.
+  const display = (path, add) =>
+    p.route(
+      new URL("/api/" + path, p.url()).href,
+      async (route) => {
+        const response = await route.fetch({ maxRedirects: 0 });
+        const data = await response.json();
+        add(data);
+        await route.fulfill({ response, json: data });
+      },
+      { times: 1 },
+    );
+  await display("workspaces", (data) => {
+    data.workspaces.push({ ...data.workspaces[0], workspace: "other", name: "Other workshop" });
+  });
+  await display("workshop/details", (data) => {
+    for (const access of ["guest", "verified_contact", "signed_in"]) {
+      const readOnly = access !== "signed_in";
+      data.tools.push({
+        name: access,
+        title: access,
+        access,
+        readOnly,
+        connected: readOnly ? "read" : "action",
+        inputSchema: {},
+      });
+    }
+    data.config.capabilities.push({
+      kind: "connected",
+      id: "request_lookup",
+      name: "Request lookup",
+      description: "Check a private request.",
+      mode: "read",
+      access: "verified_contact",
+      fields: [],
+      outputs: ["status"],
+      enabled: false,
+      connector: "staff",
+      build: "a".repeat(64),
+    });
+    data.tested.push("request_lookup");
+  });
+  await p.reload();
+  await button(p.getByRole("navigation", { name: "Workspace" }), "Connections").click();
+  for (const label of [
+    "Read only · Guest",
+    "Read only · Verified contact",
+    "Action after confirmation · Signed-in customer",
+    "Staff review",
+  ])
+    await p.getByText(label, { exact: true }).first().waitFor();
+  await button(p.getByRole("navigation", { name: "Workspace" }), "Capabilities").click();
+  await button(p, "Actions for Request lookup").click();
+  await button(p, "Enable locally").click();
+  const modal = p.getByRole("dialog");
+  await modal.getByText(/verify the customer’s contact details through A2A/).waitFor();
+  assert.equal(await modal.getByText(/Connected apps on this computer/).count(), 0);
+  await button(modal, "Cancel").click();
+  await p.getByRole("button", { name: /Switch workspace/ }).click();
+  await button(p, "New workspace").click();
+  await modal.getByLabel("Business domain").fill("www.studio.example");
+  await modal.getByText("Set up with a coding agent", { exact: true }).click();
+  await modal.getByText(/Several workspaces/).waitFor();
+  assert.equal((await modal.locator(".snippet pre").innerText()).trim(), setupPrompt);
 }
 
 async function privateAdminSetup() {
@@ -305,7 +418,11 @@ async function nativeWebMCP(guide) {
     () => false,
   );
   await p.goto(guide);
-  const available = await p.evaluate(() => !!(document.modelContext ?? navigator.modelContext)?.registerTool);
+  const available = await p.evaluate(() =>
+    [window.toolManager, document.modelContext, navigator.modelContext].some(
+      (context) => typeof context?.registerTool === "function",
+    ),
+  );
   if (!supported || !available) {
     console.log("Native WebMCP unavailable", {
       browser: browser.version(),
@@ -337,8 +454,13 @@ async function nativeWebMCP(guide) {
   assert(code, "The native tool must return an explicit preview code");
   const size = () => run(["-w", "workshop", "inbox"]).length;
   assert.equal(size(), 1);
-  p.on("dialog", (dialog) => dialog.accept());
+  let prompt;
+  p.once("dialog", (dialog) => {
+    prompt = dialog.message();
+    return dialog.accept();
+  });
   const output = await invoke("confirm_staff_request", { confirmation: code });
+  assert(prompt?.includes("Can you help with training?") && prompt.includes(code));
   assert(output.includes("pending"));
   assert.equal(size(), 2);
   const reference = output.match(/req_[a-f0-9]{40}/)?.[0];
@@ -352,6 +474,205 @@ async function nativeWebMCP(guide) {
   console.log("Native WebMCP passed on", browser.version(), [...tools.keys()]);
 }
 
+async function browserAdapter(p, api) {
+  await p.addInitScript((api) => {
+    window.registered = {};
+    window.calls = [];
+    const fetch = window.fetch.bind(window);
+    window.fetch = (url, options) => {
+      window.calls.push({ url, signal: options.signal === window.expectedSignal });
+      return fetch(url, options);
+    };
+    const context = {
+      waitForToolsUntil(promise) {
+        window.announcedBeforeFetch = !window.calls.length;
+        if (api === "blocked") throw new DOMException("Permission denied", "NotAllowedError");
+        promise.then(() => (window.ready = Object.keys(window.registered).sort()));
+      },
+      registerTool(tool) {
+        if (tool.name === "unsupported") throw new Error("Unsupported schema.");
+        if (tool.name === "denied") return Promise.reject(new Error("Registration denied."));
+        return new Promise((resolve) =>
+          setTimeout(() => {
+            window.registered[tool.name] = tool;
+            resolve();
+          }, 10),
+        );
+      },
+    };
+    const fallback = { registerTool: () => (window.wrongAPI = true) };
+    Object.defineProperty(window, "toolManager", {
+      value: ["manager", "blocked"].includes(api) ? context : {},
+    });
+    Object.defineProperty(document, "modelContext", {
+      value: api === "document" ? context : api === "navigator" ? {} : fallback,
+    });
+    Object.defineProperty(navigator, "modelContext", { value: api === "navigator" ? context : fallback });
+  }, api);
+}
+
+async function departmentTools() {
+  stage = "department WebMCP";
+  const { guide } = JSON.parse(
+    await listen(
+      cmd,
+      ["-w", "workshop", "gateway", "--port", "0", "--accept-requests", "--agent-path", "sales"],
+      (s) => s.startsWith("{"),
+    ),
+  );
+  const base = "/agent/sales";
+  const confirmation = "OK-1234567890ABCDEF";
+  const details = "Two projectors, May 4. Total EUR 30, payable at pickup.";
+  for (const api of ["blocked", "navigator", "manager"]) {
+    const p = await page();
+    await browserAdapter(p, api);
+    if (api === "blocked") {
+      await p.goto(guide);
+      assert(await p.evaluate(() => window.announcedBeforeFetch && !window.calls.length && !window.wrongAPI));
+      await p.context().close();
+      continue;
+    }
+    // Keep the real department page and script. Only the test adapter has a fictional offer.
+    const guest = api === "manager";
+    if (guest) await p.clock.install();
+    await p.route("**" + base + "/tools", (route) => {
+      const tools = [
+        { name: "unsupported" },
+        { name: "denied" },
+        { name: "signed_in_only", connected: "action", access: "signed_in", readOnly: false },
+        { name: "contact_only", connected: "read", access: "verified_contact" },
+        { name: "lookup" },
+        { name: "operation_status" },
+      ];
+      if (guest) tools.push({ name: "rent", connected: "action", access: "guest", readOnly: false });
+      return route.fulfill({
+        json: {
+          tools: tools.map((tool) => ({
+            description: "Test " + tool.name,
+            inputSchema: { type: "object" },
+            readOnly: true,
+            ...tool,
+          })),
+        },
+      });
+    });
+    const messages = [];
+    let response;
+    await p.route("**" + base + "/message:send", (route) => {
+      const req = route.request();
+      const { message } = req.postDataJSON();
+      messages.push({ headers: req.headers(), message });
+      const preview = !!message.parts[0].data;
+      if (!preview && response === "lost") return route.abort("failed");
+      if (!preview && response === "expired")
+        return route.fulfill({ status: 409, json: { error: { message: "Offer expired." } } });
+      return route.fulfill({
+        json: {
+          message: {
+            contextId: "sales-test",
+            metadata: preview
+              ? { status: "awaiting_confirmation", effect: "action", confirmation, expires_in_seconds: 60 }
+              : { status: "confirmed" },
+            parts: [{ text: preview ? details : "Confirmed." }],
+          },
+        },
+      });
+    });
+    await p.goto(guide);
+    await p.waitForFunction(() => window.ready);
+    assert.deepEqual(
+      await p.evaluate(() => window.ready),
+      guest ? ["confirm_operation", "lookup", "operation_status", "rent"] : ["lookup"],
+    );
+    assert(await p.evaluate(() => window.announcedBeforeFetch && !window.wrongAPI));
+    if (!guest) {
+      assert(await p.evaluate(() => window.registered.lookup.annotations.readOnlyHint));
+      await p.context().close();
+      continue;
+    }
+
+    const properties = await p.evaluate(() => window.registered.confirm_operation.naturalLanguageProperties);
+    assert.equal(properties.annotations.consequentialHint, true);
+    assert.equal(properties.annotations.readOnlyHint, false);
+    assert.deepEqual(properties.outputSchema.required, ["content", "structuredContent"]);
+    assert.deepEqual(properties.inputSchema.required, ["confirmation"]);
+    assert(properties.description.includes("approval"));
+    const offer = () =>
+      p.evaluate(() => {
+        window.expectedSignal = new AbortController().signal;
+        return window.registered.rent.execute({ quantity: 2 }, { signal: window.expectedSignal });
+      });
+    const confirm = (mode) =>
+      p.evaluate(
+        async ({ mode, confirmation }) => {
+          const original = window.confirm;
+          const controller = new AbortController();
+          const client = { signal: controller.signal };
+          window.expectedSignal = client.signal;
+          if (mode === "no-dialog") window.confirm = undefined;
+          if (mode === "no-callback") client.requestUserInteraction = () => true;
+          if (mode === "abort") controller.abort();
+          if (mode === "abort-after-dialog")
+            client.requestUserInteraction = (ask) => {
+              const answer = ask();
+              controller.abort();
+              return answer;
+            };
+          try {
+            return await window.registered.confirm_operation.execute({ confirmation }, client);
+          } finally {
+            window.confirm = original;
+          }
+        },
+        { mode, confirmation },
+      );
+    assert.equal((await offer()).structuredContent.confirmation, confirmation);
+    await p.clock.fastForward(61000);
+    await assert.rejects(confirm("expired"), /Review the current request/);
+    assert.equal((await offer()).structuredContent.confirmation, confirmation);
+    await assert.rejects(confirm("no-dialog"), /not sent/);
+    await assert.rejects(confirm("no-callback"), /not sent/);
+    await assert.rejects(confirm("abort"), /abort/i);
+    p.once("dialog", (dialog) => dialog.accept());
+    await assert.rejects(confirm("abort-after-dialog"), /abort/i);
+    assert.equal(messages.length, 2);
+    let prompt;
+    p.once("dialog", (dialog) => {
+      prompt = dialog.message();
+      return dialog.accept();
+    });
+    response = "lost";
+    await assert.rejects(confirm("lost-response"), /Failed to fetch/);
+    assert.equal(prompt, details + "\n\nApprove this action with the business?");
+    await p.clock.fastForward(61000);
+    response = "confirmed";
+    p.once("dialog", (dialog) => dialog.accept());
+    assert.equal((await confirm("retry")).structuredContent.status, "confirmed");
+    await assert.rejects(confirm("repeat"), /Review the current request/);
+    assert.equal(messages.length, 4);
+    assert.deepEqual(messages[0].message.parts, [{ data: { tool: "rent", inputs: { quantity: 2 } } }]);
+    assert.deepEqual(messages[2].message.parts, [{ text: "Confirm " + confirmation }]);
+    assert.equal(messages[2].message.contextId, "sales-test");
+    assert.deepEqual(messages[3].message, messages[2].message);
+    response = "expired";
+    await offer();
+    p.once("dialog", (dialog) => dialog.accept());
+    await assert.rejects(confirm("server-expired"), /Offer expired/);
+    await assert.rejects(confirm("repeat"), /Review the current request/);
+    assert.equal(messages.length, 6);
+    for (const { headers } of messages) {
+      assert.equal(headers["a2a-version"], "1.0");
+      assert.equal(headers["x-company-webmcp"], "1");
+    }
+    const calls = await p.evaluate(() => window.calls);
+    assert.equal(calls.length, 1 + messages.length);
+    assert.equal(calls[0].url, base + "/tools");
+    assert(calls.slice(1).every((entry) => entry.signal && entry.url === base + "/message:send"));
+    await p.context().close();
+  }
+  console.log("WebMCP toolManager and navigator adapters, permissions, consent and cancellation passed.");
+}
+
 async function gateway() {
   stage = "customer web tools";
   const state = JSON.parse(
@@ -360,28 +681,51 @@ async function gateway() {
     ),
   );
   const p = await page();
-  await p.addInitScript(() => {
-    window.registered = {};
-    const context = {
-      registerTool: (tool) => {
-        window.registered[tool.name] = tool;
-      },
-    };
-    Object.defineProperty(document, "modelContext", { value: context });
-  });
+  await browserAdapter(p, "document");
   await p.goto(state.guide);
-  await p.waitForFunction(() => window.registered.confirm_staff_request);
+  await p.waitForFunction(() => window.ready);
+  assert.deepEqual(await p.evaluate(() => window.ready), [
+    "confirm_staff_request",
+    "leave_message",
+    "request_status",
+  ]);
+  assert(
+    await p.evaluate(
+      () =>
+        window.announcedBeforeFetch &&
+        !window.wrongAPI &&
+        window.registered.confirm_staff_request.annotations.consequentialHint,
+    ),
+  );
   assert.equal(await p.locator("form").count(), 0);
   await check(p, "customer");
-  const code = await p.evaluate(async () => {
+  const preview = await p.evaluate(async () => {
     const r = await window.registered.leave_message.execute({ message: "What do you offer?" });
-    return r.structuredContent.confirmation;
+    return { code: r.structuredContent.confirmation, text: r.content[0].text };
   });
+  const { code } = preview;
   assert.match(code, /^OK-/);
   assert.equal(run(["-w", "workshop", "inbox"]).length, 0);
+  let prompt;
+  p.once("dialog", (dialog) => {
+    prompt = dialog.message();
+    return dialog.dismiss();
+  });
+  await assert.rejects(
+    p.evaluate((confirmation) => window.registered.confirm_staff_request.execute({ confirmation }), code),
+    /not sent/,
+  );
+  assert.equal(prompt, preview.text + "\n\nSend this request to staff?");
+  assert.equal(run(["-w", "workshop", "inbox"]).length, 0);
+  p.once("dialog", (dialog) => dialog.accept());
   const receipt = await p.evaluate(
     async (confirmation) =>
-      (await window.registered.confirm_staff_request.execute({ confirmation })).structuredContent,
+      (
+        await window.registered.confirm_staff_request.execute(
+          { confirmation },
+          { requestUserInteraction: (ask) => ask() },
+        )
+      ).structuredContent,
     code,
   );
   assert.equal(receipt.status, "pending");
@@ -396,6 +740,7 @@ async function gateway() {
   console.log("WebMCP registration and execution with a test browser adapter passed.");
   await p.context().close();
   await nativeWebMCP(state.guide);
+  await departmentTools();
 }
 
 try {

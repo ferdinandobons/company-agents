@@ -2,15 +2,18 @@
 
 from __future__ import annotations
 
+import json
 import re
 import shlex
 from argparse import Namespace
 from pathlib import Path
 
 from . import hosting, language, model_access
+from .discovery import INDEX
 from .models import Json, Problem
+from .protocols import CARD, MANIFEST
 from .providers import Local, Unavailable
-from .storage import HOME, STATE
+from .storage import HOME, STATE, inside
 from .store import Store
 
 
@@ -73,6 +76,20 @@ def unit(
         "",
     ]
     return "\n".join(lines)
+
+
+def _website_files(plan: Json) -> dict[str, str]:
+    """Keep publishable discovery documents separate from private service files."""
+    public = plan["discovery"]["primary_files"]
+    if not public:
+        return {}
+    paths = (CARD, MANIFEST, *INDEX)
+    if set(public) != set(paths):
+        raise Problem("Review the four website discovery files before generating a bundle.")
+    return {
+        "website" + path: json.dumps(public[path], ensure_ascii=False, allow_nan=False, indent=2) + "\n"
+        for path in paths
+    }
 
 
 def generate(store: Store, plan: Json, flags: Namespace) -> Json:
@@ -169,14 +186,20 @@ def generate(store: Store, plan: Json, flags: Namespace) -> Json:
         raise Problem("Choose a directory under an existing private parent.")
     changed = None
     if flags.reuse is not None:
+        if inside(directory.resolve(), flags.reuse):
+            raise Problem("Choose a directory outside the previous hosting bundle.")
         changed = [
             name
             for name, body in files.items()
             if hosting.bundle_file(flags.reuse, name) != body.encode()
         ]
     files["selection.json"] = selection
+    website = _website_files(plan)
     directory.mkdir(mode=0o700)
-    for name, body in files.items():
+    if website:
+        (directory / "website").mkdir(mode=0o700)
+        (directory / "website" / ".well-known").mkdir(mode=0o700)
+    for name, body in (files | website).items():
         with (directory / name).open("x", encoding="utf-8") as output:
             output.write(body)
     return {
@@ -186,6 +209,7 @@ def generate(store: Store, plan: Json, flags: Namespace) -> Json:
         "revision": plan["revision"],
         "directory": str(directory),
         "files": list(files),
+        "static_files": list(website),
         "reused_revision": plan["reused_revision"],
         "changed_service_files": changed,
         "user": user,
@@ -195,5 +219,10 @@ def generate(store: Store, plan: Json, flags: Namespace) -> Json:
         "encrypted_credential": credential,
         "admin_included": args.include_admin,
         "website_link": plan["website_link"],
-        "next": "Compare the files with the running services. Review access, costs and changes with the owner before installation. Keep the approved bundle for hosting --reuse. Follow docs/server.md.",
+        "discovery": plan["discovery"],
+        "next": (
+            "Compare the files with the running services. "
+            + ("Review static_files for the main website. Keep the rest private. " if website else "")
+            + "Review access, costs and changes with the owner before installation. Keep the approved bundle for hosting --reuse. Follow docs/server.md."
+        ),
     }

@@ -15,8 +15,9 @@ from pydantic import Field
 
 from . import onboarding, preparation, runtime
 from .connector_sdk import LIMIT, PROTOCOL, encode
+from .customer_access import DENIED, Customer, credentials
 from .models import SLUG, AnswerText, Connected, FieldValue, Handle, Json, Model, Problem, parse
-from .storage import HOME
+from .storage import HOME, STATE, inside
 from .store import Store
 
 CHANGED = "The business adapter changed. Inspect and review its operations again."
@@ -69,20 +70,37 @@ def address(store: Store, name: str, *, create: bool = False) -> Path:
 
 def initialize(store: Store, name: str, project: Path) -> Json:
     path = address(store, name, create=True)
-    dest = project.expanduser().resolve()
-    if dest.is_relative_to(HOME) or dest.is_relative_to(store.folder.parent):
-        raise Problem("Choose a new adapter folder in the business project outside Company Agents.")
-    dest.mkdir(mode=0o700)
-    for source, target in (
-        (Path(__file__).with_name("connector_sdk.py"), "company_adapter.py"),
-        (HOME / "docs" / "adapter.md", "adapter.md"),
+    dest = Path(os.path.abspath(project.expanduser()))
+    if (
+        dest != dest.resolve()
+        or any(name.casefold() == ".git" for name in dest.parts)
+        or inside(dest, HOME)
+        or inside(dest, STATE)
+        or inside(dest, store.folder.parent)
     ):
-        with (dest / target).open("xb") as stream:
-            stream.write(source.read_bytes())
+        raise Problem("Choose a new adapter folder in the business project outside Company Agents.")
+    files = (
+        (Path(__file__).with_name("connector_sdk.py"), "company_adapter.py"),
+        (Path(__file__).with_name("adapter_starter.py"), "starter.py"),
+        (HOME / "docs" / "adapter.md", "adapter.md"),
+    )
+    contents = [(dest / name, source.read_bytes()) for source, name in files]
+    dest.mkdir(mode=0o700)
+    created: list[Path] = []
+    try:
+        for target, data in contents:
+            with target.open("xb") as stream:
+                created.append(target)
+                stream.write(data)
+    except OSError:
+        for target in created:
+            target.unlink(missing_ok=True)
+        dest.rmdir()
+        raise
     return {
         "project": str(dest),
         "socket": str(path),
-        "next": "Read adapter.md. Build adapter.py here with the business owner's approval. Start it separately with python3 adapter.py --socket PATH, then run connector inspect.",
+        "next": "Read adapter.md and run python3 starter.py for a fictional example. Build adapter.py here for the approved operations. Start it separately with python3 adapter.py --socket PATH, then run connector inspect.",
     }
 
 
@@ -123,6 +141,8 @@ def _request(store: Store, name: str, message: Json) -> Json:
         raise Problem(INVALID, 502) from None
     if response.get("error") == "changed":
         raise Problem(CHANGED, 409)
+    if response.get("error") == "denied":
+        raise Problem(DENIED, 403)
     if "error" in response:
         raise Problem("The business system could not complete this check.", 503)
     return response
@@ -140,7 +160,7 @@ def catalog(store: Store, name: str) -> dict[str, Connected]:
         raise Problem("Check the adapter protocol and its list of operations.", 502)
     caps: dict[str, Connected] = {}
     for spec in source:
-        if not isinstance(spec, dict) or set(spec) != {
+        if not isinstance(spec, dict) or set(spec) - {"access", "memory"} != {
             "id",
             "name",
             "description",
@@ -156,6 +176,11 @@ def catalog(store: Store, name: str) -> dict[str, Connected]:
             raise Problem("Use distinct adapter operation names.", 502)
         runtime.normalized(cap, runtime.example(cap))
         caps[cap.id] = cap
+    for cap in caps.values():
+        try:
+            cap.check_sources(caps)
+        except ValueError as exc:
+            raise Problem(str(exc), 502) from None
     return caps
 
 
@@ -224,12 +249,39 @@ def _validate(cap: Connected, phase: str, result: Json) -> Json:
     return result
 
 
-def call(store: Store, cap: Connected, phase: str, **fields: Any) -> Json:
+def authorize(store: Store, cap: Connected, credential: str) -> Json:
+    reply = _request(
+        store,
+        cap.connector,
+        {
+            "build": cap.build,
+            "operation": cap.id,
+            "phase": "authorize",
+            "credential": credential,
+        },
+    )
+    if (
+        reply.get("build") != cap.build
+        or set(reply) != {"build", "customer"}
+        or not isinstance(reply["customer"], dict)
+    ):
+        raise Problem(DENIED, 403)
+    return dict(reply["customer"])
+
+
+def call(
+    store: Store, cap: Connected, phase: str, *, customer: Customer | None = None, **fields: Any
+) -> Json:
+    if set(fields) & {"credential", "customer", "expected_subject", "build", "operation", "phase"}:
+        raise Problem(DENIED, 403)
+    fields.update(credentials(cap, customer))
     packet = {"build": cap.build, "operation": cap.id, "phase": phase, **fields}
     reply = _request(store, cap.connector, packet)
     if reply.get("build") != cap.build:
         raise Problem(CHANGED, 409)
     if set(reply) != {"build", "result"} or not isinstance(reply["result"], dict):
+        raise Problem(INVALID, 502)
+    if customer and customer.credential.encode() in encode(reply["result"]):
         raise Problem(INVALID, 502)
     try:
         return _validate(cap, phase, reply["result"])
@@ -239,10 +291,13 @@ def call(store: Store, cap: Connected, phase: str, **fields: Any) -> Json:
         raise Problem(INVALID, 502) from None
 
 
-def preview(store: Store, cap: Connected, inputs: Json) -> Json:
+def preview(store: Store, cap: Connected, inputs: Json, *, customer: Customer | None = None) -> Json:
+    credentials(cap, customer)
     clean = runtime.normalized(cap, inputs)
     checked(store, cap)
-    return call(store, cap, "prepare" if cap.mode == "action" else "read", inputs=clean)
+    return call(
+        store, cap, "prepare" if cap.mode == "action" else "read", inputs=clean, customer=customer
+    )
 
 
 def setup(store: Store, form: Inspect) -> Json:
@@ -298,5 +353,5 @@ def setup(store: Store, form: Inspect) -> Json:
         "operations": [
             cap.model_dump(exclude={"connector", "build", "kind", "enabled"}) for cap in specs.values()
         ],
-        "next": "Probe each selected operation with test data. Review its effect and build before proposing it.",
+        "next": "Probe guest operations with test data. For protected tools, check customer access on a test backend. Review the build, permissions and memory fields before activation.",
     }

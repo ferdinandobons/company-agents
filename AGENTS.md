@@ -19,6 +19,12 @@ Use the owner's language and one question their customers ask. Keep the same thr
 
 Show what the customer gets and what staff still decide. A customer can name a business or describe what they need. The customer’s AI agent must find the business and be able to contact it. A website link can help if the search fails. Adapt [the restaurant example](WHY_THIS_AGENT.md) to the owner's business. Explain technical terms only when they help the owner make a decision.
 
+## Connect a business website
+
+Follow [website setup](docs/hosting.md#prepare-a-website-change). Before creating a workspace, check the exact website host, DNS, HTTPS, proxy and existing discovery documents. Keep the website host by default. If it only serves files, agree on a subdomain for `runtime_host` first. Use `hosting` to show approved services, access levels, addresses, catalog, public examples, head links and footer link. Preview the Agent Card and guide locally before publishing. Preserve existing routes and entries. Only use a separate workspace for an independently managed agent. Never publish a workspace list or add departments automatically.
+
+Explain guest access, verified contact and sign-in for each live operation. Ask before retaining customer data. Follow [conversation settings](docs/conversations.md) and [evaluation](docs/evaluation.md). Review a harmless read and a changed request with the owner. Obtain approval before live probes, costs, publication or changes to the site. Check `readiness --check-site DIR` against the approved bundle and verify an external read separately. Report discovery, access and confirmed outcomes separately.
+
 ## Everyday changes
 
 Use `./companyagents -w ID` before workspace commands. Do not repeat initial setup.

@@ -10,11 +10,11 @@ import tempfile
 from pathlib import Path
 
 from .models import PRIVATE, Json, Problem
-from .storage import HOME
+from .storage import HOME, STATE, inside
 from .store import Store
 
 GUIDE = "https://github.com/ferdinandobons/company-agents/blob/main/docs/maintenance.md"
-FILES = {"codex": "AGENTS.md", "claude": "CLAUDE.md"}
+FILES = {"codex": "AGENTS.md", "claude": "CLAUDE.md", "gemini": "GEMINI.md"}
 MAX_FILE = 512 * 1024
 
 
@@ -92,18 +92,22 @@ def handoff(
             "For a different coding agent, use the suggested text in its existing project instructions."
         )
     folder = Path(os.path.abspath(project))
+    home = Path.home()
     if (
         folder != project.resolve()
         or folder != folder.resolve()
         or not folder.is_dir()
         or folder.parent == folder
-        or folder in {HOME, Path.home().resolve()}
-        or folder.is_relative_to(store.folder)
+        or (home.exists() and folder.samefile(home))
+        or inside(folder, HOME)
+        or inside(folder, STATE)
+        or inside(folder, store.folder)
+        or any(part.casefold() == ".git" for part in folder.parts)
         or folder.stat().st_uid != os.getuid()
         or folder.stat().st_mode & 0o022
     ):
         raise Problem(
-            "Choose the owner-controlled business project folder, separate from the software and data."
+            "Choose the owner-controlled business project folder outside Company Agents, its data and Git metadata."
         )
     path = folder / name
     before, mode = current(path)

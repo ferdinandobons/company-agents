@@ -11,6 +11,7 @@ import socketserver
 import stat
 import sys
 import threading
+import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -24,7 +25,13 @@ def encode(packet: object) -> bytes:
     return json.dumps(packet, allow_nan=False, sort_keys=True, separators=(",", ":")).encode() + b"\n"
 
 
-def serve(operations: list[Packet], handle: Callable[[Packet], Packet], *, revision: str = "") -> None:
+def serve(
+    operations: list[Packet],
+    handle: Callable[[Packet], Packet],
+    *,
+    revision: str = "",
+    authorize: Callable[[str], Packet] | None = None,
+) -> None:
     """Expose named operations on a private socket. Never run shell commands from a request."""
     parser = argparse.ArgumentParser(description="Start this business adapter on its private socket.")
     parser.add_argument("--socket", required=True, type=Path)
@@ -60,6 +67,9 @@ def serve(operations: list[Packet], handle: Callable[[Packet], Packet], *, revis
     stamp = build.hexdigest()
     manifest = {"protocol": PROTOCOL, "build": stamp, "operations": operations}
     modes = {op["id"]: op["mode"] for op in operations}
+    access = {op["id"]: op.get("access", "guest") for op in operations}
+    if any(level != "guest" for level in access.values()) and authorize is None:
+        parser.error("Connect the business's customer verification before starting protected tools.")
     if not modes or len(modes) != len(operations) or len(encode(manifest)) > LIMIT:
         parser.error("Provide a small catalogue of distinct operations.")
 
@@ -68,7 +78,44 @@ def serve(operations: list[Packet], handle: Callable[[Packet], Packet], *, revis
             return manifest
         if message.get("protocol") != PROTOCOL or message.get("build") != stamp:
             return {"error": "changed"}
-        mode = modes.get(message.get("operation"), "")
+        tool = message.get("operation")
+        mode = modes.get(tool, "")
+        token = message.pop("credential", None)
+        expected = message.pop("expected_subject", None)
+        version = message.pop("permission_version", None)
+        if "customer" in message:
+            return {"error": "denied"}
+        if access.get(tool, "guest") != "guest":
+            if not authorize or not isinstance(token, str) or not token:
+                return {"error": "denied"}
+            # Only the business can turn a credential into a customer. Recheck
+            # on *every* read, prepare, commit and receipt query.
+            customer = authorize(token)
+            if (
+                not isinstance(customer, dict)
+                or set(customer)
+                != {"subject", "access", "operations", "expires_at", "permission_version"}
+                or not isinstance(customer["subject"], str)
+                or not customer["subject"]
+                or token.encode() in encode(customer)
+                or not isinstance(customer["operations"], list)
+                or tool not in customer["operations"]
+                or customer["access"] != access[tool]
+                or type(customer["expires_at"]) is not int
+                or customer["expires_at"] <= time.time()
+            ):
+                return {"error": "denied"}
+            if message["phase"] == "authorize":
+                return {"build": stamp, "customer": customer}
+            if (
+                expected != customer["subject"]
+                or not version
+                or version != customer["permission_version"]
+            ):
+                return {"error": "denied"}
+            message["customer"] = customer
+        elif token is not None or expected is not None or version is not None:
+            return {"error": "denied"}
         phases = {"read": {"read"}, "action": {"prepare", "commit", "status"}}
         if message.get("phase") not in phases.get(mode, set()):
             return {"error": "unsupported"}

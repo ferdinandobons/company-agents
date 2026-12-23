@@ -1,50 +1,97 @@
 # Help customers continue a conversation
 
-Your coding agent sets up the tools. Your company agent uses the tools you publish. Keep setup commands private.
+A customer asks if two projectors are available. Then they ask “How much for those?” Your company agent can carry the quantity into a quote, ask which branch they want and then check the price. A later “Just one” needs a fresh quote and approval.
 
-## Start with the customer's words
+## Choose what to remember
 
-Ask the owner for a typical request and one thing a customer might change. Use fictional examples. For each request, name the tool, the source of the answer and the point where approval is needed.
+| Feature | What it keeps | When it stops working |
+| --- | --- | --- |
+| **Conversation Memory** | One current draft for a connected tool or staff request. | Up to one hour from the first turn or 24 messages. An edit does not extend the hour. |
+| **Request Memory** | Selected inputs when the customer asks to save a connected request. Off by default. | Once resumed, forgotten or expired. Choose 1–720 hours per tool. |
+| **Customer Preferences** | Fixed choices a signed-in customer explicitly saves for one connected tool. Off by default. | When cleared or 90 days after the last save. Saving replaces the whole set for that tool. |
 
-| A customer might say | What the company agent should do |
-| --- | --- |
-| “Do you have two?” | Check availability. Ask for missing dates or a location. |
-| “How much to rent them?” | Get a quote. Ask for any details the new tool needs. |
-| “Actually, just one.” | Revise the current quote and show all terms again. |
-| “Ask someone about delivery.” | Show a draft for staff if that service is enabled. |
+Resume through the same business, channel, tools and settings. Protected requests also need the same customer and permission version. A settings revision makes earlier drafts and preferences unavailable.
 
-Give each tool a distinct name. “Check availability” and “Get a rental quote” can take the same fields and do different things. Label dates clearly, list allowed choices and validate them in the business system. Use a read for information, a staff request for human review and a connected action for a change the business system can confirm.
+## Configure the business adapter
 
-## Read the local plan
+In the business project, your coding agent declares the operations in the [adapter](adapter.md). This example assumes the adapter already implements stock checks, quotes and [customer access](adapter.md#customer-access).
 
-In the existing installation, replace `ID` with the selected workspace. Use the same service account and data directory on the server.
-
-```sh
-./companyagents -w ID context
-./companyagents -w ID guide --phase 3
-./companyagents -w ID verify
+```python
+branch = {"key": "branch", "label": "Branch", "example": "East", "choices": ["East", "West"]}
+quantity = {"key": "quantity", "label": "Quantity", "format": "quantity", "example": "2"}
+stock = {
+    "id": "stock", "name": "Check stock", "description": "Check available units.",
+    "mode": "read", "fields": [{**quantity, "key": "units"}, branch], "outputs": [],
+}
+reserve = {
+    "id": "reserve", "name": "Get a quote", "description": "Quote and reserve equipment.",
+    "mode": "action", "fields": [quantity, branch], "outputs": ["total"], "access": "guest",
+    "memory": {
+        "carry_from": {"stock": {"quantity": "units"}},
+        "request_hours": 2, "request_fields": ["quantity", "branch"],
+    },
+}
+member = {
+    **reserve, "id": "member", "name": "Get a member quote", "access": "signed_in",
+    "memory": {"preferences": ["branch"]},
+}
+operations = [stock, reserve, member]
 ```
 
-`context` and the optional setup MCP tool `workspace_context` return a `conversation_plan` for the current revision. It lists enabled tools, effects and field names. Ask a different question for each tool in `test_separately`. These groups share input names. Also check tools that sound similar. Compare the plan with the smaller selection you intend to publish.
+Here `reserve.quantity` takes its value from `stock.units`. The branch stays blank. Both tools must be available to this customer, use the same adapter build and access level, and have compatible fields. Explicit values win. Prices, approvals and receipts never transfer.
 
-`verify` works on a disposable copy. `isolated_drafts` lists services where it started two separate requests with partial details. It keeps connected inputs incomplete to avoid calling a business system. `connected_schema_only` still needs an authorized [adapter test](adapter.md). Local checks cannot prove model selection, live availability or delivery.
+The mapping applies when the customer’s AI agent selects a tool by its exact name or sends structured data. For a natural follow-up such as “How much for those?”, both the model and the local checks must recognize the reference. If a change is unclear, the customer may need to repeat it. Send the exact changed fields for reliable edits. Start a new conversation for an unrelated request.
+
+Run the adapter in a test environment. Replace `ID` with the workspace, `desk` with the adapter name and `N` and `SHA` with the revision and build from inspection.
+
+```sh
+./companyagents -w ID guide --phase 3
+./companyagents -w ID connector inspect desk
+./companyagents -w ID connector propose desk stock reserve member --revision N --build SHA --preview
+```
+
+The preview saves nothing. Repeat the last command without `--preview` to create the proposal. Follow the [review and approval steps](adapter.md#one-definition-one-review). Publishing an action also needs `--allow-actions` and explicit tool names.
+
+## Send a customer message
+
+Follow the [A2A example](protocols.md#test-a2a-over-http). Check `/agent/tools` for the main agent or `/agent/NAME/tools` for a department. Read `access`, `requestMemory` and `customerPreferences` there. Send the `A2A-Version: 1.0` header and a new UUID for each message. For an identical retry reuse the original ID and body.
+
+Use a binding listed on the Agent Card. Read `message.metadata` for HTTP+JSON or `result.message.metadata` for JSON-RPC. Both use the same commands and status values.
+
+- **Guest** needs no login. Use `guest` for approved low-risk operations, such as reservations paid at pickup. Anyone holding a guest reference may be able to use it. Keep references and conversation IDs private.
+- **Verified Contact** (`verified_contact`) and **Signed-in Customer** (`signed_in`) rely on the business for verification. Use [both protected A2A headers](adapter.md#customer-access) on every message through the HTTPS proxy. Keep credentials out of the message body. A confirmation code or Poppy signature cannot prove customer identity.
+
+Each row below gives the **only** part in `message.parts`. A follow-up includes the returned `message.contextId`. A new conversation omits it. Replace placeholders with the actual private values.
+
+| Intent | Conversation | Part |
+| --- | --- | --- |
+| Check stock | New | `{"data":{"tool":"stock","inputs":{"units":"2","branch":"East"}}}` |
+| Start the quote | Follow-up | `{"data":{"tool":"reserve","inputs":{}}}` |
+| Choose a branch | Follow-up | `{"data":{"tool":"reserve","inputs":{"branch":"West"}}}` |
+| Change quantity | Follow-up | `{"text":"Just one"}` |
+| Clear the draft | Follow-up | `{"text":"Discard draft"}` |
+| Or save it for later | Follow-up | `{"data":{"memory":"save_request"}}` |
+| Resume the saved draft once | New | `{"data":{"memory":"resume_request","reference":"draft_…"}}` |
+| Or forget it without resuming | New | `{"data":{"memory":"forget_request","reference":"draft_…"}}` |
+| Save a member preference | New | `{"data":{"memory":"set_preferences","tool":"member","inputs":{"branch":"West"}}}` |
+| Inspect preferences | New | `{"data":{"memory":"show_preferences","tool":"member"}}` |
+| Remove preferences | New | `{"data":{"memory":"forget_preferences","tool":"member"}}` |
+
+Ask permission before saving. Saving a request clears the active draft and approval. The reply returns a private `reference`, `saved_fields` and `expires_in_seconds`. Exact text commands `Save draft`, `Resume draft_…` and `Forget draft_…` also work. Resuming asks for missing fields or checks current terms again.
+
+Preferences fill missing fields only when a new conversation starts with a structured tool request. Look for `applied_preferences`. They leave existing drafts and resumed requests unchanged.
+
+**Confirm only the latest offer** with the customer's approval. Send `{"text":"Confirm OK-…"}` in the same conversation within the returned time, at most 15 minutes. A correction invalidates the old offer. Only `confirmed` proves a connected action succeeded. For `verifying`, use `operation_status` with the private receipt. Never submit the order again to find its status. A staff request marked `pending` still needs a decision.
 
 ## Test two customers before launch
 
-Use a test workspace and a test backend. Ask before spending money, sending data or changing records. Follow [the A2A example](protocols.md#test-a2a-over-http). Read the allowed tools and field names from `/agent/tools`. Keep each conversation ID private.
+1. Run `./companyagents -w ID context` and check `conversation_plan.test_separately` for similar tools. Run `./companyagents -w ID verify`. It checks separate incomplete drafts on a disposable copy. Tools under `connected_schema_only` still need a business test. [Evaluate routing](evaluation.md) separately.
+2. With permission, use two parallel test clients against a fictional backend. Send only quantity from one and only branch from the other. Expect different context IDs and separate missing fields. Complete each request in its own context.
+3. Edit one quote. Check that the old approval and the other customer's approval both fail. Test saving, resuming after restart and forgetting. Verify that a different signed-in customer cannot resume the saved request or read those preferences.
+4. Only with approval, confirm one test offer. Retry the identical message. Verify one order in the backend. Report the outcome without customer messages, credentials or private references.
 
-1. Start two requests without a context ID. Give one customer a quantity and the other a location. Expect two different `message.contextId` values and `needs_details` for incomplete requests.
-2. Alternate their replies. Send each new message with its own UUID and the right context ID. Check that the summary contains only that customer's details. Retry the same message with the same UUID and body to check for duplicates.
-3. Change one detail. Expect a fresh summary. The earlier confirmation and the other customer's confirmation must both fail in this conversation. Check the backend for unintended writes.
-4. Only with approval in the test system, send `Confirm` followed by the latest code in the same conversation. Check the receipt in the system that owns the order. A staff request marked `pending` still needs a decision. If the result is uncertain, check its status before trying again.
-5. Repeat with natural questions if the owner enabled a model. Test an unavailable item and an ambiguous edit. Record the selected tool and expected outcome. Keep private references and raw customer messages out of reports.
+## Check retention
 
-Show the owner one working example, any confusing questions and what still needs testing. Narrow the published tools or improve their names if a question goes to the wrong service. Review changes with the owner before activation.
+`./companyagents -w ID memory` shows counts only. Expiry blocks reuse immediately. Later conversation activity removes expired rows. Run `./companyagents -w ID memory --purge-expired` to remove expired conversation records, replay data, sessions, saved requests and preferences without waiting for traffic.
 
-## What carries over
-
-A conversation keeps one short-lived draft for the current tool. A clear reply such as “just one” can change a quantity. If two dates could fit, send the field name and value, such as `start_date: 2027-05-09`, using the actual tool's field name. For precise changes, send structured fields for the same tool. An unclear correction can require details again. Switching tools starts a separate draft. “Discard draft” clears the current draft. It cannot cancel an existing order.
-
-A2A and signed Poppy sessions use their own conversation identifiers. Keep customers and channels separate. A conversation lasts at most one hour or 24 messages. After a settings revision, start a new conversation and review the terms again. An anonymous context is a private reference. For account data or sensitive actions the business must verify identity and permission separately.
-
-An optional model receives the current short question, public tool names, purposes and field labels. For a follow-up it can also receive the active tool name and missing field names. Saved draft values and earlier messages stay out of that prompt. A supervised model service handles up to four calls at once under one attempt limit. On a busy response, wait and retry the same message. Direct tools and exact confirmations work without a model.
+Clearing a draft or preference leaves previous replies available for retries until the conversation expires. Poppy also keeps conversation events during this period. Memory cleanup leaves backups, inbox submissions and business orders alone. Resolved action receipts expire seven days after submission and are pruned on later activity. Unresolved actions need reconciliation.

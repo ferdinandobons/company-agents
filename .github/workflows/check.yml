@@ -1,0 +1,42 @@
+name: Product checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: product-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Prepare the project toolchain
+        run: |
+          sh scripts/bootstrap-uv
+          echo "$PWD/.company-tools" >> "$GITHUB_PATH"
+          echo "UV_CACHE_DIR=$PWD/.company-tools/cache" >> "$GITHUB_ENV"
+          echo "UV_PYTHON_INSTALL_DIR=$PWD/.company-tools/python" >> "$GITHUB_ENV"
+          chrome="$(command -v google-chrome)"
+          echo "CHROME_PATH=$chrome" >> "$GITHUB_ENV"
+      - name: Install locked dependencies
+        run: |
+          ./companyagents install
+          uv --no-config venv --no-project --python .venv/bin/python .dev-tools
+          uv --no-config pip install --python .dev-tools/bin/python --only-binary=:all: --require-hashes -r requirements-dev.lock
+          npm --prefix web ci --ignore-scripts --no-audit --no-fund
+      - name: Run the full suite
+        run: ./scripts/check --full

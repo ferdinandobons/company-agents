@@ -1,61 +1,149 @@
-# Build a business adapter
+# Connect Company Agents to your business
 
-A coding agent writes the adapter in the business project. It translates a few public operations into calls to that business's existing software. Keep the adapter, its tests and its credentials outside Company Agents. Leave the core unchanged.
+An adapter translates approved tools into calls to your existing software. Your coding agent builds it **in the business project** without changing Company Agents. The adapter runs beside Company Agents on a private socket. The backend can be elsewhere.
 
-Start with a single read. For a change to an external system, use a test account or a fictional backend until the owner has reviewed the exact operation, permissions, limits, failure cases and recovery. Public actions are for low-risk tasks that the business explicitly allows anonymous visitors to perform. A confirmation code does not authenticate a customer. Keep payments, private account data and actions requiring verified identity off this channel.
+For example, a shop can let a guest reserve two projectors and pay at pickup. The customer approves the terms and the backend saves the order. The shop collects payment later. If staff must still decide, use a staff request and say it is pending.
 
 ## One definition, one review
 
-Your coding agent runs these commands on the host. A business owner can stay in the same conversation. Start in an existing workspace. The example uses an imaginary label printer.
+Run `./companyagents` commands from the installed project as the service account. Replace `ID` with the workspace. This guide uses a fictional print shop called `press`.
 
-1. Run `./companyagents -w ID connector init press /srv/business/press`. Choose a new directory in a private business project outside the product. The command creates the SDK and this guide. It also returns the private socket path. Use `connector address press` to retrieve it later.
-2. Write the adapter in that directory following the contract below. Define each operation once. Review the code, permissions, dependencies and error cases. Use fictional data and a restricted test service. Start it with `python3 adapter.py --socket PATH` under supervision. Keep credentials in the business environment.
-3. Run `./companyagents -w ID connector inspect press`. Record the build and workspace revision. Review the full list and choose the operations the owner wants. Changes to the adapter can invalidate existing bindings listed in `needs_review`.
-4. Run `./companyagents -w ID connector probe press label_colors` and probe each proposed operation. Supply fictional JSON through `--inputs -` to override the example. This contacts the adapter. A probe asks only for a read or a quote. Check the adapter code and backend permissions before running it.
-5. Run `./companyagents -w ID connector propose press label_colors --revision N --build SHA`. Add other approved names after the first. The command imports their definitions and creates the usual versioned proposal. No second list of fields or edits to the product are needed. Add `--preview` for a dry run.
-6. Run `./companyagents -w ID review REQUEST`. Explain what can change and whose authority is used. Only with the owner's explicit approval of that version, run `./companyagents -w ID decide REQUEST approve --version N` followed by `./companyagents -w ID verify`. The review version is separate from the workspace revision.
-
-Verification checks the schema in isolation. It lists these services under `connected_schema_only`. Before going live, use a test account to verify an actual action, refusal, lost reply and retry. Check the saved record independently. Public access is a separate choice. Name each service with `--expose` and include `--allow-actions` only for approved business actions. A staff inbox uses `--accept-requests`.
+1. **Create once.** Run `./companyagents -w ID connector init press /srv/business/press`. Use a new folder under an existing private business project outside the installation and its data directory. Skip this step if the folder already exists. Use `./companyagents -w ID connector address press` to retrieve the socket path.
+2. **Try the example.** In that folder run `python3 starter.py`. It checks stock, prices a sample order and tests a duplicate delivery in memory. It cannot run as a service. Keep `company_adapter.py` unchanged. Write `adapter.py` for the approved operations using the contract below.
+3. **Connect a test backend.** Check permissions and run `python3 adapter.py --socket PATH`. Use the exact private path. Run `./companyagents -w ID connector inspect press`. Record `build`, `revision` and any existing tools marked `needs_review`.
+4. **Try each guest operation.** Run `./companyagents -w ID connector probe press label_stock`. Substitute your tool ID. A probe contacts the adapter for a read or a quote using its example. Use `--inputs -` for fictional JSON on standard input. For protected operations use the customer flow below.
+5. **Propose.** Run `./companyagents -w ID connector propose press label_stock --revision N --build SHA` with the inspected revision and build. List up to eight tool IDs after `press`. Add `--preview` for a dry run.
+6. **Review.** Run `./companyagents -w ID review REQUEST`. Explain what the tools can read, save and change. After the owner approves this exact proposal, run `./companyagents -w ID decide REQUEST approve --version VERSION`. Use the proposal's version here, separate from the workspace revision.
+7. **Verify.** Run `./companyagents -w ID verify`. Connected tools in `connected_schema_only` passed local checks only. With permission, run `./companyagents -w ID readiness --probe label_stock` to test an enabled guest operation. Verify protected tools and orders separately before publication.
 
 ## The adapter project
 
-Use the generated `company_adapter.py` unchanged. The installed Python interpreter and standard library are enough. Put the business code in `adapter.py`. Import `serve` from `company_adapter` and call `serve(operations, handle)` when run as a script. The SDK handles the private socket. For other modules or mapping files, pass a stable `revision` string that changes when those dependencies change. Keep keys out of the revision.
+Define `operations` as a list of 1–60 Python dictionaries. Keep the whole list and each message under 64 KiB. `handle(message)` receives one request and returns a dictionary. Import `serve` from `company_adapter`. Call `serve(operations, handle)` for guest tools or add the callback below for protected tools. The SDK needs only the Python standard library.
 
-List the operations as Python dictionaries. Only declare operations the owner wants to make available. Each has the following fields.
-
-| Field | What to provide |
+| Field | Contract |
 |---|---|
-| `id` | Unique tool name, starting with a lowercase letter, then lowercase letters, digits or underscores. Maximum 40 characters |
-| `name`, `description` | Plain public names and explanations, up to 80 and 240 characters respectively |
-| `mode` | `read` for current information or `action` for a proposal that needs explicit confirmation |
-| `fields` | Up to 16 required inputs. Each has `key`, `label`, `example` as strings. Optional `format` is text, date (YYYY-MM-DD), time (HH:MM) or quantity (positive integer string). Optional `choices` lists permitted strings. Use fictional examples that can run against the test business |
-| `outputs` | List the only public field names allowed in `values`. Use the same naming rules as for tool IDs. An action needs at least one input and one output |
+| `id` | Unique tool ID. Start with a lowercase letter, then use lowercase letters, digits or underscores. Maximum 40 characters. |
+| `name`, `description` | Public name and purpose, up to 80 and 240 characters respectively. |
+| `mode` | `read` for information or `action` for a change that needs a separate customer confirmation. |
+| `fields` | Up to 16 required inputs. Each needs a unique `key`, a `label` and a fictional `example`. Optional `format` is `text`, `date` (YYYY-MM-DD), `time` (HH:MM) or `quantity` (1–9 digits, positive, no leading zero). Optional `choices` lists up to 32 distinct strings and must include the example. |
+| `outputs` | Up to 24 unique names allowed in `values`. Field keys and outputs use the tool ID format. Actions need at least one input and one output. |
+| `access` | Optional. Choose `guest`, `verified_contact` or `signed_in` separately for each operation. |
+| `memory` | Optional. Choose individual inputs that may carry over or be saved. |
 
-Implement `handle(request)` returning a dictionary. The SDK supplies `operation` (the id), `phase` and protocol metadata. All inputs are strings. Parse and validate them again where business rules apply. Never evaluate text as code or use an address supplied by a customer. Credentials stay in the adapter process. Use a fixed private destination, strict timeouts and bounded replies. Keep each call under three seconds.
+**Existing adapters** default to guest access and no extra memory. For protected tools obtain the current SDK with `connector init` in a separate folder. Review before replacing it. The build covers the SDK, main file, operations and `revision`. Change this revision string when imported code or mappings change. Keep secrets out of it. Inspect and review every affected tool again.
+
+Map reserved names to public names before inspection. For example, rename a backend input called `request_id` to `order_number` if that is what the customer provides. Keep internal output fields such as `reference` and `confirmation` out of `values`.
+
+### Names customers use
+
+For a text field with fixed `choices`, add up to 48 optional `aliases`. Use the names customers actually say. Map each name to one approved value.
+
+```json
+{"key":"city","label":"Pickup city","example":"Milan","choices":["Milan","Turin"],"aliases":{"Milano":"Milan","Torino":"Turin"}}
+```
+
+An Italian customer can say “Milano”. The business receives `Milan`. A structured request still uses `Milan`. Keep names distinct even when read in lowercase. Use full names for common words that can be mistaken for codes. Changing aliases requires a new review. Try both languages in the [conversation tests](evaluation.md).
+
+## Customer access
+
+| Setting | Who verifies the customer | Example |
+|---|---|---|
+| `guest` | No customer login. The business must explicitly allow the operation for guests. | Reserve a projector and pay at pickup. |
+| `verified_contact` | The business verifies control of an email address or phone number and checks access to the specific record. | Change a pickup time. |
+| `signed_in` | The business checks the customer's existing account and its permissions. | Read a customer's own open order. |
+
+A confirmation code approves a particular change. It cannot establish identity. Keep payment details, passwords and verification codes in the business's own flow.
+
+For protected tools, the business issues a short-lived credential after verification. Start the server behind HTTPS using the full `after_approval.customer` command from the approved hosting plan. It pins the revision, tools and permissions. The customer’s AI agent sends these headers on each A2A POST to the verified business endpoint, such as `/agent/sales/message:send`. Never forward a credential across redirects, to another department or to an unverified host.
+
+```http
+Content-Type: application/json
+A2A-Version: 1.0
+Authorization: Bearer <credential>
+X-Company-Tool: <protected tool ID>
+```
+
+The credential accepts 16–4,096 ASCII letters, digits or `._~+/-`, followed by up to two optional `=` characters. Use the original tool ID for confirmation and receipt checks. Omit `Authorization` and `X-Company-Tool` for guests. Start a new conversation when switching access. Poppy, WebMCP, local MCP and setup probes cannot carry customer credentials.
+
+For a first structured call the selected protected tool can also be identified by `data.tool`. Always include `X-Company-Tool` for text, confirmation, saved requests and status. JSON-RPC uses the same headers and access checks at the interface URL in the Agent Card. A grant can cover multiple services. Only the tool selected for this message is available to the model.
+
+Use one protected connector per public agent so that only one trusted verifier ever sees a credential. It can expose many operations and call several business systems. You can also use guest connectors. If teams use different sign-ins, use [separate agents](https://github.com/ferdinandobons/company-agents/blob/main/docs/hosting.md#several-agents-on-one-domain). The business provides the login or contact verification flow.
+
+Your adapter must supply `authorize(token)`. The SDK passes the token without the Bearer prefix. Check expiry, intended service, permissions and revocation with the business on every call. Return an empty dictionary for denied access. The following example assumes you supply `business.verify_access`, `operations` and `handle`.
+
+```python
+from company_adapter import serve
+
+def authorize(token):
+    account = business.verify_access(token)
+    if not account:
+        return {}
+    return {
+        "subject": account.opaque_id,
+        "permission_version": account.permission_version,
+        "access": account.access,
+        "operations": account.allowed_tool_ids,
+        "expires_at": account.expires_at,
+    }
+
+if __name__ == "__main__":
+    serve(operations, handle, authorize=authorize, revision="1")
+```
+
+The `Grant` contract requires exactly these five fields.
+
+- `subject` is a stable, opaque customer ID unique to the business. `permission_version` changes whenever access changes, including changes to individual records. Use 1–128 ASCII letters, digits, underscores, dots, colons or hyphens for each. Never reuse a subject for another person.
+- `access` must match the tool exactly. A signed-in credential does not automatically grant verified-contact access. `operations` is a list of 1–60 authorized tool IDs including the selected tool. Only published tools in the same adapter build with matching access are available.
+- `expires_at` is an integer Unix timestamp in the future. Use the actual credential expiry. Keep credentials out of grants, messages, URLs, logs and model prompts.
+
+The SDK rechecks access before each protected phase. It passes `message["customer"]` to `handle` and removes the credential. Guest calls omit this field. Use the verified subject. The backend must check ownership and permission for each record, including at write time.
+
+## Memory settings
+
+**Conversation Memory** keeps one short-lived draft for up to one hour or 24 messages. To reuse fields across tools, declare the mapping on the receiving operation. Here is the `memory` value for `print_labels` in `starter.py`.
+
+```json
+{
+  "carry_from": {"label_stock": {"color": "color"}},
+  "request_hours": 24,
+  "request_fields": ["color", "copies"]
+}
+```
+
+`carry_from` maps each source tool to **destination field → source field**. Choose up to eight source tools. Both tools must be available in the same adapter build with identical access and formats. If the destination lists choices, it must accept every source choice. Explicit inputs win. Only inputs can carry over.
+
+**Request Memory** is off by default. Choose both `request_hours` (1–720) and `request_fields` (up to 16 distinct inputs). With permission, the customer's AI agent sends one command per data part.
+
+| Goal | Command |
+|---|---|
+| Save the current draft and clear pending approval | `{"memory":"save_request"}` |
+| Resume once in a new conversation | `{"memory":"resume_request","reference":"..."}` |
+| Discard a saved draft | `{"memory":"forget_request","reference":"..."}` |
+
+Keep the returned reference private. A guest with the reference can retrieve the draft under the same channel and settings. Protected drafts also require the same customer and permission context. Recheck availability and prices. A saved draft never confirms an order.
+
+**Customer Preferences** are off by default. On a `signed_in` tool, list up to eight fixed-choice fields in `preferences`. For example, a tool called `pickup` with `"preferences":["branch"]` can accept `{"memory":"set_preferences","tool":"pickup","inputs":{"branch":"West"}}` with permission. Use a new conversation for each preference command. Use `show_preferences` or `forget_preferences` with just `memory` and `tool`. Saving replaces the previous choices for that tool for 90 days. Preferences fill missing inputs in a new structured request. They never authorize an action.
+
+Use `./companyagents -w ID memory` for counts. Add `--purge-expired` to remove expired entries. Business orders are separate.
 
 ## Operation phases
 
-1. **read** receives `inputs`. Return `{"status":"answered","text":"Public answer","values":{}}`. The caller gets the answer immediately.
-2. **prepare** receives `inputs`. This is a read-only quote. Return `{"status":"offered","text":"Exact public terms","values":{"total":"30 EUR"},"offer_id":"private-quote-id","expires_at":1800000000}`. Replace the example timestamp with an integer Unix time in the future. Company Agents limits approval to 15 minutes. Put every material term in the public values. Show the terms in the text too. Do not book, hold, send or charge anything here.
-3. **commit** receives the exact approved `inputs`, original `offer_id` and a stable `operation_id`. Apply once, forwarding the operation ID as the backend's idempotency key and the offer ID as its precondition. The backend must recheck the terms and availability atomically. Return `{"status":"submitted"}`. The core checks the outcome separately, including when the submit response is lost. Never create a new command on a timeout.
-4. **status** receives `operation_id` and `offer_id`, without the original input. Read the authoritative command by ID. Return `{"status":"confirmed","operation_id":"...","offer_id":"...","external_id":"123","text":"Order 123 confirmed.","values":{"total":"30 EUR"}}`. Take the IDs and terms from the stored result. Values must match the complete approved values, including types. For a definitive rejection return `{"status":"declined","operation_id":"...","offer_id":"...","text":"Terms changed. Request a new quote."}`. If unknown, unavailable or inconsistent, return `{"status":"verifying"}`. Never infer success from an HTTP status.
+The SDK supplies `operation`, `phase` and protocol metadata. Validate string inputs again. Return only the fields shown for each status.
 
-For either read or prepare, a business refusal can return `{"status":"unavailable","text":"No matching items.","values":{}}`. Suggest alternatives only when supported by the source. A transport outage is different. Raise an exception or return `{"status":"verifying"}` during reconciliation.
+1. **read** receives `inputs`. Return `{"status":"answered","text":"Three available.","values":{"available":3}}`.
+2. **prepare** receives `inputs`. Return a quote such as `{"status":"offered","text":"EUR 30 at pickup.","values":{"total_cents":3000,"currency":"EUR"},"offer_id":"private-quote-id","expires_at":1800000000}`. Replace the timestamp with the actual future expiry. Include all material terms. Give each quote a distinct ID. Approval lasts at most 15 minutes. Do not book, hold, send or charge anything here.
+3. **commit** receives the exact approved `inputs`, original `offer_id` and stable `operation_id`. Use the operation ID as the backend's idempotency key. Recheck the quote, price, permission and stock atomically. Save the outcome durably. Return `{"status":"submitted"}`. The core checks the outcome separately, including after a lost reply. Never issue a new command on timeout.
+4. **status** receives `operation_id` and `offer_id`. Read the stored decision by ID. Return `{"status":"confirmed","operation_id":"...","offer_id":"...","external_id":"123","text":"Order 123 confirmed.","values":{"total_cents":3000,"currency":"EUR"}}`. Take IDs and terms from that record. Every value and type must match the quote. For a definitive rejection return `{"status":"declined","operation_id":"...","offer_id":"...","text":"Request a new quote."}`. If unknown return `{"status":"verifying"}`. Check the status again later without resubmitting.
 
-Keep `text` public and under 1,600 characters. Every key in `values` must be declared in `outputs`. Use short strings (up to 240 characters), booleans or integers, with money expressed in minor units. No nested data, floats, credentials, raw backend responses or customer records. Use opaque IDs up to 160 letters, digits, periods, underscores, colons or hyphens. The private offer and operation IDs stay between the core and the adapter. Never copy them into public text or values.
+A business refusal during a read or quote can return `{"status":"unavailable","text":"No matching items.","values":{}}`. For an outage raise an exception. Only report an alternative supported by the backend.
+
+Keep `text` within 1,600 characters. Use declared output names and short strings (up to 240 characters), booleans or integers in `values`. Use minor units for money. Omit nested data, floats, raw backend responses and private customer details. Use opaque IDs up to 160 letters, digits, dots, underscores, colons or hyphens. Keep private operation and offer IDs out of public fields.
 
 ## Run the adapter safely
 
-For a private local test, use the same dedicated account for the adapter and the agent. Code running as that account has its permissions. A separate process alone does not isolate business records.
+- Give the adapter only the permissions it needs. Keep credentials in the business environment. Use a fixed private destination, strict timeouts and bounded replies. Never execute customer text or use a customer-supplied address. Aim for under three seconds per call.
+- For local tests use a dedicated account. On Linux, `connector init` creates a private directory for its current user. Deploy the adapter code to a separate private location readable by its own unprivileged service account. Keep the workspace private to Company Agents. Use a systemd socket at the exact address returned by the command. Set `SocketUser` to the agent account, `SocketMode=0600` and `Accept=no`. Pass the same `--socket PATH`. The adapter needs no workspace access. Keep code read-only and restrict outbound access. Check shared machine permissions too.
+- Before publishing, test two customers with fictional records. Try an expired credential, a changed permission, a lost reply and two deliveries of the same order. Check that the backend contains one order. Keep protected tests on a test backend behind a local HTTPS proxy. Never resubmit a real order to test readiness.
+- After approval, explicitly select tools with `--expose` and include `--allow-actions` only for approved business actions. A staff inbox uses `--accept-requests`. Keep the adapter service, startup steps, tests and permission list with the business project.
 
-On a supervised Linux host, the SDK also accepts a single listening Unix stream socket from systemd. The socket unit should listen at the exact address returned by the command, with `SocketUser` set to the agent account, `SocketMode=0600` and `Accept=no`. Use a separate unprivileged user for the adapter service and pass the same `--socket PATH`. The manager owns the listener. The adapter does not need the agent's data directory. Keep code read-only and restrict outbound access. Check effective permissions for both processes, including any shared machine identity.
-
-Give the adapter access only to the approved business operations. An allowlist in Company Agents limits customer calls. It cannot stop code with broad backend credentials from using them independently. A build digest detects changes to the reviewed inputs. It cannot establish trust in a program or its dependencies.
-
-Before enabling an action, run several harmless reads from the actual service account. Permission changes can take time to reach the running service. Check the real replies as well as the policy. Never test readiness by resending an order.
-
-To disconnect immediately, stop the adapter and disable its listener so the next request cannot start it again. Revoke its business permissions and verify both layers separately. A fresh request should report that the service is unavailable. Test the revoked account directly with a harmless read. Check outstanding operations with the business before attempting recovery. Stopping the adapter cannot cancel an order already sent.
-
-## Handover
-
-Deliver the adapter, a list of external permissions, the service startup procedure, tests using fictional data and instructions to withdraw access. Keep the private service under the operator's control. The setup assistant can inspect named operations, try reads and prepare proposals. It cannot run your code or commit an action through the setup tools. A change to the main adapter file, SDK, declared revision or operation list requires a fresh review of its bindings.
+To disconnect, stop the adapter and disable its listener. Revoke its business permissions and verify both layers separately with harmless checks. Reconcile outstanding orders with the business. Stopping an adapter cannot cancel an order already sent.

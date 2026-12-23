@@ -170,7 +170,7 @@ def status(store: Store) -> Json:
     elif requests:
         stage, step = "waiting_for_input", "brief " + requests[0]["id"]
     elif tools:
-        stage, step = "enabled_locally", "verify"
+        stage, step = "enabled_locally", "readiness"
     elif data["config"]["capabilities"]:
         stage, step = "draft", "context"
     else:
@@ -185,9 +185,19 @@ def status(store: Store) -> Json:
         "customer_tools": tools,
         "open_setup_requests": len(requests),
         "staff_requests": data["pending"],
+        "source_version": data["source_version"],
         "source_versions": {feed["id"]: feed["version"] for feed in data["feeds"]},
         "expired_sources": expired,
         "external_access": "unverified",
+        "verification": {
+            "command": prefix + "readiness",
+            "connected_tools": [
+                c["id"]
+                for c in data["config"]["capabilities"]
+                if c["enabled"] and c["kind"] == "connected"
+            ],
+            "scope": "Local tests only. Ask before checking a model, business system or public site.",
+        },
         "admin": prefix + "admin plan",
         "next": prefix + step,
     }
@@ -286,7 +296,9 @@ def setup(store: Store, form: Setup) -> Json:
         "workspace": store.key,
         "business": proposed.model_dump(),
         "revision": current.revision if current else None,
-        "discovery_url": f"https://{proposed.domain}/.well-known/poppy.json",
+        "discovery_url": f"https://{proposed.domain}/.well-known/ard.json",
+        "poppy_manifest_url": f"https://{proposed.runtime_host}/.well-known/poppy.json",
+        "assistant_guide_url": f"https://{proposed.runtime_host}/agent",
         "agent_card_url": f"https://{proposed.domain}/.well-known/agent-card.json",
         "conversation_url": f"https://{proposed.runtime_host}/agent/message:send",
         "published": False,

@@ -9,9 +9,11 @@ For a quick overview, see [how it works](https://companyagents.org/#how-it-works
 | Choose how to use existing systems | [Connections](connections.md) |
 | Build and test a private adapter for live operations | [Adapter guide](adapter.md) |
 | Test follow-up questions, corrections and separate customers | [Conversations](conversations.md) |
+| Check whether the agent chooses the right service | [Evaluation](evaluation.md) |
 | Define custom tools, import exports or manage the inbox | [Operations](operations.md) |
 | Prepare persistent services and credentials | [Server](server.md) |
 | Connect a website or set up admin sign-in | [Hosting](hosting.md) |
+| Publish several agents on one domain | [Departments](hosting.md#several-agents-on-one-domain) |
 | Check customer protocols and model behavior | [Protocols](protocols.md) |
 | Build, test or uninstall | [Development](development.md) |
 
