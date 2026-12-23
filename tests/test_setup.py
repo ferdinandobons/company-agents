@@ -36,6 +36,8 @@ class SetupTests(unittest.TestCase):
                              text=True, capture_output=True, check=True)
         prompt = run.stdout.strip()
         self.assertIn("```text\n" + prompt + "\n```", (ROOT / 'README.md').read_text())
+        self.assertLessEqual(max(map(len, prompt.splitlines())), 62)
+        self.assertGreaterEqual(prompt.count("\n\n"), 2)
         self.assertTrue(prompt.startswith("Install and configure Company Agent"))
         self.assertLess(prompt.index("https://github.com/ferdinandobons/company-agent"), prompt.index("AGENTS.md"))
         self.assertEqual(prompt.count("./company"), 1)

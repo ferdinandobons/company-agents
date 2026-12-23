@@ -9,7 +9,17 @@ A customer can ask their assistant when you open, whether you have an item or ho
 Copy this request into a coding assistant that can download files and run commands. You can start with an empty folder.
 
 ```text
-Install and configure Company Agent for my business from https://github.com/ferdinandobons/company-agent. Get or reuse the project, follow AGENTS.md and run ./company. Guide me in my language. Use my project and relevant business memories to suggest services and connections. Recommend a server and model. Let me enter secrets privately. Get approval before activation, spending or publishing. Verify the result and prepare my project for future changes.
+Install and configure Company Agent for my business.
+https://github.com/ferdinandobons/company-agent
+
+Get or reuse the project. Follow AGENTS.md and run ./company.
+Guide me in my language. Use my project and relevant
+business memories to suggest services and connections.
+Recommend a server and a model.
+
+Let me enter secrets privately. Ask for my approval
+before enabling services, spending money or publishing.
+Verify the result and prepare my project for future changes.
 ```
 
 Your assistant guides you through the [eight setup phases](SETUP.md). It suggests useful services, prepares the connections and tests each change. You confirm business facts and approve what goes live. **Enter passwords and keys privately. Never paste them into chat.** The dashboard is optional.

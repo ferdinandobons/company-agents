@@ -1,1 +1,11 @@
-Install and configure Company Agent for my business from https://github.com/ferdinandobons/company-agent. Get or reuse the project, follow AGENTS.md and run ./company. Guide me in my language. Use my project and relevant business memories to suggest services and connections. Recommend a server and model. Let me enter secrets privately. Get approval before activation, spending or publishing. Verify the result and prepare my project for future changes.
+Install and configure Company Agent for my business.
+https://github.com/ferdinandobons/company-agent
+
+Get or reuse the project. Follow AGENTS.md and run ./company.
+Guide me in my language. Use my project and relevant
+business memories to suggest services and connections.
+Recommend a server and a model.
+
+Let me enter secrets privately. Ask for my approval
+before enabling services, spending money or publishing.
+Verify the result and prepare my project for future changes.
