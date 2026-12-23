@@ -1,5 +1,5 @@
-Install and configure Company Agent for my business.
-https://github.com/ferdinandobons/company-agent
+Install and configure Company Agents for my business.
+https://github.com/ferdinandobons/company-agents
 
 Get or reuse the project. Follow AGENTS.md and run ./company.
 Guide me in my language. Use my project and relevant

@@ -9,7 +9,7 @@ function Reply({ result }: { result: Result }) {
     <div className={"reply " + (!success ? "warning" : "")} role="status">
       <div className="row spread">
         <strong>
-          <img alt="" width="17" height="17" src="/assets/mark.svg?v=2" />
+          <img alt="" width="17" height="17" src="/assets/mark.svg?v=6" />
           Agent response
         </strong>
         <span className="status-text">

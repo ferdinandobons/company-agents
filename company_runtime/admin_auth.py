@@ -265,7 +265,7 @@ class Access:
             options = options_to_json(
                 generate_registration_options(
                     rp_id=site.hostname,
-                    rp_name="Company Agent",
+                    rp_name="Company Agents",
                     user_id=account.handle,
                     user_name=account.email,
                     challenge=challenge,

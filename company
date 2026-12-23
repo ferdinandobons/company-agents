@@ -1,5 +1,5 @@
 #!/bin/sh
-# One entry point for the business owner and their coding assistant.
+# One entry point for the business owner and their coding agent.
 set -eu
 umask 077
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
@@ -13,9 +13,9 @@ if [ "$#" = 1 ]; then
     case "$1" in
         -h|--help)
             cat <<'HELP'
-Company Agent
+Company Agents
 
-Give your coding assistant the request from ./company prompt.
+Give your coding agent the request from ./company prompt.
 For later changes, tell it what should change in this business.
 
   ./company         Install if needed, find the business and show the next step
@@ -78,7 +78,7 @@ if [ ! -x "$python" ] || ! cmp -s "$lock" "$stamp"; then
     if [ "$runner" = "$tools/uv" ]; then
         export UV_PYTHON_INSTALL_DIR="$tools/python" UV_CACHE_DIR="$tools/cache"
     fi
-    echo "Preparing Company Agent in this folder…" >&2
+    echo "Preparing Company Agents in this folder…" >&2
     mkdir -p "$here/.venv"
     touch "$here/.venv/.company-installing"
     if [ -n "$runner" ]; then

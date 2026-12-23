@@ -154,7 +154,7 @@ def server(store: Store) -> Server[Any]:
         )
 
     return Server(
-        "company-agent-setup",
+        "company-agents-setup",
         on_list_tools=list_tools,
         on_call_tool=call,
         instructions=(
@@ -188,7 +188,7 @@ def entry(workspace: str, *, with_model: bool = False) -> Json:
 
 def prompt(workspace: str, key: str) -> str:
     return (
-        f"Continue my existing Company Agent request. Run ./company -w {workspace} brief {key} in the installed project. "
+        f"Continue my existing Company Agents request. Run ./company -w {workspace} brief {key} in the installed project. "
         f"{GUIDANCE['extend']} "
         "Follow AGENTS.md. Reuse this request and show the tested changes. Wait for my approval. Keep secrets out of chat."
     )

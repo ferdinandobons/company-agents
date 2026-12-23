@@ -1,4 +1,4 @@
-# Risks and alternatives for Company Agent
+# Risks and alternatives for Company Agents
 
 A critical companion to the [research](Research.md) · 22 December 2026
 

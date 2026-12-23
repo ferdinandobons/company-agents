@@ -13,7 +13,7 @@ from .models import PRIVATE, Json, Problem
 from .storage import HOME
 from .store import Store
 
-GUIDE = "https://github.com/ferdinandobons/company-agent/blob/main/docs/maintenance.md"
+GUIDE = "https://github.com/ferdinandobons/company-agents/blob/main/docs/maintenance.md"
 FILES = {"codex": "AGENTS.md", "claude": "CLAUDE.md"}
 MAX_FILE = 512 * 1024
 
@@ -22,12 +22,12 @@ def note(store: Store, location: str | None) -> str:
     if location is not None and (
         not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_./ -]{0,62}", location) or PRIVATE.search(location)
     ):
-        raise Problem("Use a short, non-secret installation label such as production or company-agent.")
+        raise Problem("Use a short, non-secret installation label such as production or company-agents.")
     domain = store.read().config.business.domain
     place = f" in `{location}`" if location else ""
     return (
         f"<!-- company-agent:{store.key} -->\n"
-        f"### Company Agent for {domain}\n\n"
+        f"### Company Agents for {domain}\n\n"
         f"For hours, contacts or services, check the existing installation{place} with `./company -w {store.key}`. "
         "Confirm the domain, prepare a tested change with `setup -`, get approval and verify locally and online. "
         "Use `admin plan` for sign-in. Keep secrets private. "
@@ -110,7 +110,11 @@ def handoff(
     line = "\r\n" if b"\r\n" in before else "\n"
     block = body.replace("\n", line).encode()
     existing = before.decode()
-    if block in before:
+    # Keep approved notes from the previous repository name intact.
+    legacy = block.replace(b"### Company Agents for ", b"### Company Agent for ", 1).replace(
+        GUIDE.encode(), GUIDE.replace("/company-agents/", "/company-agent/").encode()
+    )
+    if block in before or legacy in before:
         return {**result, "status": "already_present"}
     if body.splitlines()[0] in existing or body.splitlines()[-1] in existing:
         raise Problem(

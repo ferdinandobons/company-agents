@@ -21,8 +21,8 @@ The steps below are for your coding agent. It should announce each phase, explai
 
 ### Start with an empty computer
 
-1. Reuse an existing verified checkout. Otherwise run `git clone https://github.com/ferdinandobons/company-agent.git` in a folder that has no `company-agent` directory. The [repository](https://github.com/ferdinandobons/company-agent) is public. No GitHub login or token is needed.
-2. If Git is unavailable, [download the ZIP](https://github.com/ferdinandobons/company-agent/archive/refs/heads/main.zip) and extract it into a new folder. Enter the project folder and check for `company`, `AGENTS.md` and `requirements.lock`. If needed, run `chmod u+x company` on the verified launcher. If the download fails, check the project URL and network access. Never ask for a password or token in chat.
+1. Reuse an existing verified checkout. Otherwise run `git clone https://github.com/ferdinandobons/company-agents.git` in a folder that has no `company-agents` directory. The [repository](https://github.com/ferdinandobons/company-agents) is public. No GitHub login or token is needed.
+2. If Git is unavailable, [download the ZIP](https://github.com/ferdinandobons/company-agents/archive/refs/heads/main.zip) and extract it into a new folder. Enter the project folder and check for `company`, `AGENTS.md` and `requirements.lock`. If needed, run `chmod u+x company` on the verified launcher. If the download fails, check the project URL and network access. Never ask for a password or token in chat.
 3. Read [AGENTS.md](AGENTS.md). Use only relevant business memories, the approved project and available company context. Identify who the business serves and its most frequent requests. Confirm the exact domain including `www`. For missing context ask one short question covering the business, website and main customer requests. Let the owner confirm what may be shared.
 
 ### What your coding agent should suggest

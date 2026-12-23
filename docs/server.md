@@ -18,12 +18,12 @@ Use a single running instance of each service for a workspace. The current stora
 ## Prepare the host
 
 1. Confirm access to the intended host, website, DNS and HTTPS configuration. Record the current site behavior and rollback steps. Check that the selected ports are free. Agree on a short maintenance window for changes.
-2. With permission, use the host's normal tools to provision a dedicated unprivileged account, for example `company-agent`. Give it a new project checkout such as `/srv/company-agent` and an owner-only data directory such as `/var/lib/company-agent`, mode `0700`. Keep both outside the web root. The owner should retain independent administrative access. Avoid building as root. The public download needs no GitHub credentials. Keep them out of the service settings.
+2. With permission, use the host's normal tools to provision a dedicated unprivileged account, for example `company-agents`. Give it a new project checkout such as `/srv/company-agents` and an owner-only data directory such as `/var/lib/company-agents`, mode `0700`. Keep both outside the web root. The owner should retain independent administrative access. Avoid building as root. The public download needs no GitHub credentials. Keep them out of the service settings.
 3. As that account, use the same environment for installation, setup and maintenance. The paths in this guide are examples. They must match the server.
 
 ```sh
-cd /srv/company-agent
-export COMPANY_AGENT_HOME=/var/lib/company-agent
+cd /srv/company-agents
+export COMPANY_AGENT_HOME=/var/lib/company-agents
 ./company
 ```
 
@@ -37,7 +37,7 @@ For the fictional studio, run the plan on the intended server in a fresh directo
 ./company -w studio-example verify
 ./company -w studio-example hosting --expose opening_hours --expose leave_message --accept-requests
 ./company -w studio-example hosting --expose opening_hours --expose leave_message --accept-requests \
-  --bundle .company-hosting --service-user company-agent --include-admin
+  --bundle .company-hosting --service-user company-agents --include-admin
 ```
 
 Expect `prepared` and `published: false`. Check the workspace, revision, account, installation path, data path, ports, addresses and allowed fields. Keep the output private. A second review needs a new directory. Inspect **every file** before installing it with elevated privileges. Use a short data path so that the local socket fits in the workspace.

@@ -17,7 +17,7 @@ Use `./company` to see the next step for this installation. `./company --help-al
 
 ## Background
 
-[Why use Company Agent?](../WHY_THIS_AGENT.md) explains when an existing system is enough.
+[Why use Company Agents?](../WHY_THIS_AGENT.md) explains when an existing system is enough.
 
 The [research](research/Research.md), [trade-offs](research/Challenges.md), [pilot plan](research/Pilot.md), [offline experiments](../checks/README.md), [sources](research/Sources.csv) and [interactive dossier](research/Dossier.html) record earlier work. Use the guides above for current behavior.
 

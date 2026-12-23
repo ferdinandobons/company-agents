@@ -1,20 +1,20 @@
-# Company Agent
+# <img src="company_runtime/static/mark.svg" width="36" height="36" align="absmiddle" alt=""> Company Agents
 
-Company Agent is an AI agent for your business. It answers questions from a customer’s AI agent and sends requests to your team.
+Company Agents lets you run an AI agent for your business. Your company agent answers questions from a customer’s AI agent and sends requests to your team.
 
 A customer might ask for your shop by name or simply ask, “Where can I rent two projectors this weekend?”
 
 The customer’s AI agent looks for local shops. If it can reach yours, your company agent checks the rental details. Once the customer approves, your team gets the item, dates and quantity in one request. The customer’s AI agent can bring your reply back to the same conversation.
 
-[Why use Company Agent?](WHY_THIS_AGENT.md) See how it works, when it helps and when your current setup is enough.
+[Why use Company Agents?](WHY_THIS_AGENT.md) See how it works, when it helps and when your current setup is enough.
 
 ## Set up your business
 
-Your coding agent installs Company Agent for you. Copy this message into Codex, Claude Code or another coding agent. It needs permission to download files and run commands. You can start with an empty folder.
+Your coding agent installs Company Agents for you. Copy this message into Codex, Claude Code or another coding agent. It needs permission to download files and run commands. You can start with an empty folder.
 
 ```text
-Install and configure Company Agent for my business.
-https://github.com/ferdinandobons/company-agent
+Install and configure Company Agents for my business.
+https://github.com/ferdinandobons/company-agents
 
 Get or reuse the project. Follow AGENTS.md and run ./company.
 Guide me in my language. Use my project and relevant
@@ -32,7 +32,7 @@ Your coding agent explains [each step](SETUP.md) in your language. It suggests w
 
 ## What do I need?
 
-- **For a test**, your coding agent can download the [public repository](https://github.com/ferdinandobons/company-agent) without a GitHub account. You can use macOS, Linux or Windows with the Windows Subsystem for Linux (WSL).
+- **For a test**, your coding agent can download the [public repository](https://github.com/ferdinandobons/company-agents) without a GitHub account. You can use macOS, Linux or Windows with the Windows Subsystem for Linux (WSL).
 - **For customers to reach you**, your company agent needs a server that stays online and a connection to your website. Your coding agent can help you choose a server and explain the cost.
 - **For questions in everyday language**, you can run an AI model on your server or pay to use DeepSeek. Requests that already include the right fields can work without a model.
 

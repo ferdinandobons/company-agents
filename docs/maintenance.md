@@ -4,7 +4,7 @@ Ask your usual coding agent in the business project. You can say “We now close
 
 ## Keep the instructions with the business
 
-At handover, offer one short note in the file the owner already uses. It identifies the workspace and links here. Put it in the **business project**, separate from the Company Agent checkout. If the software and website live on different machines, the coding agent can generate the note on the server and apply only the approved text in the business project. No server credentials belong in the note.
+At handover, offer one short note in the file the owner already uses. It identifies the workspace and links here. Put it in the **business project**, separate from the Company Agents checkout. If the software and website live on different machines, the coding agent can generate the note on the server and apply only the approved text in the business project. No server credentials belong in the note.
 
 ```sh
 ./company -w studio-example handoff --client codex --location production --project ../studio
@@ -12,7 +12,7 @@ At handover, offer one short note in the file the owner already uses. It identif
 
 Use `--client claude` for `CLAUDE.md` or `--client codex` for `AGENTS.md`. `--location` is an optional non-secret label that the owner recognizes. Leave out `--project` to get just a suggestion, including for other coding agents. If no business project exists, keep the note in a private location the owner chooses or use the instructions in the installed checkout.
 
-Review the selected file, domain, workspace and proposed text. Explain that others may see these details in a shared project. With permission, repeat the same command with `--approve REVIEW_ID`. Check for `saved`. The command creates the file or appends the note, preserves existing text and does not commit anything. A second run returns `already_present`. If the file changed or is linked, review the actual file with the owner. Never replace their rules. Remove only the marked Company Agent section if they no longer want it.
+Review the selected file, domain, workspace and proposed text. Explain that others may see these details in a shared project. With permission, repeat the same command with `--approve REVIEW_ID`. Check for `saved`. The command creates the file or appends the note, preserves existing text and does not commit anything. A second run returns `already_present`. If the file changed or is linked, review the actual file with the owner. Never replace their rules. Remove only the marked Company Agents section if they no longer want it.
 
 ## Everyday requests
 
@@ -48,9 +48,9 @@ To undo a settings change, inspect `history`. After approval, `restore TARGET --
 
 ## Update the software
 
-> Check for Company Agent updates. Explain changes that affect our installation, test on a private copy and show me the restart and recovery plan before applying anything.
+> Check for Company Agents updates. Explain changes that affect our installation, test on a private copy and show me the restart and recovery plan before applying anything.
 
-1. Record the current code revision, paths, active services and configuration revision. Check the trusted [repository](https://github.com/ferdinandobons/company-agent), installed documentation and any local changes. Preserve local adapters. Get the update from the public repository or a verified source archive. No GitHub login is needed to download it. Do not overwrite a modified checkout.
+1. Record the current code revision, paths, active services and configuration revision. Check the trusted [repository](https://github.com/ferdinandobons/company-agents), installed documentation and any local changes. Preserve local adapters. Get the update from the public repository or a verified source archive. No GitHub login is needed to download it. Do not overwrite a modified checkout.
 2. Review the change and any database migration. Prepare the selected revision in a new directory. Run `./company` with a separate empty test data directory. Expect `first_setup` and a passing example before pointing the new code at business data. Keep test secrets and public traffic disconnected.
 3. With authorization, stop writers, back up the complete private data directory, record the remaining model allowance and verify a restore on a separate private copy. Allow only the new code to open that copy. Check `status`, `verify`, connection behavior and admin access. A configuration export omits the inbox and admin account.
 4. Agree on downtime. Back up the final state before switching. Update the reviewed units and paths, start services, check sign-in and public behavior and confirm no new data is stranded. If migration prevents a downgrade, restore the matching code and database together and reconcile any intervening requests and model usage before reopening. Never run two live copies.

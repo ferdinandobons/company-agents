@@ -59,6 +59,6 @@ The [small Python example](../examples/staff_queue.py) illustrates a one-way ada
   .venv/bin/python -I examples/staff_queue.py
 ```
 
-The preview prints counts only. To try delivery on test data, repeat with `--save DIRECTORY` on the Python command, pointing to an existing, dedicated owner-only test directory. It creates `staff-inbox.sqlite`, stores only a stable ID and message, and skips duplicates. Repeating the delivery should report zero new items. Run this with a shell that reports failures on both sides of the pipe. A private reference remains in Company Agent. A staff member can [reply through the existing inbox](operations.md#handle-staff-requests).
+The preview prints counts only. To try delivery on test data, repeat with `--save DIRECTORY` on the Python command, pointing to an existing, dedicated owner-only test directory. It creates `staff-inbox.sqlite`, stores only a stable ID and message, and skips duplicates. Repeating the delivery should report zero new items. Run this with a shell that reports failures on both sides of the pipe. A private reference remains in Company Agents. A staff member can [reply through the existing inbox](operations.md#handle-staff-requests).
 
 For a real help desk, replace the example destination in the business project. Keep the stable ID for retries, secure any private reference mapping, monitor failed delivery and define retention on both systems. An imported ticket is still awaiting a staff decision. A booking or payment must have its own verified outcome.

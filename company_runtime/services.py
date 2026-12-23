@@ -35,7 +35,7 @@ def unit(
     project, state = server_path(HOME), server_path(STATE)
     lines = [
         "[Unit]",
-        f"Description=Company Agent {label}",
+        f"Description=Company Agents {label}",
         "After=network-online.target",
         "Wants=network-online.target",
     ]

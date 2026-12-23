@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def main():
-    with tempfile.TemporaryDirectory(prefix="Company Agent ") as folder:
+    with tempfile.TemporaryDirectory(prefix="Company Agents ") as folder:
         root = Path(folder).resolve()
         for name in (
             "company",

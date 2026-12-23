@@ -154,9 +154,25 @@ class Installation(unittest.TestCase):
                 self.assertNotIn(b"\n", path.read_bytes().replace(b"\r\n", b""))
             again = handoff(self.store, client, **args)
             self.assertEqual(again["status"], "already_present")
-            self.assertEqual(path.read_text().count("### Company Agent"), 1)
+            self.assertEqual(path.read_text().count("### Company Agents"), 1)
             with self.assertRaises(Problem):
                 handoff(self.store, client, project=self.project, location="different")
+
+    def test_existing_installations_survive_the_project_rename(self):
+        path = self.project / "AGENTS.md"
+        plan = handoff(self.store, "codex", project=self.project)
+        old = (
+            plan["instruction"]
+            .replace("Company Agents", "Company Agent")
+            .replace("/company-agents/", "/company-agent/")
+        )
+        path.write_text(old)
+        self.assertEqual(handoff(self.store, "codex", project=self.project)["status"], "already_present")
+        self.assertEqual(path.read_text(), old)
+        self.bundle()
+        unit = self.root / "plan/company-studio-customer.service"
+        unit.write_text(unit.read_text().replace("Company Agents", "Company Agent"))
+        self.assertEqual(self.reuse()["reused_revision"], 2)
 
     def test_changed_instructions_and_linked_files_are_preserved(self):
         path = self.project / "AGENTS.md"
@@ -187,7 +203,7 @@ class Installation(unittest.TestCase):
                 "--bundle",
                 str(target),
                 "--service-user",
-                "company-agent",
+                "company-agents",
                 *selected,
                 *options,
             ]

@@ -82,7 +82,7 @@ def bundle_file(directory: Path, name: str) -> bytes:
 
 def selection_marker(data: bytes) -> str:
     # Detect accidental edits or files mixed between bundles. The owner still reviews the files.
-    return "# Company Agent selection " + hashlib.sha256(data).hexdigest() + "\n"
+    return "# Company Agents selection " + hashlib.sha256(data).hexdigest() + "\n"
 
 
 def select(snapshot: Snapshot, args: Namespace) -> tuple[Selection, int | None]:
@@ -93,7 +93,8 @@ def select(snapshot: Snapshot, args: Namespace) -> tuple[Selection, int | None]:
         raise Problem("Use --reuse by itself or specify a complete new selection for review.")
     data = bundle_file(args.reuse, "selection.json")
     unit = bundle_file(args.reuse, f"company-{snapshot.workspace}-customer.service")
-    if not unit.startswith(selection_marker(data).encode()):
+    marker = selection_marker(data).encode()
+    if not unit.startswith((marker, marker.replace(b"Company Agents", b"Company Agent"))):
         raise Problem("The hosting selection changed. Review the original files before reusing them.")
     saved = SavedSelection.model_validate(parse(data))
     expected = SavedSelection.for_business(snapshot, saved.selection)

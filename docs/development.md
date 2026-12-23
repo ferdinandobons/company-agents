@@ -1,4 +1,4 @@
-# Develop and verify Company Agent
+# Develop and verify Company Agents
 
 The owner starts and resumes with `./company`. The dashboard assets ship in the project. Node and the development environment below are only needed when changing the product.
 

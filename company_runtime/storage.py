@@ -18,4 +18,4 @@ def private_dir(folder: Path) -> None:
     if os.name == "posix":
         info = folder.stat()
         if info.st_uid != os.getuid() or info.st_mode & 0o077:
-            raise Problem("Keep the data directory private to the account running Company Agent.")
+            raise Problem("Keep the data directory private to the account running Company Agents.")

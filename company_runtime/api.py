@@ -398,7 +398,7 @@ async def _start(
     if server.started:
         if setup_done is None:
             print(
-                f"Company Agent is listening at {url.partition('#')[0]}. Press Ctrl+C to stop.",
+                f"Company Agents is listening at {url.partition('#')[0]}. Press Ctrl+C to stop.",
                 flush=True,
             )
         else:

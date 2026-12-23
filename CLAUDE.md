@@ -1,4 +1,4 @@
-# Company Agent
+# Company Agents
 
 Follow [AGENTS.md](AGENTS.md) for all work. Run `./company` to install or continue. For hours, contacts, services or admin access, use the existing business and follow its [everyday changes](AGENTS.md#everyday-changes). Show tested changes, wait for approval and keep secrets out of chat.
 

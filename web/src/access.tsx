@@ -147,8 +147,8 @@ function SignIn({
       <div className="login-wrap">
         <ThemeButton />
         <div className="login-brand">
-          <img src="/assets/mark.svg?v=5" alt="" width="34" height="34" />
-          Company Agent
+          <img src="/assets/mark.svg?v=6" alt="" width="34" height="34" />
+          Company Agents
         </div>
         <div className="login-card">
           <h1>{enroll ? "Create your admin account" : "Sign in"}</h1>

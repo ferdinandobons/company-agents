@@ -128,7 +128,7 @@ class Gateway(unittest.TestCase):
                     "--bundle",
                     directory,
                     "--service-user",
-                    "company-agent",
+                    "company-agents",
                     "--expose",
                     "leave_message",
                     "--accept-requests",

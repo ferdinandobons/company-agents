@@ -1,5 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40">
-<path d="M17 3Q20 1.4 23 3L35 10Q38 11.6 38 15L38 19L22 10Q20 8.8 18 10L8 16V28L5 26.4Q2 24.7 2 21.3V15.2Q2 11.7 5 10Z" fill="#686868"/>
-<path d="M17 13Q20 11.3 23 13L38 21.8V25Q38 28.5 35 30L23 37Q20 38.6 17 37L10.5 33.2V17Z" fill="#1b1b1b"/>
-<path d="M19.2 19.2Q20.3 18.5 21.5 19.2L29.5 24L21.5 28.6Q20.3 29.3 19.2 28.6L16.3 27V21Z" fill="#fff"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill-rule="evenodd">
+  <title>Company Agents</title>
+  <style>@media (prefers-color-scheme: dark) { path:first-of-type { fill: #e6e6e6 } path:last-of-type { fill: #909090 } }</style>
+  <path fill="#191919" d="M17 3h19a14 14 0 0 1 14 14v9H36c-9 0-10 10-20 10h-3L3 46V17A14 14 0 0 1 17 3ZM18 14a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm13 0a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z"/>
+  <path fill="#707070" transform="rotate(180 32 32)" d="M17 3h19a14 14 0 0 1 14 14v9H36c-9 0-10 10-20 10h-3L3 46V17A14 14 0 0 1 17 3ZM18 14a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm13 0a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z"/>
 </svg>

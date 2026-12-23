@@ -1,4 +1,4 @@
-# Why use Company Agent?
+# Why use Company Agents?
 
 A bike shop can take rental requests. An electrician can collect details for a quote. A restaurant can answer questions about seating.
 
@@ -41,13 +41,13 @@ Keep the receipt private. Anyone who has it can read the reply.
 
 If your form collects the right details and customers get an answer easily, you may have everything you need. Services like [Fin](https://fin.ai/integrations/connectors/personal-agents) already let a customer’s AI agent reach your team.
 
-With Company Agent, you run the service on your own server. You decide what to ask for. If you run a bike shop, you could tell your coding agent, “Ask customers where they want to pick up the bike.”
+With Company Agents, you run the service on your own server. You decide what to ask for. If you run a bike shop, you could tell your coding agent, “Ask customers where they want to pick up the bike.”
 
 ## What if I already use MCP?
 
 MCP stands for Model Context Protocol. It lets an AI agent use a tool, such as a booking system. If your customers can already get what they need through that tool, keep it.
 
-Company Agent includes the steps for handling a request. It checks for missing details, asks for confirmation, saves the request for staff and lets the customer’s AI agent check for a reply.
+Company Agents includes the steps for handling a request. It checks for missing details, asks for confirmation, saves the request for staff and lets the customer’s AI agent check for a reply.
 
 <details>
 <summary>How agents connect and when setup is needed</summary>
@@ -60,7 +60,7 @@ Depending on what it supports, the customer’s AI agent can contact your compan
 - [WebMCP](https://developer.chrome.com/docs/ai/webmcp) uses a compatible browser.
 - [Poppy](https://personalagentprotocol.org/docs/1.0/spec) requires the customer’s AI agent to sign requests.
 
-Company Agent's own [MCP server](https://modelcontextprotocol.io/specification/2026-07-28/server/tools) works only with trusted apps on the same machine.
+Company Agents's own [MCP server](https://modelcontextprotocol.io/specification/2026-07-28/server/tools) works only with trusted apps on the same machine.
 
 See [how agents connect](docs/protocols.md) for examples and limits.
 

@@ -1,5 +1,5 @@
 {
-  "name": "company-agent-console",
+  "name": "company-agents-console",
   "private": true,
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",

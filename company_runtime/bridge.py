@@ -77,7 +77,7 @@ def server(store: Store, *, with_model: bool = False) -> Server[Any]:
         )
 
     return Server(
-        "company-agent",
+        "company-agents",
         on_list_tools=list_tools,
         on_call_tool=call_tool,
         instructions="Use the enabled business tools. A request receipt is not a booking. Keep references private. Use ask_business only with consent. Get approval for paid sharing before DeepSeek calls. Never submit its preview without a separate confirmation.",

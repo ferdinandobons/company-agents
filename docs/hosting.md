@@ -15,7 +15,7 @@ Use [the server guide](server.md) to prepare persistent services and optional mo
 
 If you already host the dashboard, ask “Check the public sign-in page and give me its address.” Run `./company -w ID admin check` for that business. It reads the public page and signed-out status over HTTPS. A matching installation returns `sign_in_url`. It never tries a password. If this fails, check the domain, HTTPS and proxy settings before entering credentials.
 
-For enrollment only, `./company -w studio-example admin setup` returns control to your coding agent once the owner finishes. If an account already exists, it leaves it unchanged. On the first visit a one-use link opens on this computer and expires after ten minutes. Enter your email, then save a unique password of 15 to 128 characters with your password manager. Company Agent uses this email as your local login ID. It sends no verification or recovery mail. A password works without a passkey.
+For enrollment only, `./company -w studio-example admin setup` returns control to your coding agent once the owner finishes. If an account already exists, it leaves it unchanged. On the first visit a one-use link opens on this computer and expires after ten minutes. Enter your email, then save a unique password of 15 to 128 characters with your password manager. Company Agents uses this email as your local login ID. It sends no verification or recovery mail. A password works without a passkey.
 
 Use **Admin access → Add passkey** while signed in. Your device will ask you to confirm. Register a passkey again at the actual HTTPS address if you used localhost first. Accounts and sessions belong to one business. Each workspace currently supports one admin and up to eight passkeys per site.
 
