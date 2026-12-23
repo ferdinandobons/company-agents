@@ -27,6 +27,7 @@ def main():
             "CLAUDE.md",
             "SETUP.md",
             "README.md",
+            "WHY_THIS_AGENT.md",
         ):
             (root / name).parent.mkdir(exist_ok=True, parents=True)
             shutil.copy2(ROOT / name, root / name)

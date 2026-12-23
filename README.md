@@ -1,8 +1,10 @@
 # Company Agent
 
-Company Agent is a project to build an open-source AI agent that businesses can run on their own systems to answer questions and handle requests from other agents.
+Company Agent is an AI agent your business runs on its own server. It answers questions from customers’ personal AI agents and collects requests for your team to review.
 
-A customer can ask their assistant when you open, whether you have an item or how to request a visit. You decide what to share and which requests go to your team. Customers can use a private receipt to read your reply.
+A customer asks their assistant to rent two projectors. If the assistant can find and use the service on your website, it can send the item, dates and quantity without the customer setting up a connection to your shop. The assistant can then check your team's reply using a private receipt.
+
+[Why use Company Agent?](WHY_THIS_AGENT.md) Compare it with a form, a booking platform, a support agent or an MCP server.
 
 ## Set up your business
 
@@ -34,13 +36,13 @@ Ask in your usual business project. With your approval, the assistant can leave 
 - “Let customers request equipment by item, dates and quantity. Staff will confirm.”
 - “Show me where I can sign in to the dashboard.”
 
-Your assistant shows the change, waits for approval and verifies the result. No second installation or manual MCP configuration is required.
+Your coding assistant uses the existing installation. It shows the change, waits for approval and verifies the result.
 
 ## What runs today
 
 - Approved answers, public lookups, time-limited data exports and requests for staff.
 - Website discovery, A2A over HTTPS, WebMCP in compatible browsers, optional signed Poppy sessions and local MCP.
-- Direct tools without a model, local inference or paid DeepSeek with a shared service allowance.
+- An optional local model or paid DeepSeek to understand a question and extract details. Direct tool calls work without a model.
 
 An appointment request waits for staff. Calendar transactions, payments and access to private customer records require a specific integration. Discovery depends on the customer's assistant.
 
