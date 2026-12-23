@@ -8,6 +8,7 @@ For a quick overview, see [how it works](https://companyagents.org/#how-it-works
 | Change a service, recover or upgrade | [Maintenance](maintenance.md) |
 | Choose how to use existing systems | [Connections](connections.md) |
 | Build and test a private adapter for live operations | [Adapter guide](adapter.md) |
+| Test follow-up questions, corrections and separate customers | [Conversations](conversations.md) |
 | Define custom tools, import exports or manage the inbox | [Operations](operations.md) |
 | Prepare persistent services and credentials | [Server](server.md) |
 | Connect a website or set up admin sign-in | [Hosting](hosting.md) |

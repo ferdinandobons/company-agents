@@ -176,7 +176,11 @@ def main():
         assert key == "studio-example" and pending["status"] == "awaiting_review"
         assert pending["mode"] == "resume" and proposal["request"] in pending["next"]
         approve(proposal)
+        plan = w("context")["conversation_plan"]
+        assert plan == w("guide", "--phase", "3")["observed"]["conversation_plan"]
+        assert plan["guide"] == "docs/conversations.md" and (root / plan["guide"]).is_file()
         result = run("verify")
+        assert result["isolated_drafts"] == ["request_appointment"]
         assert result["inbox_tests"] == 2 and result["temporary_receipts"] == 4
         assert result["next"] is None and not result["business_inbox_changed"]
         assert run("admin")["owner_set"] is False

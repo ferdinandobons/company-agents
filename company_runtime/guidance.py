@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from . import language, model_access, onboarding, owner
+from . import language, model_access, onboarding, owner, preparation
 from .models import Json, Problem
 from .store import Store, workspaces
 
@@ -107,6 +107,11 @@ def guide(store: Store | None, phase: int | None = None) -> Json:
             "local_action": status["next"],
         }
         local = response["observed"]
+        if phase in (None, 3, 4, 5, 8):
+            snapshot = store.read()
+            if snapshot.revision != status["revision"]:
+                raise Problem("Settings changed. Read the guide again.", 409)
+            local["conversation_plan"] = preparation.conversation_plan(snapshot)
         if not profile["owner_set"]:
             local["private_registration"] = prefix + "admin setup"
         for step in steps:

@@ -17,7 +17,7 @@
   },
   {
     "name": "Business connections",
-    "action": "For each chosen service identify the owner, source of truth, fields, freshness, permissions, failure behavior and test. Reuse an existing API or narrow export. For authorized live operations, use docs/adapter.md and connector init in the business project. Define each operation once. Inspect, probe and propose the selected operations. Label staff decisions and live transactions accurately.",
+    "action": "For each chosen service identify the owner, source of truth, fields, freshness, permissions, failure behavior and test. Reuse an existing API or narrow export. For authorized live operations, use docs/adapter.md and connector init in the business project. Use docs/conversations.md to name tools by outcome. Check conversation_plan for tools with matching fields. Inspect, probe and propose the selected operations. Label staff decisions and live transactions accurately.",
     "success": "For every connection show a successful example and a missing or unavailable case. Flag snapshots, manual work and missing systems.",
     "commands": [
       "./companyagents setup-schema"
@@ -26,7 +26,7 @@
   {
     "name": "Model and cost",
     "action": "Choose direct tools, a model on the server or paid DeepSeek. Explain what data leaves the host and agree on a limit before sending anything. Keep credentials out of chat. Direct tools work without a model.",
-    "success": "Confirm model status and one permitted synthetic question, or record the choice to use direct tools only.",
+    "success": "For an approved model, check status and test separate fictional questions for similar tools. Otherwise record the choice to use direct tools only.",
     "commands": [
       "model-status",
       "model-key status"
@@ -35,7 +35,7 @@
   {
     "name": "Review and activation",
     "action": "Save the proposed changes, then show exact answers, data fields, effects and test results. Ask for approval of this version. Rerun tests if settings changed. Confirm only the selected services.",
-    "success": "The approved tools pass local verification on a temporary copy. Report connected schemas separately from actions tested against a business service.",
+    "success": "Check isolated_drafts in the local verification report. Test corrections with two fictional customers in a test system. Report connected schemas separately from operations tested with the business system.",
     "commands": [
       "./companyagents setup -",
       "status",
@@ -61,7 +61,7 @@
   },
   {
     "name": "Verify and hand over",
-    "action": "Check the selected public routes from outside the server. Test a read-only request and the admin sign-in page if enabled. Verify after restart. Separate direct API results from browser tests. Offer a short maintenance note in the owner's business project for their coding agent. Review the file and get permission before saving.",
+    "action": "Check the selected public routes from outside the server. Test a read-only request and the admin sign-in page if enabled. Verify after restart. Separate direct API results from browser tests. Show one follow-up and any limits found in testing. Offer a short maintenance note in the owner's business project for their coding agent. Review the file and get permission before saving.",
     "success": "Report local, connected, online, deferred and blocked items separately. Include verified addresses, operating costs and the next step for any blocker.",
     "commands": [
       "status",

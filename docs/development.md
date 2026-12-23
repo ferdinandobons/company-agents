@@ -46,7 +46,7 @@ After editing `PROMPT.txt`, the shared task catalog or the TypeScript source run
 | `connectors.py`, `connector_sdk.py`, `actions.py` | Adapter setup, private transport, customer approval and saved outcomes |
 | `models.py`, `templates.json`, `prompts.json`, `catalog.py`, `stages.json`, `guidance.py`, `handoff.py` | Shared task and configuration contracts and coding agent guidance |
 | `store.py`, `storage.py`, `runtime.py`, `sources.py` | Private workspaces, capabilities, inbox, public list imports |
-| `bridge.py`, `gateway.py`, `hosting.py`, `services.py`, `protocols.py`, `exchange.py`, `identity.py` | Customer MCP, website, A2A and signed Poppy sessions |
+| `bridge.py`, `gateway.py`, `hosting.py`, `services.py`, `protocols.py`, `exchange.py`, `dialogue.py`, `identity.py` | Customer MCP, website, conversation drafts, A2A and signed Poppy sessions |
 | `language.py`, `providers.py`, `model_access.py` | Optional model routing and session budgets |
 | `api.py`, `owner.py`, `admin_auth.py`, `web/src`, `company_runtime/static` | Operator dashboard, local enrollment, sign-in and customer guide assets |
 | `verification.py`, `website.py`, `runtime_tests`, `tests`, `scripts`, `web/check.mjs` | Local verification, opt-in HTTPS comparisons and regression tests |

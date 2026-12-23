@@ -100,6 +100,28 @@ class Installation(unittest.TestCase):
         self.assertTrue(after["stages"][-1]["commands"][-1].endswith("handoff"))
         self.assertEqual(after["observed"]["revision"], before["observed"]["revision"])
         self.assertIn("opening_hours", after["observed"]["customer_tools"])
+        plan = after["observed"]["conversation_plan"]
+        self.assertEqual(plan["verify"], "./companyagents -w studio verify")
+        self.assertEqual(plan["revision"], after["observed"]["revision"])
+        self.assertEqual(plan["guide"], "docs/conversations.md")
+        self.assertNotIn("Weekdays", str(plan))
+        self.assertNotIn("conversation_plan", before["observed"])
+        for phase in (3, 4, 5, 8):
+            self.assertEqual(guidance.guide(self.store, phase)["observed"]["conversation_plan"], plan)
+
+    def test_plan_groups_similar_tools_and_skips_paused_or_disabled_ones(self):
+        snapshot = self.store.read()
+        message = snapshot.config.find("leave_message")
+        for key in ("ask_delivery", "ask_sales", "ask_support"):
+            clone = message.model_copy(deep=True, update={"id": key})
+            snapshot.config.capabilities.append(clone)
+        snapshot.config.find("ask_sales").paused = True
+        snapshot.config.find("ask_support").enabled = False
+        plan = preparation.conversation_plan(snapshot)
+        self.assertEqual(plan["test_separately"], [["leave_message", "ask_delivery"]])
+        self.assertEqual(plan["services"][-1]["effect"], "staff_review")
+        self.assertNotIn("ask_sales", str(plan))
+        self.assertNotIn("ask_support", str(plan))
 
     def test_installer_rejects_an_invalid_download_before_extraction(self):
         folder = self.project / "scripts"

@@ -11,6 +11,7 @@ import threading
 import time
 import unittest
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from unittest.mock import patch
@@ -58,6 +59,17 @@ class ModelFlow(unittest.TestCase):
         preparation.review(
             self.store, job["request"], preparation.Review(action="approve", version=job["version"])
         )
+
+    def test_private_references_in_questions_never_reach_the_model(self):
+        agent = language.Agent(
+            self.store, providers.DeepSeek(secrets.token_hex(18)), service=True, limit=1
+        )
+        with patch.object(providers.DeepSeek, "_request") as send:
+            for value in ("op_" + "a" * 40, "cnv_" + "b" * 48, "OK-" + "C" * 16):
+                with self.subTest(value=value), self.assertRaisesRegex(Problem, "private references"):
+                    agent.ask(language.Question(question="Look up " + value, confirm_paid=True))
+            send.assert_not_called()
+        self.assertEqual(agent.status()["remaining"], 1)
 
     def test_service_allowance_survives_restarts_and_counts_failed_requests(self):
         q = language.Question(question=QUESTION, confirm_paid=True, expected_provider="deepseek")
@@ -126,6 +138,100 @@ class ModelFlow(unittest.TestCase):
         with patch.dict(os.environ, {"CREDENTIALS_DIRECTORY": str(self.root)}):
             (self.root / "deepseek").write_text(one + "\n")
             self.assertEqual(model_access.system_credential(), one)
+
+    def test_service_handles_parallel_questions_with_one_allowance(self):
+        count = language.SERVICE_WORKERS
+        entered = threading.Barrier(count + 1, timeout=10)
+        resume = threading.Event()
+        transcripts = []
+
+        def fake(payload=None):
+            if not payload:
+                return {"data": [{"id": MODEL}]}
+            supplied = json.loads(payload["messages"][1]["content"])
+            transcripts.append(supplied)
+            entered.wait()
+            self.assertTrue(resume.wait(10))
+            phrase = supplied["question"]
+            answer = completion(MODEL, {"tool": "leave_message", "inputs": {"message": phrase}})
+            answer["usage"]["prompt_tokens"] = int(phrase.split()[-1])
+            return answer
+
+        def send(i):
+            return language.query(
+                self.store,
+                language.Question(
+                    question=f"Question {i}",
+                    active_tool="leave_message",
+                    missing=["message"],
+                    allowed_tools=["leave_message"],
+                    expected_provider="local",
+                ),
+            )
+
+        with (
+            patch.object(providers.Local, "_request", side_effect=fake),
+            ThreadPoolExecutor(max_workers=count + 1) as pool,
+        ):
+            server = pool.submit(
+                language.serve, self.store, limit=count, provider="local", model=MODEL, service=True
+            )
+            try:
+                until = time.monotonic() + 10
+                while not language.connected(self.store):
+                    if server.done():
+                        server.result()
+                    self.assertLess(time.monotonic(), until)
+                    time.sleep(0.02)
+                self.assertEqual(language.query(self.store)["remaining"], count)
+                jobs = [pool.submit(send, i + 1) for i in range(count)]
+                entered.wait()
+                with self.assertRaises(Problem) as busy:
+                    send(count + 1)
+                self.assertEqual(busy.exception.status, 429)
+                resume.set()
+                results = [job.result(timeout=10) for job in jobs]
+                for i, item in enumerate(results, 1):
+                    self.assertEqual(item["inputs"], {"message": f"Question {i}"})
+                    self.assertEqual(item["usage"]["input"], i)
+                with self.assertRaises(Problem) as empty:
+                    send(count + 1)
+                self.assertEqual(empty.exception.status, 429)
+                self.assertEqual(len(transcripts), count)
+                for info in transcripts:
+                    self.assertEqual(info["draft"], {"tool": "leave_message", "missing": ["message"]})
+                    self.assertEqual(set(info), {"tools", "question", "draft"})
+                    self.assertNotIn("opening_hours", str(info))
+                self.assertEqual(model_access.used(self.store, remote=False), count)
+            finally:
+                resume.set()
+                entered.abort()
+                until = time.monotonic() + 10
+                while not server.done():
+                    try:
+                        language.stop(self.store)
+                        break
+                    except Problem as exc:
+                        if exc.status not in (429, 503) or time.monotonic() > until:
+                            raise
+                        time.sleep(0.03)
+                server.result(timeout=10)
+
+    def test_draft_metadata_must_match_the_active_public_tool(self):
+        with patch.object(providers.DeepSeek, "_request") as network:
+            agent = language.Agent(self.store, providers.DeepSeek("fictional-test-credential"), limit=2)
+            for name, missing in [("opening_hours", []), ("leave_message", ["private_record"])]:
+                with self.assertRaises(Problem):
+                    agent.ask(
+                        language.Question(
+                            question=QUESTION,
+                            active_tool=name,
+                            missing=missing,
+                            confirm_paid=True,
+                            allowed_tools=["leave_message"],
+                        )
+                    )
+            network.assert_not_called()
 
     def test_paid_consent_and_no_model_writes(self):
         with patch.object(

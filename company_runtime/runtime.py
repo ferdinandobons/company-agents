@@ -194,6 +194,35 @@ def field_hint(field: ConnectedField) -> str:
     return field.label + (f" ({formats[field.format]})" if field.format in formats else "")
 
 
+def intake_inputs(cap: Intake, fields: Json, *, suggested: bool = False) -> Json:
+    """Validate a staff request even when the customer supplies one field at a time."""
+    if not fields.keys() <= {field.key for field in cap.fields}:
+        raise Problem("Use only the requested fields.")
+    clean: Json = {}
+    for field in cap.fields:
+        if field.key not in fields:
+            continue
+        try:
+            value = field_value(fields[field.key])
+            check_format(field.label, field_format(cap.id, field.key), value)
+        except Problem:
+            if suggested:
+                continue
+            raise
+        clean[field.key] = value
+    if (
+        cap.id == "request_rental"
+        and "start_date" in clean
+        and "end_date" in clean
+        and clean["end_date"] < clean["start_date"]
+    ):
+        if suggested:
+            del clean["end_date"]
+        else:
+            raise Problem("Choose an end date on or after the rental start date.")
+    return clean
+
+
 def normalized(cap: Capability, fields: Json, *, sending: bool = False) -> Json:
     expected = set(example(cap))
     if sending and isinstance(cap, Intake):
@@ -202,26 +231,17 @@ def normalized(cap: Capability, fields: Json, *, sending: bool = False) -> Json:
         raise Problem("Provide exactly the fields requested by this capability.")
     if isinstance(cap, Connected):
         return connected_inputs(cap, fields)
-    clean: Json = {}
-    for key, value in fields.items():
-        if key == "request_id":
+    if isinstance(cap, Intake):
+        clean = intake_inputs(cap, {k: v for k, v in fields.items() if k != "request_id"})
+        if sending:
+            value = fields["request_id"]
             if not isinstance(value, str) or not re.fullmatch(r"[a-zA-Z0-9_-]{16,96}", value):
                 raise Problem(
                     "Use a fresh random request ID of 16 to 96 letters, digits, dashes or underscores."
                 )
-            clean[key] = value
-        else:
-            clean[key] = field_value(value)
-    if isinstance(cap, Intake):
-        for field in cap.fields:
-            check_format(field.label, field_format(cap.id, field.key), clean[field.key])
-        if (
-            cap.id == "request_rental"
-            and "start_date" in clean
-            and "end_date" in clean
-            and clean["end_date"] < clean["start_date"]
-        ):
-            raise Problem("Choose an end date on or after the rental start date.")
+            clean["request_id"] = value
+        return clean
+    clean = {key: field_value(value) for key, value in fields.items()}
     if isinstance(cap, (Lookup, Feed)) and len(clean["key"]) > 80:
         raise Problem("Use a lookup key of 80 characters or fewer.")
     return clean

@@ -244,6 +244,13 @@ class Adapters(unittest.TestCase):
         )
         check = self.cli("verify")
         self.assertEqual(set(check["connected_schema_only"]), set(self.options["operations"]))
+        self.assertEqual(check["isolated_drafts"], ["print_labels"])
+        plan = assistant.dispatch(self.store, "workspace_context", {})["conversation_plan"]
+        rows = {item["tool"]: item for item in plan["services"]}
+        self.assertEqual(rows["print_labels"]["effect"], "quote_then_confirm")
+        self.assertEqual(rows["label_colors"]["effect"], "read")
+        self.assertNotIn("retire_printer", rows)
+        self.assertNotIn("internal-price", str(plan))
         self.assertEqual(check["mcp_stdio"], ["label_colors"])
         self.assertEqual(check["a2a_examples"], [])
         self.assertEqual(self.calls(), ["prepare", "read"])
@@ -372,6 +379,53 @@ os.execv(sys.executable,[sys.executable,"-B","adapter.py","--socket",sys.argv[2]
         self.assertEqual(self.calls(), calls)
         fixed = self.send(inputs={"color": "Green"}, context=missing["context"])
         self.assertEqual(fixed["values"], {"copies": 2, "color": "Green"})
+        self.assertNotIn("commit", self.calls())
+
+    def test_two_customers_change_separate_orders_in_parallel(self):
+        self.activate(questions="local")
+        # Short follow-ups work without a model, including while its service is down.
+        with patch.object(language, "query", side_effect=AssertionError("Unnecessary model call")):
+            a = self.send(inputs={"color": "Blue"})
+            b = self.send(inputs={"copies": "4"})
+            self.assertNotEqual(a["context"], b["context"])
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                first = pool.submit(self.send, context=a["context"], text="Make it 3 please")
+                second = pool.submit(self.send, context=b["context"], text="Green")
+                blue, green = first.result(), second.result()
+            self.assertEqual(blue["values"], {"copies": 3, "color": "Blue"})
+            self.assertEqual(green["values"], {"copies": 4, "color": "Green"})
+            self.send(confirm=green["confirmation"], context=a["context"], code=409)
+            revised = self.send(context=a["context"], text="Allora uno solo.")
+            self.assertEqual(revised["values"], {"copies": 1, "color": "Blue"})
+            self.confirm(blue, code=409)
+            self.assertNotIn("commit", self.calls())
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                results = list(pool.map(self.confirm, [green, revised]))
+            self.assertEqual([r["values"] for r in results], [green["values"], revised["values"]])
+            self.assertEqual(len({r["reference"] for r in results}), 2)
+            self.assertEqual(self.calls().count("commit"), 2)
+            self.assertEqual(
+                self.send(inputs={"copies": "5"}, context=a["context"])["missing"], ["color"]
+            )
+
+    def test_follow_up_only_sends_public_field_names_and_rejects_missed_changes(self):
+        self.activate(questions="local")
+        draft = self.send(inputs={"copies": "4"})
+        update = {"tool": "print_labels", "inputs": {"color": "Green"}}
+        with patch.object(language, "query", side_effect=[{"remote": False}, update]) as service:
+            quote = self.send(context=draft["context"], text="In Green please")
+            form = service.call_args.args[1]
+            self.assertEqual(form.active_tool, "print_labels")
+            self.assertEqual(form.missing, ["color"])
+            self.assertNotIn("4", str(form.model_dump()))
+        self.assertEqual(quote["values"], {"copies": 4, "color": "Green"})
+        # The model extracted a color but missed the correction to the quantity.
+        with patch.object(language, "query", side_effect=[{"remote": False}, update]):
+            correction = self.send(context=draft["context"], text="Green and make it two, please")
+        self.assertEqual(correction["status"], "needs_details")
+        self.assertEqual(correction["inputs"], {"color": "Green"})
+        self.assertEqual(correction["missing"], ["copies"])
+        self.confirm(quote, code=409)
         self.assertNotIn("commit", self.calls())
 
     def test_partial_correction_confirmation_and_authoritative_status(self):

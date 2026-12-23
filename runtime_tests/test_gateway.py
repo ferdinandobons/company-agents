@@ -7,6 +7,7 @@ import os
 import secrets
 import socket
 import tempfile
+import threading
 import time
 import unittest
 import uuid
@@ -236,6 +237,94 @@ class Gateway(unittest.TestCase):
         reply = self.send(action("request_rental", {"item": "Screen"}))
         self.assertEqual(reply["metadata"]["status"], "needs_details")
         self.assertIn("quantity", reply["metadata"]["missing"])
+        self.assertFalse(self.store.inbox())
+
+    def test_concurrent_text_retries_share_one_model_attempt(self):
+        client = self.make_client(["request_rental"], provider="local")
+        query = a2a({"text": "Please rent 2 units of Screen."})
+        started = threading.Event()
+        finish = threading.Event()
+        attempts = []
+
+        def fake(store, form=None):
+            if form is None:
+                return {"remote": False}
+            attempts.append(form)
+            started.set()
+            self.assertTrue(finish.wait(5))
+            return {"tool": "request_rental", "inputs": {"quantity": "2", "item": "Screen"}}
+
+        with (
+            patch("company_runtime.language.query", side_effect=fake),
+            ThreadPoolExecutor(max_workers=5) as pool,
+        ):
+            calls = [pool.submit(self.send, query, client=client) for _ in range(5)]
+            self.assertTrue(started.wait(5))
+            finish.set()
+            responses = [c.result(timeout=10) for c in calls]
+        self.assertEqual(len(attempts), 1)
+        self.assertEqual([responses[0]] * 5, responses)
+        self.assertEqual(responses[0]["metadata"]["status"], "needs_details")
+        self.assertFalse(self.store.inbox())
+
+    def test_staff_drafts_follow_one_context_and_never_approve_themselves(self):
+        partial = self.send(action("request_rental", {"item": "Screen"}))
+        ctx = partial["contextId"]
+        second = self.send(action("request_rental", {"quantity": "6"}))
+        corrected = self.send(a2a({"text": "Quantity: 2"}, ctx))
+        self.assertEqual(corrected["metadata"]["inputs"], {"item": "Screen", "quantity": "2"})
+        start = self.send(action("request_rental", {"start_date": RENTAL["start_date"]}, context=ctx))
+        self.assertEqual(start["metadata"]["missing"], ["end_date"])
+        preview = self.send(a2a({"text": RENTAL["end_date"]}, ctx))
+        self.assertEqual(preview["metadata"]["inputs"], RENTAL)
+        other = self.send(action("request_rental", {"item": "Speaker"}, context=second["contextId"]))
+        self.assertEqual(other["metadata"]["inputs"], {"quantity": "6", "item": "Speaker"})
+        self.assertFalse(self.store.inbox())
+        self.send(a2a({"text": "Discard draft"}, ctx))
+        self.send(a2a({"text": "Confirm " + preview["metadata"]["confirmation"]}, ctx), 409)
+        empty = self.send(action("request_rental", {"item": "Camera"}, context=ctx))
+        self.assertEqual(empty["metadata"]["inputs"], {"item": "Camera"})
+        self.send(a2a({"text": "Opening hours"}, ctx))
+        switched = self.send(action("request_rental", {"quantity": "2"}, context=ctx))
+        self.assertIn("item", switched["metadata"]["missing"])
+        self.assertFalse(self.store.inbox())
+
+    def test_ambiguous_date_requests_a_label_and_replaces_the_confirmation(self):
+        client = self.make_client(["request_rental"], provider="local")
+        quote = self.send(action("request_rental", RENTAL), client=client)
+        ctx = quote["contextId"]
+        with patch(
+            "company_runtime.language.query", side_effect=AssertionError("Model cannot choose a date")
+        ):
+            unclear = self.send(a2a({"text": "2027-01-05"}, ctx), client=client)["metadata"]
+            self.assertEqual(unclear["status"], "needs_details")
+            self.assertEqual(unclear["missing"], ["start_date", "end_date"])
+            self.assertEqual(unclear["inputs"], RENTAL)
+            self.send(a2a({"text": "Confirm " + quote["metadata"]["confirmation"]}, ctx), 409, client)
+            revised = self.send(a2a({"text": "end_date: 2027-01-05"}, ctx), client=client)["metadata"]
+            self.assertEqual(revised["inputs"], {**RENTAL, "end_date": "2027-01-05"})
+            self.assertNotEqual(revised["confirmation"], quote["metadata"]["confirmation"])
+        self.assertFalse(self.store.inbox())
+
+    def test_a_new_settings_revision_does_not_inherit_the_old_draft(self):
+        original = self.make_client(["request_rental"])
+        old = self.send(action("request_rental", {"item": "Camera"}), client=original)
+        current = self.store.read()
+        current.config.find("opening_hours").enabled = False
+        self.store.save(current)
+        fresh = self.make_client(["request_rental"])
+        self.send(action("request_rental", {"quantity": "1"}, context=old["contextId"]), 404, fresh)
+        reply = self.send(action("request_rental", {"quantity": "1"}), client=fresh)
+        self.assertEqual(reply["metadata"]["inputs"], {"quantity": "1"})
+        self.assertIn("item", reply["metadata"]["missing"])
+
+    def test_draft_is_bound_to_channel_and_expires_without_extending_lifetime(self):
+        packet = action("request_rental", {"item": "Projector"})
+        ctx = self.send(packet)["contextId"]
+        edit = action("request_rental", {"quantity": "1"}, context=ctx)
+        self.send(edit, 404, headers={"X-Company-WebMCP": "1", "Origin": BASE_URL})
+        with patch("company_runtime.exchange.time.time", return_value=time.time() + 3700):
+            self.send(edit, 404)
         self.assertFalse(self.store.inbox())
 
     def test_simultaneous_retries_create_one_receipt(self):

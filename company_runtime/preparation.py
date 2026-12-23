@@ -200,6 +200,32 @@ def details(store: Store, key: str) -> Json:
         return {**dialogue(row), "proposal": package, "outdated": outdated}
 
 
+def conversation_plan(snapshot: Snapshot) -> Json:
+    """Derive a coding agent's test plan from public field names, without sample or customer values."""
+    services: list[Json] = []
+    groups: dict[tuple[str, ...], list[str]] = {}
+    for cap in snapshot.config.capabilities:
+        if not cap.enabled or (isinstance(cap, Intake) and cap.paused):
+            continue
+        fields = [k for k in runtime.schema(cap)["properties"] if k != "request_id"]
+        effect = "read"
+        if isinstance(cap, Connected) and cap.mode == "action":
+            effect = "quote_then_confirm"
+        elif isinstance(cap, Intake):
+            effect = "staff_review"
+        services.append({"tool": cap.id, "effect": effect, "fields": fields})
+        if fields:
+            groups.setdefault(tuple(sorted(fields)), []).append(cap.id)
+    return {
+        "guide": "docs/conversations.md",
+        "revision": snapshot.revision,
+        "services": services,
+        "test_separately": [group for group in groups.values() if len(group) > 1],
+        "verify": f"./companyagents -w {snapshot.workspace} verify",
+        "instruction": "Test similar tools with distinct questions. Interleave two fictional customers. Change one detail and check the new summary before approval. Verify live integrations separately in a test system.",
+    }
+
+
 def context(store: Store, key: str | None = None) -> Json:
     with store.connect() as db:
         current = latest(db, store.key)
@@ -209,6 +235,7 @@ def context(store: Store, key: str | None = None) -> Json:
             "business": current.config.business.model_dump(),
             "revision": current.revision,
             "request": task,
+            "conversation_plan": conversation_plan(current),
             "existing": [
                 {
                     "id": c.id,

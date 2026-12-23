@@ -60,6 +60,8 @@ Run `./companyagents templates` and `./companyagents setup-schema`. For an exist
 - For a live result, [build a private adapter](docs/adapter.md) in the business project. Start with only the approved operations. Use a separate test identity with limited access. Obtain permission before probing the business system. Test failures and retries against a disposable environment. Keep real customer records out of the test.
 - For a staff decision, use an inbox request. Identify who will answer. Call a booking confirmed only after the actual calendar or authorized staff has confirmed it.
 
+Use the [conversation guide](docs/conversations.md) to name tools by what they do. Ask how a customer might change a request. In an existing workspace, check `conversation_plan` in `context` for tools that take the same fields.
+
 Prepare a single proposal as described in phase 5. A feed or a private adapter needs an existing workspace. Save just the confirmed name, domain and optional `runtime_host` first, then review the export and add the tool. A missing connector stays explicitly marked as pending.
 
 ## 4. Model and cost
@@ -95,7 +97,7 @@ Show answers, changed fields, data destination and test results. Confirm the pro
 ./companyagents -w studio-example status
 ```
 
-Expect `approved`, `passed` and `enabled_locally`. Verification runs an MCP client and A2A requests against a disposable copy. It checks staff confirmation, retries and replies without sending a real request. Live connections appear under `connected_schema_only`. Run `connector probe` separately for authorized sample reads or quotes. If settings changed, use `retest REQUEST --version N` and review that new version. If a source expired, get a fresh approved export. A successful local test does not establish internet access.
+Expect `approved`, `passed` and `enabled_locally`. Verification runs an MCP client and A2A requests against a disposable copy. It checks staff confirmation, retries and replies without sending a real request. Check `isolated_drafts` for services tested with two partial requests. Live connections appear under `connected_schema_only`. Run `connector probe` separately for authorized sample reads or quotes. Test natural questions and corrections in a test workspace if a model is enabled. If settings changed, use `retest REQUEST --version N` and review that new version. If a source expired, get a fresh approved export. A successful local test does not establish internet access.
 
 ## 6. Private admin access
 

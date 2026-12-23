@@ -52,6 +52,7 @@ Verify the result and prepare my project for future changes.
 
 - Answer questions using details you approve, like opening hours and locations.
 - Check a stock list you choose to share. You decide how long the information stays valid.
+- Ask for missing details and update a request when a customer changes their mind. Each [conversation](docs/conversations.md) keeps its own draft.
 - Collect requests for quotes, rentals or appointments. Your team decides whether to accept.
 - [Connect your existing systems](docs/connections.md) for live answers or actions. Your coding agent builds the connection in your business project. It can reuse the same connection for several services without changing Company Agents.
 

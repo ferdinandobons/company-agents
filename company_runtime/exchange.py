@@ -6,12 +6,13 @@ import json
 import re
 import secrets
 import sqlite3
+import threading
 import time
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
-from . import actions, connectors, language, runtime
+from . import actions, connectors, dialogue, language, runtime
 from .catalog import TEMPLATES
 from .identity import digest
 from .models import Answer, Capability, Config, Connected, Intake, Json, Problem, Snapshot
@@ -22,6 +23,8 @@ ACCEPT = re.compile(r"(?i)(?:confirm|confermo) (OK-[A-F0-9]{16})[.!]?")
 RECEIPT = re.compile(r"(?i)status ((?:req|op)_[0-9a-f]{40})")
 TTL = 3600
 MAX_MESSAGES = 24
+_inflight = threading.Condition()
+_interpreting: set[tuple[str, str]] = set()
 
 
 @dataclass(frozen=True)
@@ -176,13 +179,15 @@ def replay(db: sqlite3.Connection, turn: Turn, now: int) -> Json | None:
     return dict(json.loads(row["response"]))
 
 
-def select_request(store: Store, scope: Exposure, config: Config, turn: Turn) -> Json:
+def select_request(store: Store, scope: Exposure, config: Config, turn: Turn, draft: Json) -> Json:
     """Free text may suggest inputs. The model never gets to authorize an action."""
     if turn.action != "message":
         return {}
     if turn.data:
-        return turn.data
+        return dialogue.extend(draft, turn.data)
     text = turn.text.strip()
+    if text.casefold() in dialogue.RESET:
+        return {}
     if match := ACCEPT.fullmatch(text):
         return {"confirm": match[1].upper()}
     if receipt := RECEIPT.fullmatch(text):
@@ -191,21 +196,30 @@ def select_request(store: Store, scope: Exposure, config: Config, turn: Turn) ->
             "inputs": {"reference": receipt[1]},
         }
     choices = []
+    active: dialogue.DraftTool | None = None
     for cap in scope.tools(config):
         if isinstance(cap, Intake) and cap.paused:
             continue
         if text.casefold() in (cap.id, cap.name.casefold()):
             return {"tool": cap.id, "inputs": {}}
+        if cap.id == draft.get("tool") and isinstance(cap, (Connected, Intake)):
+            active = cap
         template = TEMPLATES.get(cap.id)
         if template and re.search(template["pattern"], text, re.IGNORECASE):
             choices.append(cap)
     if len(choices) == 1 and isinstance(choices[0], Answer):
         return {"tool": choices[0].id, "inputs": {}}
+    if active:
+        update = dialogue.short_answer(active, draft["inputs"], text)
+        if isinstance(update, list):
+            return {"clarify": update}
+        if update:
+            return dialogue.extend(draft, {"tool": active.id, "inputs": update})
     if scope.questions != "off":
         if len(text) > 240:
             raise Problem("Shorten the question to 240 characters or send structured data.")
-        active = language.query(store)
-        if bool(active["remote"]) != (scope.questions == "deepseek"):
+        session = language.query(store)
+        if bool(session["remote"]) != (scope.questions == "deepseek"):
             raise Problem("Model session changed. Use a structured request.", 409)
         result = language.query(
             store,
@@ -215,18 +229,21 @@ def select_request(store: Store, scope: Exposure, config: Config, turn: Turn) ->
                 revision=scope.revision,
                 allowed_tools=sorted(scope.allowed),
                 expected_provider=scope.questions,
+                active_tool=active.id if active else None,
+                missing=dialogue.hint(active, draft["inputs"]) if active else [],
             ),
         )
         if result.get("tool") in scope.allowed:
-            return {"tool": result["tool"], "inputs": result["inputs"]}
+            choice = {"tool": result["tool"], "inputs": result["inputs"]}
+            if active and not result.get("uncertain") and dialogue.covers_reply(text, result["inputs"]):
+                return dialogue.extend(draft, choice)
+            return choice
     if len(choices) == 1:
         return {"tool": choices[0].id, "inputs": {}}
     return {}
 
 
-def prepare_connected(
-    store: Store, scope: Exposure, config: Config, choice: Json, previous: Json
-) -> Json | None:
+def prepare_connected(store: Store, scope: Exposure, config: Config, choice: Json) -> Json | None:
     """Contact an approved adapter without a SQLite write lock. No effects in this phase."""
     name = choice.get("tool")
     if not isinstance(name, str) or name not in scope.allowed or set(choice) - {"tool", "inputs"}:
@@ -239,9 +256,6 @@ def prepare_connected(
     inputs = choice.get("inputs", {})
     if not isinstance(inputs, dict):
         raise Problem("Use only the requested fields.")
-    draft = previous.get("draft", {})
-    if draft.get("tool") == name:
-        inputs = {**draft["inputs"], **inputs}
     clean = runtime.connected_inputs(cap, inputs)
     missing = [field for field in cap.fields if field.key not in clean]
     if missing:
@@ -256,7 +270,7 @@ def prepare_connected(
 
 
 def connected_reply(doc: Json, prepared: Json, revision: int, now: int) -> Json:
-    if prepared["status"] in {"offered", "unavailable", "needs_details"}:
+    if prepared["status"] in {"offered", "unavailable", "needs_details", "answered"}:
         doc["draft"] = {"tool": prepared["tool"], "inputs": prepared["inputs"]}
     if prepared["status"] != "offered":
         return prepared
@@ -300,6 +314,7 @@ def process(
 ) -> Json:
     if turn.action == "close":
         doc.update(closed=True, pending=None)
+        doc.pop("draft", None)
         doc["events"].append(event("state", closed=True, handoff="none", responder="agent"))
         return {"status": "closed", "text": "Conversation closed."}
     if "confirm" in selection:
@@ -341,14 +356,31 @@ def process(
         check["reference"] = result["reference"]
         return {**result, "tool": check["tool"]}
     doc["pending"] = None
+    if not turn.data and "clarify" in selection:
+        # A bare date could refer to pickup or return. Preserve the draft, never its approval.
+        draft = doc["draft"]
+        keys = selection["clarify"]
+        intro = "Which field did you mean?" if len(keys) > 1 else "Please check this field."
+        return {
+            "status": "needs_details",
+            "tool": draft["tool"],
+            "inputs": draft["inputs"],
+            "missing": keys,
+            "text": f"{intro} Send the field name and value for " + " or ".join(keys) + ".",
+        }
     doc.pop("draft", None)
+    if not turn.data and turn.text.strip().casefold() in dialogue.RESET:
+        return {
+            "status": "answered",
+            "text": "Draft cleared. Existing orders and requests are unchanged.",
+        }
     if prepared is not None:
         return connected_reply(doc, prepared, scope.revision, now)
     tools = {t["name"]: t for t in scope.catalog(config)}
     if not selection:
         return {
             "status": "needs_details",
-            "text": "Choose a tool and supply its fields. Available tools: " + ", ".join(tools) + ".",
+            "text": "What would you like to do? " + " · ".join(t["title"] for t in tools.values()) + ".",
             "tools": list(tools),
         }
     name = selection.get("tool")
@@ -363,13 +395,19 @@ def process(
     fields = tools[name]["inputSchema"]["properties"]
     if set(inputs) - set(fields):
         raise Problem("Use only the requested fields.")
+    if name not in ("operation_status", "request_status"):
+        service = config.find(name, enabled=True)
+        if isinstance(service, Intake):
+            inputs = runtime.intake_inputs(service, inputs)
+            doc["draft"] = {"tool": name, "inputs": inputs}
     missing = [key for key in fields if key not in inputs]
     if missing:
         return {
             "status": "needs_details",
             "tool": name,
+            "inputs": inputs,
             "missing": missing,
-            "text": "Send all fields together. Missing: " + ", ".join(missing) + ".",
+            "text": "Please provide " + ", ".join(fields[key]["description"] for key in missing) + ".",
         }
     if name == "operation_status":
         return actions.lookup(db, config, scope.allowed, inputs, jobs)
@@ -402,6 +440,34 @@ def process(
 
 
 def exchange(store: Store, scope: Exposure, turn: Turn) -> Json:
+    """Keep simultaneous retries of one model message from spending twice."""
+    if scope.questions == "off" or turn.data or not turn.text:
+        return _exchange(store, scope, turn)
+    key = (str(store.file), turn.key)
+    with _inflight:
+        duplicate = key in _interpreting
+        if duplicate:
+            if not _inflight.wait_for(lambda: key not in _interpreting, timeout=35):
+                raise Problem("Message still in progress. Retry the identical message.", 503)
+        else:
+            _interpreting.add(key)
+    if duplicate:
+        # A failed attempt may already have incurred a cost. Never infer again
+        # on behalf of an overlapping retry.
+        with store.connect() as db:
+            latest(db, scope.workspace, scope.revision)
+            if saved := replay(db, turn, int(time.time())):
+                return saved
+        raise Problem("No saved reply. Check the original request before retrying.", 503)
+    try:
+        return _exchange(store, scope, turn)
+    finally:
+        with _inflight:
+            _interpreting.remove(key)
+            _inflight.notify_all()
+
+
+def _exchange(store: Store, scope: Exposure, turn: Turn) -> Json:
     """Replay exact retries and atomically save the result with any staff request."""
     now = int(time.time())
     with store.connect() as db:
@@ -420,10 +486,8 @@ def exchange(store: Store, scope: Exposure, turn: Turn) -> Json:
             if db.execute("SELECT COUNT(*) FROM exchanges WHERE expires>?", (now,)).fetchone()[0] >= 512:
                 raise Problem("rate_limited", 429)
             sequence = 0
-    chosen = select_request(store, scope, snapshot.config, turn)
-    # Only explicit structured edits may carry fields forward. A model can miss a
-    # correction in free text. Never substitute terms from an older offer for it.
-    prepared = prepare_connected(store, scope, snapshot.config, chosen, existing if turn.data else {})
+    chosen = select_request(store, scope, snapshot.config, turn, existing.get("draft", {}))
+    prepared = prepare_connected(store, scope, snapshot.config, chosen)
     jobs: list[actions.Job] = []
     now = int(time.time())
     with store.connect(write=True) as db:

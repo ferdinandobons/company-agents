@@ -54,7 +54,7 @@ The instructions below start a temporary session. For an always-on server use [s
 
 A model can select a tool and extract fields that appear in a short question. The business returns the approved answer or creates a preview. The model cannot change settings, make a final staff decision or submit a preview. Use structured data for exact tool selection. Simple matching can answer familiar questions without a model.
 
-For connected services, include the listed product and location names and use dates such as `2027-05-09`. If a value is missing or unclear, the agent asks for details. Send a complete question in plain language or send the missing fields as structured data in the same conversation. A free-text correction starts a new draft so it cannot silently reuse old terms.
+Use the listed names and dates such as `2027-05-09`. For a [follow-up](conversations.md), send the same context ID. Short replies such as “just one” can fill a single quantity. An incomplete or ambiguous interpretation can require details again. To change precise fields, send them as structured data for the same tool. Review the new summary. Send `Discard draft` to start over without cancelling any submitted request.
 
 For an installed local model, use a server on `127.0.0.1` with `GET /v1/models` and `POST /v1/chat/completions`. It must accept JSON object output and return the selected model ID, token counts and a completed response. Replace `NAME` with its installed model ID.
 
@@ -75,7 +75,7 @@ printf '%s\n' '{"question":"When do you open?","expected_provider":"local"}' |
   ./companyagents -w studio-example query -
 ```
 
-For a paid CLI call, set `expected_provider` to `deepseek` and `confirm_paid` to `true` after consent. The question, public tool names and field labels go to the provider. Keep contact details, private references and credentials out of questions. Local filters cannot recognize every kind of personal data.
+For a paid CLI call, set `expected_provider` to `deepseek` and `confirm_paid` to `true` after consent. The provider receives the question, tool names, purposes and field labels. A follow-up can include the active tool name and missing field names. Previous messages and saved draft values stay out of the model prompt. Keep contact details, private references and credentials out of questions. Local filters cannot recognize every kind of personal data.
 
 Website questions are off by default. To expose model routing, start the gateway with `--questions local` or `--questions deepseek` after reviewing the data and budget. A public paid endpoint lets visitors spend the shared session allowance. A trusted MCP client can request model access with `client --with-model`. Direct structured tools and outstanding confirmations continue to work after the model session ends.
 

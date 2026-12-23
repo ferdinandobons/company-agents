@@ -2,6 +2,8 @@
 
 Ask your usual coding agent in the business project. You can say “We now close at 7 pm on weekdays. Keep Saturday as it is.” You do not need to paste the original setup prompt again.
 
+For service changes, read the current `conversation_plan` in `context` and follow the [conversation checks](conversations.md). Test tools with similar names or fields separately.
+
 ## Keep the instructions with the business
 
 At handover, offer one short note in the file the owner already uses. It identifies the workspace and links here. Put it in the **business project**, separate from the Company Agents checkout. If the software and website live on different machines, the coding agent can generate the note on the server and apply only the approved text in the business project. No server credentials belong in the note.

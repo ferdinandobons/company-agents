@@ -15,7 +15,7 @@ from . import onboarding, preparation, runtime
 from .exchange import Exposure
 from .gateway import Endpoint, build
 from .models import Connected, Decision, Feed, Intake, Json, Problem, Snapshot
-from .protocols import AGENT, CARD, MANIFEST, SEND
+from .protocols import AGENT, CARD, MANIFEST, SEND, a2a
 from .storage import HOME, STATE, private_dir
 from .store import Store, latest, source_version
 
@@ -155,6 +155,58 @@ def check_http(store: Store, current: Snapshot) -> tuple[list[str], list[str]]:
     return checked, confirmed
 
 
+def check_drafts(store: Store, current: Snapshot) -> list[str]:
+    """Interleave two anonymous customer drafts. No complete inputs reach a live adapter."""
+    checked: list[str] = []
+    for cap in current.config.capabilities:
+        if not cap.enabled or not isinstance(cap, (Intake, Connected)) or len(cap.fields) < 2:
+            continue
+        if isinstance(cap, Intake) and cap.paused:
+            continue
+        scope = Exposure.select(current, [cap.id], True, actions=True)
+
+        def part(
+            values: Json, context: str | None = None, *, tool: str = cap.id, selection: Exposure = scope
+        ) -> Json:
+            message: Json = {
+                "role": "ROLE_USER",
+                "messageId": uuid.uuid4().hex,
+                "parts": [{"data": {"tool": tool, "inputs": values}}],
+            }
+            if context:
+                message["contextId"] = context
+            return dict(a2a(store, selection, {"message": message}, "A2A")["message"])
+
+        fields = runtime.example(cap)
+        first, last = cap.fields[0].key, cap.fields[-1].key
+        left = part({first: fields[first]})
+        right = part({last: fields[last]})
+        expect(left["contextId"] != right["contextId"], "separate conversations")
+        for draft, key in ((left, first), (right, last)):
+            meta = draft["metadata"]
+            expect(
+                meta["status"] == "needs_details" and meta["inputs"] == {key: fields[key]},
+                "partial request " + cap.id,
+            )
+        if isinstance(cap, Intake):
+            ready = part({k: v for k, v in fields.items() if k != first}, left["contextId"])
+            expect(
+                ready["metadata"]["status"] == "awaiting_confirmation"
+                and ready["metadata"]["inputs"] == fields,
+                "continued request " + cap.id,
+            )
+        elif len(fields) > 2:
+            # Keep at least one field missing. Connected reads and quotes are external calls.
+            updated = part({last: fields[last]}, left["contextId"])
+            expect(
+                updated["metadata"]["status"] == "needs_details"
+                and updated["metadata"]["inputs"] == {k: fields[k] for k in (first, last)},
+                "isolated edit " + cap.id,
+            )
+        checked.append(cap.id)
+    return checked
+
+
 def verify(source: Store | None) -> Json:
     private_dir(STATE)
     with tempfile.TemporaryDirectory(dir=STATE, prefix=".verification-") as directory:
@@ -200,6 +252,7 @@ def verify(source: Store | None) -> Json:
                 "Could not verify the local MCP client. Review the installed dependencies and enabled tools in docs/development.md."
             ) from exc
         tested, confirmed = check_http(store, current)
+        drafts = check_drafts(store, current)
         if source:
             with source.connect() as db:
                 latest(db, source.key, current.revision)
@@ -214,6 +267,7 @@ def verify(source: Store | None) -> Json:
                 c.id for c in current.config.capabilities if c.enabled and isinstance(c, Connected)
             ],
             "a2a_examples": tested,
+            "isolated_drafts": drafts,
             "a2a_confirmations_and_replies": confirmed,
             "http": "in_process",
             "inbox_tests": len(confirmed),
