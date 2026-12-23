@@ -2,6 +2,8 @@
 
 [Website](https://companyagents.org/) · [Setup prompt](#set-up-your-business) · [Watch the demo](https://companyagents.org/#examples) · [Guides](docs/README.md)
 
+Company Agents is free and open source under the [Apache License 2.0](LICENSE). You can run it on your own server. Hosting and AI services may cost extra.
+
 A customer might ask for your shop by name or simply ask, “Where can I rent two projectors this weekend?”
 
 The customer’s AI agent looks for local shops. If it can reach yours, your company agent checks the rental details. Once the customer approves, your team gets the item, dates and quantity in one request. The customer’s AI agent can bring your reply back to the same conversation.
@@ -58,4 +60,4 @@ Your coding agent shows you the change, waits for approval and checks that it wo
 
 [Setup](SETUP.md) · [Changes and updates](docs/maintenance.md) · [How agents connect](docs/protocols.md) · [All guides](docs/README.md)
 
-The project license is still undecided. See [third-party notices](docs/README.md#notices).
+See the [license and third-party notices](docs/README.md#notices).

@@ -27,6 +27,7 @@ def main():
             "CLAUDE.md",
             "SETUP.md",
             "README.md",
+            "LICENSE",
             "WHY_THIS_AGENT.md",
         ):
             (root / name).parent.mkdir(exist_ok=True, parents=True)
@@ -100,6 +101,7 @@ def main():
         )
         assert first["phases"] == [s["name"] for s in run("guide")["stages"]]
         assert not (root / "web").exists()
+        assert (root / "docs/THIRD_PARTY_NOTICES.txt").is_file()
         assert run("list") == []
         print("Installed in an empty checkout. Temporary example removed.", flush=True)
         assert run("setup", "examples/company.json", "--preview")["status"] == "preview"

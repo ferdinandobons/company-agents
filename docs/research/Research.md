@@ -39,7 +39,7 @@ The test is whether a company can make a second service available under the same
 
 The project uses English and serves businesses in any country. Businesses would install and configure the open-source software without an account with us. Any installation or support we provide is paid separately. A hosted service remains an option to evaluate later.
 
-The license, first market, particular connector, pricing, and deployment package remain undecided. The following chapters present evidence and proposals. No production service has been released.
+The first market, particular connector, service pricing and deployment package were open questions at the time of this study. The following chapters present evidence and proposals. No production service has been released.
 
 ## 02 · How much demand is there?
 
@@ -357,7 +357,7 @@ For an existing machine, measure the extra power used. At 40 additional watts fo
 
 ### Choosing a license
 
-The project license is undecided. [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0) would make it straightforward for vendors to build on independent new code. Others could run competing services and keep some changes private. [AGPL 3.0, section 13](https://opensource.org/license/agpl-3.0) would require an operator who modifies the program to offer corresponding source to users interacting with that version over a network. It also permits paid hosting. A general ban on competing commercial use would conflict with [the Open Source Definition](https://opensource.org/osd).
+The license was undecided at the time of this study. Company Agents has since adopted [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0). Vendors can build on the software, offer competing services and keep their changes private. [AGPL 3.0, section 13](https://opensource.org/license/agpl-3.0) would require an operator who modifies the program to offer corresponding source to users interacting with that version over a network. It also permits paid hosting. A general ban on competing commercial use would conflict with [the Open Source Definition](https://opensource.org/osd).
 
 Review dependency and model licenses separately. An installer can share which product they connected, how long setup took, and which actions were missing. Any such feedback should be voluntary and reviewable. Leave out credentials, customer names, and case content.
 

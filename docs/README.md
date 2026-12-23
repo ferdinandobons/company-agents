@@ -23,4 +23,6 @@ The [research](research/Research.md), [trade-offs](research/Challenges.md), [pil
 
 ## Notices
 
-The protocol schemas and bundled assets retain their [upstream](../checks/schemas/LICENSE), [font](../company_runtime/static/inter-license.txt), [bundle](../company_runtime/static/app.js.LEGAL.txt) and [dependency](../web/THIRD_PARTY_NOTICES.txt) notices.
+Company Agents is licensed under the [Apache License, Version 2.0](../LICENSE).
+
+The protocol schemas and bundled assets retain their [upstream](../checks/schemas/LICENSE), [font](../company_runtime/static/inter-license.txt), [bundle](../company_runtime/static/app.js.LEGAL.txt) and [dependency](THIRD_PARTY_NOTICES.txt) notices.

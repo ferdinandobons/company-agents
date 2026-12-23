@@ -27,6 +27,6 @@ The acceptance test for a new owner is simple. Open a clean copy, describe the b
 1. **Discovery.** Give the customer’s AI agent a task and the business name. In a separate test, give only the task and area. Try the website link or guide URL separately if needed. Record whether it found the card, called a tool and returned a receipt. A page visit alone proves none of those steps. Compare the server route and inbox record with what the customer’s AI agent reported.
 2. **Fulfilment.** Pick one business whose team can answer requests through the inbox. Measure time to the first approved service, abandoned steps and time to the first staff reply. A live booking requires an adapter to the authoritative calendar, including its availability and duplicate rules.
 3. **Operation.** Rehearse a restart, restore from backup, account recovery and a change to an approved list on the intended host. Review retention, HTTPS, traffic limits and model costs before exposure. The current deployment targets one persistent host and one owner per workspace.
-4. **Distribution.** Choose a project license before distributing for open-source reuse. Keep the third-party notices with the bundle.
+4. **Distribution.** Include the [Apache License 2.0](../LICENSE) and [third-party notices](README.md#notices) when you package the software.
 
 Run [the checks](development.md) to reproduce the local evidence. Tests create disposable fictional businesses. They do not publish DNS records, change hosting, send real messages or verify a paid provider account.
