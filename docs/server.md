@@ -63,6 +63,10 @@ For [protected A2A tools](adapter.md#customer-access), use one trusted verifier 
 
 The numbers are examples. Model limits are totals **per workspace and provider across service restarts**. Failed attempts also consume the allowance. These limits count requests, not money. Temporary sessions have their own counters. Check `model-status` and `guide` before changing a limit. A limit of 30 after 20 used allows ten more attempts. Confirm increases with the owner. Public questions can spend the shared allowance. Direct tools remain available while inference is offline. Verify actual model access separately.
 
+When reviewing a plan with `--limit`, check `service_allowance`. If it is exhausted, keep direct tools available. Agree with the owner on a new plan with model questions off or an explicit increase before making any change. Never use a temporary session to extend a managed allowance.
+
+The generated customer service checks the approved provider, model, local inference port and cumulative limit on every model question. A missing or mismatched service leaves structured tools available. **When upgrading an older service**, check that its customer startup command includes `--limit` for model questions and `--model` with `--model-port` for local inference. If these settings are missing, [regenerate and review the service files](#reuse-the-public-settings) before restarting. A supervised customer process without an approved limit starts with model questions off.
+
 ## Choose private credential storage
 
 Direct tools and a local model need no model API key. Business systems can still require credentials. Prefer the host's secret manager. For the generated paid service, the bundle reports the path for [an encrypted systemd credential](https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html#LoadCredentialEncrypted=). Check host support and back up recovery access before relying on host-bound encryption.

@@ -38,6 +38,7 @@ from .providers import (
     DEFAULT_CALLS,
     DEFAULT_LOCAL_CALLS,
     MAX_CALLS,
+    MODEL,
     DeepSeek,
     Local,
     Provider,
@@ -75,11 +76,43 @@ MAX_AGE = 12 * 60 * 60
 SERVICE_WORKERS = 4
 
 
+class ServicePolicy(Model):
+    """The supervised question service approved for a customer gateway."""
+
+    model: LocalModel
+    model_port: int | None = Field(default=None, ge=1, le=65535)
+    limit: int = Field(ge=1, le=model_access.SERVICE_MAX)
+
+    @classmethod
+    def selected(
+        cls, provider: str, model: str | None, limit: int | None, model_port: int = 11434
+    ) -> ServicePolicy:
+        if provider == "deepseek" and model is None:
+            model = MODEL
+        elif provider != "local" or not model:
+            raise Problem("Use --model for local questions only. Check the hosting selection.")
+        if limit is None:
+            raise Problem("Check the cumulative attempt allowance in the hosting selection.")
+        return cls(model=model, limit=limit, model_port=model_port if provider == "local" else None)
+
+    def check(self, session: Json) -> None:
+        if (
+            session.get("service") is not True
+            or session.get("limit") != self.limit
+            or session.get("model") != self.model
+            or session.get("model_port") != self.model_port
+        ):
+            raise Problem(
+                "The running model service or allowance changed. Check the approved settings.", 409
+            )
+
+
 class Question(Model):
     active_tool: Handle | None = None
     missing: list[Handle] = Field(default_factory=list, max_length=16)
     expected_provider: str | None = Field(default=None, pattern="^(local|deepseek)$")
     expected_model: LocalModel | None = None
+    expected_service: ServicePolicy | None = None
     question: Description = Field(
         description="Short question. Use fictional data. Omit customer details and credentials."
     )
@@ -219,14 +252,17 @@ class Agent:
             return model_access.used(self.store, remote=self.provider.remote)
         return self.provider.calls
 
-    def status(self) -> Json:
+    def _session(self) -> Json:
         return {
             "model": self.provider.name,
+            **({"model_port": self.provider.port} if isinstance(self.provider, Local) else {}),
             "remote": self.provider.remote,
-            "remaining": max(0, self.limit - self._used()),
             "limit": self.limit,
             "service": self.service,
         }
+
+    def status(self) -> Json:
+        return {**self._session(), "remaining": max(0, self.limit - self._used())}
 
     def _authorize(self, consent: bool) -> None:
         if self.provider.remote and not consent:
@@ -241,6 +277,9 @@ class Agent:
             raise Problem("The model session changed. Check the provider before retrying.", 409)
         if form.expected_model and form.expected_model != self.provider.name:
             raise Problem("The model session changed. Check the model name before retrying.", 409)
+        if form.expected_service:
+            # The broker can change between a status request and this call.
+            form.expected_service.check(self._session())
         self._authorize(form.confirm_paid)
         snapshot = self.store.read()
         if form.revision is not None and form.revision != snapshot.revision:

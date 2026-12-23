@@ -40,6 +40,7 @@ class Exposure:
     questions: str = "off"
     actions: bool = False
     customer: Customer | None = None
+    model_service: language.ServicePolicy | None = None
 
     @property
     def candidates(self) -> frozenset[str]:
@@ -74,6 +75,8 @@ class Exposure:
         accept: bool,
         questions: str = "off",
         actions: bool = False,
+        *,
+        model_service: language.ServicePolicy | None = None,
     ) -> Exposure:
         if actions and not names:
             raise Problem("Name each published tool with --expose when allowing business actions.")
@@ -93,7 +96,15 @@ class Exposure:
             raise Problem(
                 "Only expose enabled tools. Inbox tools need --accept-requests. Connected actions need --allow-actions."
             )
-        return cls(snapshot.workspace, snapshot.revision, public, accept, questions, actions)
+        return cls(
+            snapshot.workspace,
+            snapshot.revision,
+            public,
+            accept,
+            questions,
+            actions,
+            model_service=model_service,
+        )
 
     def tools(self, config: Config) -> list[Capability]:
         return [
@@ -305,6 +316,8 @@ def select_request(
         session = language.query(store)
         if bool(session["remote"]) != (scope.questions == "deepseek"):
             raise Problem("Model session changed. Use a structured request.", 409)
+        if scope.model_service:
+            scope.model_service.check(session)
         if before_inference:
             before_inference()
         question = language.RouteOnly if after_inference else language.Question
@@ -317,6 +330,7 @@ def select_request(
                 allowed_tools=sorted(scope.candidates),
                 expected_provider=scope.questions,
                 expected_model=session.get("model"),
+                expected_service=scope.model_service,
                 active_tool=active.id if active else None,
                 missing=dialogue.hint(active, draft["inputs"]) if active else [],
             ),

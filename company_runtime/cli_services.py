@@ -36,11 +36,6 @@ def register(commands: Commands) -> None:
         action="store_true",
         help="Include the separate admin service after owner enrollment",
     )
-    host.add_argument("--model", help="Installed model ID for a local model service")
-    host.add_argument("--model-port", type=int, help="Local inference port on 127.0.0.1")
-    host.add_argument(
-        "--limit", type=int, help="Cumulative service attempt allowance for the selected provider"
-    )
     host.add_argument(
         "--key-source",
         choices=["credential", "saved"],
@@ -65,6 +60,11 @@ def register(commands: Commands) -> None:
         "--revision", type=int, help="Pin this workspace revision, required with --proxy"
     )
     for gateway in (service, host):
+        gateway.add_argument("--model", help="Installed model ID for a local model service")
+        gateway.add_argument("--model-port", type=int, help="Local inference port on 127.0.0.1")
+        gateway.add_argument(
+            "--limit", type=int, help="Require a managed model with this cumulative attempt allowance"
+        )
         gateway.add_argument("--port", type=int, default=8124, help="Local port, or 0 for a free port")
         gateway.add_argument(
             "--agent-path",
@@ -222,6 +222,9 @@ def gateway_command(store: Store, args: argparse.Namespace) -> None:
         accept=args.accept_requests,
         actions=args.allow_actions,
         questions=args.questions,
+        model=args.model,
+        model_port=args.model_port,
+        limit=args.limit,
         signed=args.poppy,
         clients=args.poppy_client,
         agent_path=args.agent_path,

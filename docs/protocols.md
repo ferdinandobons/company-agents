@@ -125,6 +125,8 @@ Website questions are off by default. To expose model routing, start the gateway
 
 ### Keep a model running on the server
 
+The [hosting plan](server.md#prepare-the-services) passes the approved service settings to the gateway. A model check with both `--check-site BUNDLE` and `--check-model` requires the matching managed model and cumulative limit. For a temporary session check only the model, separately from the website.
+
 Use `model-session --service --provider local --model NAME --limit 1000` for a supervised local adapter. For a paid service select `--provider deepseek`, a cumulative `--limit` and an explicit `--key-source credential`, `--key-source environment` or `--key-source saved`. Service mode never prompts for keys and does not expire after 12 hours. The service allowance is stored separately per workspace and provider. It counts attempts before sending, including failures. Raising it requires an approved change to the total. Do not rely on this counter as a monetary cap.
 
 A supervised customer process can answer direct reads before the model is ready. Test `model-status` and an approved model query separately. The public endpoint verifies the expected provider before forwarding free text. For storage choices and rotation see [server credentials](server.md#choose-private-credential-storage).

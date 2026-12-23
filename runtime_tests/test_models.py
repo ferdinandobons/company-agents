@@ -82,6 +82,66 @@ class ModelFlow(unittest.TestCase):
         self.assertEqual(failure.exception.status, 409)
         self.assertEqual(agent.status()["remaining"], 1)
 
+    def test_reviewed_local_service_rejects_a_different_inference_port(self):
+        policy = language.ServicePolicy.selected("local", MODEL, 4, 11500)
+        form = language.RouteOnly(question=QUESTION, expected_provider="local", expected_service=policy)
+        replacement = language.Agent(self.store, providers.Local(MODEL, 11434), limit=4, service=True)
+        with patch.object(providers.Local, "_request") as send, self.assertRaises(Problem) as failure:
+            replacement.ask(form)
+        self.assertEqual(failure.exception.status, 409)
+        send.assert_not_called()
+        self.assertEqual(replacement.status()["remaining"], 4)
+
+    def test_gateway_requires_the_approved_service_even_if_the_broker_changes(self):
+        policy = language.ServicePolicy.selected("deepseek", None, 1)
+        scope = Exposure.select(
+            self.store.read(), ["leave_message"], True, "deepseek", model_service=policy
+        )
+        approved = language.Agent(
+            self.store, providers.DeepSeek(secrets.token_hex(18)), service=True, limit=1
+        )
+
+        def message():
+            return {
+                "message": {
+                    "messageId": str(uuid.uuid4()),
+                    "role": "ROLE_USER",
+                    "parts": [{"text": QUESTION}],
+                }
+            }
+
+        def session(first, actual):
+            def invoke(store, form=None):
+                return first.status() if form is None else actual.ask(form)
+
+            return patch.object(language, "query", side_effect=invoke)
+
+        response = completion(providers.MODEL, SELECTION)
+        with patch.object(providers.DeepSeek, "_request", return_value=response) as send:
+            # A matching status can be stale by the time the request arrives at the broker.
+            for service, limit in [(False, 1), (True, 2)]:
+                replacement = language.Agent(
+                    self.store, providers.DeepSeek(secrets.token_hex(18)), service=service, limit=limit
+                )
+                for swap_after_status in [False, True]:
+                    with (
+                        self.subTest(service=service, swap=swap_after_status),
+                        session(approved if swap_after_status else replacement, replacement),
+                        self.assertRaises(Problem) as failure,
+                    ):
+                        a2a(self.store, scope, message(), "A2A")
+                    self.assertEqual(failure.exception.status, 409)
+                    send.assert_not_called()
+                    self.assertEqual(approved.status()["remaining"], 1)
+
+            with session(approved, approved):
+                a2a(self.store, scope, message(), "A2A")
+                with self.assertRaises(Problem) as exhausted:
+                    a2a(self.store, scope, message(), "A2A")
+                self.assertEqual(exhausted.exception.status, 429)
+            self.assertEqual(approved.status()["remaining"], 0)
+            send.assert_called_once()
+
     def test_service_allowance_survives_restarts_and_counts_failed_requests(self):
         q = language.Question(question=QUESTION, confirm_paid=True, expected_provider="deepseek")
 

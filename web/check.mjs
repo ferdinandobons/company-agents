@@ -362,6 +362,7 @@ async function modelDialog(p) {
       confirm_paid: true,
       expected_provider: "deepseek",
       expected_model: session.model,
+      expected_service: { model: session.model, limit: session.limit },
     },
   ]);
   await button(modal, "Done").click();

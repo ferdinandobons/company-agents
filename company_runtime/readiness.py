@@ -44,21 +44,31 @@ def _test_tool(snapshot: Snapshot, selected: hosting.Selection | None, provider:
 
 
 def _model_check(
-    store: Store, snapshot: Snapshot, provider: str, paid: bool, tool: str, expected_model: str | None
+    store: Store,
+    snapshot: Snapshot,
+    provider: str,
+    paid: bool,
+    tool: str,
+    selected: hosting.Selection | None,
 ) -> Json:
     """Run one routing question. The broker limits the prompt to one reviewed tool's labels."""
     session = language.query(store)
     if session["remote"] != (provider == "deepseek"):
         raise Problem("The running provider differs from the requested check.")
-    if expected_model and session.get("model") != expected_model:
-        raise Problem("The running model differs from the reviewed hosting selection.")
+    policy = None
+    if selected:
+        policy = language.ServicePolicy.selected(
+            provider, selected.model, selected.limit, selected.model_port
+        )
+        policy.check(session)
     cap = snapshot.config.find(tool, enabled=True)
     question = language.RouteOnly(
         question=f"I would like to use {cap.name}.",
         allowed_tools=[tool],
         revision=snapshot.revision,
         expected_provider=provider,
-        expected_model=expected_model or session.get("model"),
+        expected_model=session.get("model"),
+        expected_service=policy,
         confirm_paid=paid,
     )
     result = language.query(store, question)
@@ -192,8 +202,7 @@ def report(
     if check_model and test_tool:
         _unchanged(store, state)
         try:
-            expected = selected.model if selected else None
-            model.update(_model_check(store, snapshot, check_model, confirm_paid, test_tool, expected))
+            model.update(_model_check(store, snapshot, check_model, confirm_paid, test_tool, selected))
             if not model["matched_example"]:
                 issues.append(
                     "The model suggested fields for a request without values. Check the tool labels and run evaluate."

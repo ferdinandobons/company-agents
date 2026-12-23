@@ -12,7 +12,7 @@ from typing import Literal
 
 from pydantic import Field
 
-from . import customer_access, owner
+from . import customer_access, language, model_access, owner
 from .discovery import ARD, CATALOG, INDEX, Routes, validate_clients
 from .exchange import Exposure
 from .gateway import Endpoint
@@ -144,8 +144,28 @@ def plan(store: Store, flags: Namespace) -> Json:
         cmd.append("--allow-actions")
     if args.accept_requests:
         cmd.append("--accept-requests")
+    allowance = None
+    if args.model is not None and (args.questions != "local" or args.limit is None):
+        raise Problem("Use --model with --questions local and an approved --limit.")
+    if args.model_port != 11434 and not args.model:
+        raise Problem("Choose the local model and service limit with its port.")
     if args.questions != "off":
         cmd.extend(["--questions", args.questions])
+        if args.limit is not None:
+            policy = language.ServicePolicy.selected(
+                args.questions, args.model, args.limit, args.model_port
+            )
+            used = model_access.used(store, remote=args.questions == "deepseek")
+            allowance = {
+                "model": policy.model,
+                "limit": policy.limit,
+                "used": used,
+                "remaining": max(0, policy.limit - used),
+                "exhausted": used >= policy.limit,
+            }
+            cmd.extend(["--limit", str(args.limit)])
+            if args.model:
+                cmd.extend(["--model", args.model, "--model-port", str(args.model_port)])
     if args.poppy:
         cmd.append("--poppy")
     for issuer in args.poppy_client:
@@ -204,6 +224,7 @@ def plan(store: Store, flags: Namespace) -> Json:
         ],
         "questions": args.questions,
         "paid_questions": args.questions == "deepseek",
+        "service_allowance": allowance,
         "signed_poppy": args.poppy,
         "addresses": addresses,
         "website_link": paths.footer(agent),

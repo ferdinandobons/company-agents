@@ -17,6 +17,7 @@ from company_runtime import (
     language,
     onboarding,
     preparation,
+    providers,
     readiness,
     services,
     verification,
@@ -285,6 +286,29 @@ class Readiness(unittest.TestCase):
                 self.assertEqual(report["status"], "check_failed")
                 self.assertEqual(report["model"]["status"], "failed")
                 send.assert_called_once_with(self.store)
+
+    def test_site_model_check_requires_the_approved_service_and_limit(self):
+        with self.local_pass(), patch.object(website, "compare"):
+            bundle = self.bundle("--questions", "deepseek", "--key-source", "credential", "--limit", "3")
+            session = {"remote": True, "model": providers.MODEL, "limit": 3, "service": True}
+            for change in ({"service": False}, {"limit": 4}, {"model": "other"}):
+                with (
+                    self.subTest(change=change),
+                    patch.object(language, "query", return_value={**session, **change}) as send,
+                ):
+                    report = readiness.report(
+                        self.store, check_site=bundle, check_model="deepseek", confirm_paid=True
+                    )
+                    self.assertEqual(report["model"]["status"], "failed")
+                    send.assert_called_once_with(self.store)
+            with patch.object(
+                language, "query", side_effect=[session, {"tool": "opening_hours"}]
+            ) as send:
+                report = readiness.report(
+                    self.store, check_site=bundle, check_model="deepseek", confirm_paid=True
+                )
+                self.assertTrue(report["model"]["matched_example"])
+                self.assertEqual(send.call_args.args[1].expected_service.limit, 3)
 
     def test_revision_change_aborts_before_later_probes(self):
         with self.local_pass(), patch.object(connectors, "preview") as probe:

@@ -439,6 +439,8 @@ class Installation(unittest.TestCase):
         self.assertNotIn(secret.encode(), b"".join(bundle_contents(self.root / "plan").values()))
         local = (self.root / "plan/company-studio-model.service").read_text()
         self.assertIn('"--model" "local/one"', local)
+        customer = (self.root / "plan/company-studio-customer.service").read_text()
+        self.assertIn('"--limit" "3" "--model" "local/one" "--model-port" "11434"', customer)
         self.assertNotIn("LoadCredential", local)
         same = self.reuse("plan", "--bundle", str(self.root / "comparison"))
         self.assertEqual(same["changed_service_files"], [])
@@ -453,6 +455,7 @@ class Installation(unittest.TestCase):
         self.assertNotIn("API_KEY", remote)
         self.assertFalse(result["admin_included"])
         model_access.used(self.store, remote=True, reserve=1)
+        self.assertTrue(self.reuse("remote")["service_allowance"]["exhausted"])
         with self.assertRaises(Problem):
             self.bundle(*paid, "--key-source", "credential", folder="used")
         self.assertFalse((self.root / "used").exists())

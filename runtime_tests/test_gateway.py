@@ -439,6 +439,8 @@ class Gateway(unittest.TestCase):
             "names": ["opening_hours"],
             "accept": False,
             "questions": "local",
+            "model": "selected",
+            "limit": 4,
             "signed": False,
             "clients": [],
         }
@@ -454,9 +456,19 @@ class Gateway(unittest.TestCase):
         with (
             patch.dict(os.environ, COMPANY_AGENT_SERVICE_MODE="1"),
             patch("company_runtime.gateway.uvicorn.Server.run", side_effect=finish),
+            patch.object(gateway, "build", wraps=gateway.build) as build,
         ):
             for _ in range(3):
                 gateway.serve(self.store, **config)
+                scope = build.call_args.args[0].scope
+                self.assertEqual(scope.model_service.model, "selected")
+                self.assertEqual(scope.model_service.limit, 4)
+            # Old supervised launchers have no reviewed allowance. Keep direct tools online.
+            with patch("sys.stderr"):
+                gateway.serve(self.store, **{**config, "limit": None, "model": None})
+            previous = build.call_args.args[0].scope
+            self.assertEqual(previous.questions, "off")
+            self.assertEqual(previous.allowed, {"opening_hours"})
         web = self.make_client(["opening_hours"], provider="local")
         self.assertIn(HOURS, str(self.send(action("opening_hours", {}), client=web)))
         self.send(a2a({"text": "Can you tell me when I could drop by?"}), 503, web)

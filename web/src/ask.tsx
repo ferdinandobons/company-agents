@@ -6,6 +6,7 @@ import { Alert, Modal, Snippet } from "./ui";
 type ModelStatus = {
   remote: boolean;
   model: string;
+  model_port?: number;
   remaining: number;
   limit: number;
   service: boolean;
@@ -194,11 +195,15 @@ function Ask({ actions: a, close }: { actions: Actions; close: () => void }) {
         confirm_paid: status.remote,
         expected_provider: status.remote ? "deepseek" : "local",
         expected_model: status.model,
+        expected_service: status.service
+          ? { model: status.model, limit: status.limit, model_port: status.model_port }
+          : undefined,
       });
       setStatus({
         active: true,
         remote: reply.remote,
         model: reply.model,
+        model_port: reply.model_port,
         remaining: reply.remaining,
         limit: reply.limit,
         service: reply.service,

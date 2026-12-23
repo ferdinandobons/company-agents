@@ -8,6 +8,7 @@ import os
 import re
 import socket
 import sqlite3
+import sys
 import threading
 import time
 from collections import deque
@@ -456,6 +457,9 @@ def serve(
     agent_path: str | None = None,
     listed: list[str] | None = None,
     queries: list[str] | None = None,
+    model: str | None = None,
+    model_port: int | None = None,
+    limit: int | None = None,
 ) -> None:
     current = store.read()
     if proxy and (not names or revision != current.revision):
@@ -469,15 +473,30 @@ def serve(
     validate_clients(signed, clients)
     routes = Routes(agent_path, tuple(listed or ()), tuple(queries or ()))
     routes.check_options(signed=signed)
-    # A supervisor may start the two processes concurrently. Direct tools must
-    # survive a delayed model. The provider is checked again for every question.
-    if questions != "off" and (
-        os.environ.get("COMPANY_AGENT_SERVICE_MODE") != "1" or language.connected(store)
-    ):
-        model = language.query(store)
-        if bool(model["remote"]) != (questions == "deepseek"):
+    # A supervisor may start both services concurrently. Never make direct tools
+    # depend on model availability, including when upgrading an old service file.
+    policy = None
+    if model_port is not None and not model:
+        raise Problem("Choose the local model and service limit with its port.")
+    if limit is not None or model is not None:
+        policy = language.ServicePolicy.selected(
+            questions, model, limit, 11434 if model_port is None else model_port
+        )
+    elif questions != "off" and os.environ.get("COMPANY_AGENT_SERVICE_MODE") == "1":
+        print(
+            "Model questions paused. Regenerate the customer service from the approved bundle.",
+            file=sys.stderr,
+        )
+        questions = "off"
+    elif questions != "off":
+        session = language.query(store)
+        if bool(session["remote"]) != (questions == "deepseek"):
             raise Problem("Start a matching model session first.")
-    scope = Exposure.select(current, names, accept, questions, actions)
+        if session.get("service"):
+            policy = language.ServicePolicy(
+                model=session["model"], limit=session["limit"], model_port=session.get("model_port")
+            )
+    scope = Exposure.select(current, names, accept, questions, actions, model_service=policy)
     customer_access.check_gateway(scope.tools(current.config), proxy=proxy, signed=signed)
     org = current.config.business
     with socket.create_server(("127.0.0.1", port)) as listener:
