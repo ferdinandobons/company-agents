@@ -42,6 +42,7 @@ import { Setup } from "./setup";
 import { Guided } from "./guided";
 import type { Starter } from "./starters";
 import { needsTutorial, Tutorial } from "./tutorial";
+import type { Chapter } from "./lessons";
 import { Inbox } from "./inbox";
 import { History, NewBusiness, Settings } from "./settings";
 import { Alert, CardLink, Modal, Snippet } from "./ui";
@@ -60,9 +61,13 @@ function Guide({
   close,
   navigate,
   replay,
+  page,
+  explain,
   add,
 }: {
   close: () => void;
+  page: View;
+  explain: () => void;
   navigate: (v: View) => void;
   add: () => void;
   replay: () => void;
@@ -71,8 +76,13 @@ function Guide({
     <Modal title="Quick guide" close={close}>
       <div className="modal-body stack">
         <CardLink
+          title="Explain this page"
+          description={"Walk through " + page + " and try an example."}
+          action={explain}
+        />
+        <CardLink
           title="Replay tutorial"
-          description="Practice with an example in three steps."
+          description="Explore every page, from the first request to going live."
           action={replay}
         />
         <CardLink
@@ -130,13 +140,16 @@ function App() {
   const [chooser, setChooser] = useState(false);
   const [create, setCreate] = useState(false);
   const [guide, setGuide] = useState(false);
-  const [tutorial, setTutorial] = useState(() => !launchHasReview && needsTutorial());
-  const replay = () => {
+  const [tutorial, setTutorial] = useState<Chapter | null>(() =>
+    !launchHasReview && needsTutorial() ? "Overview" : null,
+  );
+  const openTour = (page: Chapter) => {
     setGuide(false);
     setMobile(false);
     setCommand(false);
-    setTutorial(true);
+    setTutorial(page);
   };
+  const replay = () => openTour("Overview");
   const [add, setAdd] = useState(false);
   const [guided, setGuided] = useState<Starter | "choose">();
   const [brief, setBrief] = useState("");
@@ -149,6 +162,7 @@ function App() {
   const [tick, setTick] = useState(0);
   const [pending, setPending] = useState(0);
   const [newer, setNewer] = useState(false);
+  const [updated, setUpdated] = useState(false);
   const [error, setError] = useState<unknown>();
   const [toast, setToast] = useState("");
   const serial = useRef(0);
@@ -174,6 +188,14 @@ function App() {
       if (sequence !== serial.current) return;
       if (!directory.admin) sessionStorage.setItem("operator-workspace", workspace);
       setStart(undefined);
+      if (workspace !== id) setUpdated(false);
+      else if (
+        book &&
+        details.revision !== book.details.revision &&
+        book.details.config.capabilities.some((c) => c.enabled)
+      ) {
+        setUpdated(true);
+      }
       setBook({ directory, details });
       setPending(details.pending);
       setReview(details.review);
@@ -203,29 +225,42 @@ function App() {
           pending: number;
           review: number;
           revision: number;
-          modelActive?: boolean;
+          domain_lock: Details["domain_lock"];
+          modelActive: boolean;
+          expired_feeds: string[];
           source_version: number;
         }>(id + "/status");
         if (active) {
           setTick((v) => v + 1);
-          if (typeof data.modelActive === "boolean")
-            setBook((old) => {
-              if (!old || old.details.workspace !== id) return old;
-              const sessions = old.directory.modelWorkspaces ?? [];
-              if (sessions.includes(id!) === data.modelActive) return old;
-              const updated = data.modelActive ? [...sessions, id!] : sessions.filter((key) => key !== id);
-              return {
-                ...old,
-                directory: {
+          setBook((old) => {
+            if (!old || old.details.workspace !== id) return old;
+            const sessions = old.directory.modelWorkspaces ?? [];
+            const modelChanged = sessions.includes(old.details.workspace) !== data.modelActive;
+            const changedFeeds =
+              old.details.source_version === data.source_version &&
+              old.details.feeds.some((f) => f.expired !== data.expired_feeds.includes(f.id));
+            if (!modelChanged && !changedFeeds) return old;
+            const directory = modelChanged
+              ? {
                   ...old.directory,
-                  modelWorkspaces: updated,
-                },
-              };
-            });
+                  modelWorkspaces: data.modelActive
+                    ? [...sessions, old.details.workspace]
+                    : sessions.filter((key) => key !== id),
+                }
+              : old.directory;
+            const details = changedFeeds
+              ? {
+                  ...old.details,
+                  feeds: old.details.feeds.map((f) => ({ ...f, expired: data.expired_feeds.includes(f.id) })),
+                }
+              : old.details;
+            return { directory, details };
+          });
           setPending(data.pending);
           setReview(data.review);
           if (
             data.revision !== book?.details.revision ||
+            data.domain_lock !== book?.details.domain_lock ||
             data.source_version !== book?.details.source_version
           )
             setNewer(true);
@@ -241,7 +276,7 @@ function App() {
       window.clearInterval(timerId);
       window.removeEventListener("focus", check);
     };
-  }, [id, book?.details.revision, book?.details.source_version]);
+  }, [id, book?.details.revision, book?.details.domain_lock, book?.details.source_version]);
   useEffect(() => {
     const keyboard = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -294,6 +329,7 @@ function App() {
     setMobile(false);
     setChooser(false);
     setCommand(false);
+    if (v === "Connections") setUpdated(false);
     setView(v);
     setAdd(false);
     window.scrollTo({ top: 0 });
@@ -360,7 +396,7 @@ function App() {
             }}
           />
         )}
-        {tutorial && <Tutorial close={() => setTutorial(false)} />}
+        {tutorial && <Tutorial start={tutorial} close={() => setTutorial(null)} />}
       </main>
     );
   if (!book)
@@ -457,7 +493,7 @@ function App() {
       />
     ),
     Inbox: <Inbox actions={actions} reference={target} />,
-    Connections: <Connections actions={actions} />,
+    Connections: <Connections actions={actions} showLists={target === "lists"} />,
     History: <History actions={actions} />,
     Settings: <Settings key={d.revision} actions={actions} />,
   };
@@ -590,8 +626,20 @@ function App() {
         <div className="content" id="content" tabIndex={-1} key={id + "-" + tabKey}>
           {newer && (
             <div className="notice row spread">
-              A new version is available. Reload to review it.
+              The workspace changed. Reload to review it.
               <button onClick={() => load(id).catch(() => {})}>Reload</button>
+            </div>
+          )}
+          {!newer && updated && view !== "Connections" && (
+            <div className="notice row update-notice" role="status">
+              <span>
+                Version {d.revision} saved. If your agent is online, restart it with this version and check
+                the site.
+              </span>
+              <button onClick={() => go("Connections")}>Review website</button>
+              <button className="icon" aria-label="Dismiss update reminder" onClick={() => setUpdated(false)}>
+                <X size={15} />
+              </button>
             </div>
           )}
           <Alert error={error} />
@@ -637,8 +685,17 @@ function App() {
           }}
         />
       )}
-      {guide && <Guide close={() => setGuide(false)} navigate={go} replay={replay} add={addOne} />}
-      {tutorial && <Tutorial close={() => setTutorial(false)} />}
+      {guide && (
+        <Guide
+          close={() => setGuide(false)}
+          navigate={go}
+          replay={replay}
+          page={view}
+          explain={() => openTour(view)}
+          add={addOne}
+        />
+      )}
+      {tutorial && <Tutorial start={tutorial} close={() => setTutorial(null)} />}
       {command && (
         <Modal title="Quick find" close={() => setCommand(false)}>
           <div className="modal-body stack">

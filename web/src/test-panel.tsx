@@ -2,19 +2,26 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Check, CircleCheck, CircleHelp, FlaskConical, Inbox, Play } from "lucide-react";
 import { api, when, samples, type Actions, type Capability, type Result, type Inputs } from "./api";
 import { Alert, Field, JsonView, types } from "./ui";
+import { ServicePolicy } from "./service-policy";
 
-function Reply({ result }: { result: Result }) {
+function Reply({ result, fieldsOnly }: { result: Result; fieldsOnly: boolean }) {
   const success = result.passed ?? true;
   return (
     <div className={"reply " + (!success ? "warning" : "")} role="status">
       <div className="row spread">
         <strong>
           <img alt="" width="17" height="17" src="/assets/mark.svg?v=10" />
-          Agent response
+          {fieldsOnly ? "Local check" : "Agent response"}
         </strong>
         <span className="status-text">
           {success ? <Check size={14} /> : <CircleHelp size={14} />}
-          {!success ? "Check input" : result.status === "pending" ? "Sent" : "Passed"}
+          {!success
+            ? "Check input"
+            : result.status === "pending"
+              ? "Sent"
+              : fieldsOnly
+                ? "Fields checked"
+                : "Passed"}
         </span>
       </div>
       <p>{result.text}</p>
@@ -132,7 +139,37 @@ export function TestForm({ cap, actions, editor = false, onPass, onStart }: Form
               </div>
             </>
           )}
-          {(cap.kind === "intake" || cap.kind === "connected") &&
+          {cap.kind === "connected" &&
+            cap.fields.map((field) => (
+              <label key={field.key} className="field">
+                <span>{field.label}</span>
+                {field.choices.length ? (
+                  <select
+                    required
+                    value={String(values[field.key] ?? "")}
+                    onChange={(e) => update(field.key, e.currentTarget.value)}
+                  >
+                    {field.choices.map((value) => (
+                      <option key={value} value={value}>
+                        {value}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    required
+                    type={field.format === "quantity" ? "text" : field.format}
+                    inputMode={field.format === "quantity" ? "numeric" : undefined}
+                    pattern={field.format === "quantity" ? "[1-9][0-9]{0,8}" : undefined}
+                    maxLength={field.format === "quantity" ? 9 : 240}
+                    autoComplete="off"
+                    value={String(values[field.key] ?? "")}
+                    onChange={(e) => update(field.key, e.currentTarget.value)}
+                  />
+                )}
+              </label>
+            ))}
+          {cap.kind === "intake" &&
             cap.fields.map((field) => (
               <Field
                 key={field.key}
@@ -144,7 +181,7 @@ export function TestForm({ cap, actions, editor = false, onPass, onStart }: Form
             ))}
           <button type="submit" className="primary full">
             <Play size={15} strokeWidth={2.2} />
-            {busy === "test" ? "Testing…" : "Run test"}
+            {busy === "test" ? "Testing…" : cap.kind === "connected" ? "Check fields" : "Run test"}
           </button>
         </fieldset>
       </form>
@@ -158,7 +195,7 @@ export function TestForm({ cap, actions, editor = false, onPass, onStart }: Form
               : "This test uses local data."}
         </p>
       )}
-      {result && <Reply result={result} />}
+      {result && <Reply result={result} fieldsOnly={cap.kind === "connected"} />}
       {!editor && result?.passed && cap.enabled && cap.kind === "intake" && !cap.paused && (
         <>
           {!ack ? (
@@ -222,15 +259,16 @@ export function TestPanel({
         <p className="subtle">
           {types[cap.kind].label} <span>·</span> {cap.enabled ? "Enabled" : "Draft preview"}
         </p>
-        {cap.kind === "connected" && (
-          <p className="subtle">
-            {cap.mode === "action"
-              ? "Can change business records after customer confirmation."
-              : "Reads current information."}{" "}
-            Managed by your coding agent through <code>{cap.connector}</code>.
-          </p>
-        )}
-        <TestForm cap={cap} actions={actions} onPass={() => setReady(true)} onStart={() => setReady(false)} />
+        {cap.kind === "connected" && <ServicePolicy cap={cap} />}
+        <TestForm
+          cap={cap}
+          actions={actions}
+          onPass={() => {
+            setReady(true);
+            if (!actions.details.tested.includes(cap.id)) void actions.reload().catch(() => {});
+          }}
+          onStart={() => setReady(false)}
+        />
         {!cap.enabled && ready && (
           <button className="full" onClick={enable}>
             <CircleCheck size={15} />

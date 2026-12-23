@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from "react";
-import { ArrowRight, Check, CircleCheck, Clock3, Mail, MessageSquare, Play, RotateCcw } from "lucide-react";
+import { ArrowRight, Check, ChevronDown } from "lucide-react";
+import { lessons, type Chapter } from "./lessons";
 import { Modal } from "./ui";
 
 // The local launcher picks a different port on each run. Remember a single
@@ -37,167 +38,137 @@ function remember() {
   }
 }
 
-const examples = [
-  {
-    label: "Hours",
-    icon: Clock3,
-    prompt: "Tell customers we open Monday to Friday, 9 am to 5 pm London time.",
-    name: "Opening hours",
-    effect: "Shares your approved hours with customers.",
-    input: "When are you open?",
-    output: "Monday to Friday, 9 am to 5 pm London time.",
-    hint: "You can update the reply in Capabilities.",
-  },
-  {
-    label: "Contact",
-    icon: Mail,
-    prompt: "Give customers our public email address for general questions.",
-    name: "Contact details",
-    effect: "Shares only the public contact details you enter.",
-    input: "How do I contact your team?",
-    output: "Email hello@company.example for general questions.",
-    hint: "Use a public address your team checks.",
-  },
-  {
-    label: "Message",
-    icon: MessageSquare,
-    prompt: "Let people leave a message for our team.",
-    name: "Leave a message",
-    effect: "Collects a message for staff to review in Inbox.",
-    input: "Do you offer delivery?",
-    output: "Ready for review. Nothing sent.",
-    hint: "After you enable it, reply to requests in Inbox.",
-  },
-];
-const steps = [
-  {
-    title: "Choose a task",
-    text: "Tell your coding agent what customers should be able to do. Try an example below.",
-  },
-  {
-    title: "Check the details",
-    text: "Check what your company agent will share or collect. You decide what customers can see.",
-  },
-  {
-    title: "Try a sample",
-    text: "Test the reply before enabling a capability. You can also save a draft and finish later.",
-  },
-];
-export function Tutorial({ close }: { close: () => void }) {
-  const [index, setIndex] = useState(0);
-  const [sample, setSample] = useState(examples[0]);
-  const [tested, setTested] = useState(false);
-  const step = steps[index];
+const chapters = Object.keys(lessons) as Chapter[];
+
+export function Tutorial({ close, start }: { close: () => void; start: Chapter }) {
+  const [chapter, setChapter] = useState(start);
+  const [answers, setAnswers] = useState<Partial<Record<Chapter, number>>>({});
   const title = useRef<HTMLHeadingElement>(null);
+  const practice = useRef<HTMLHeadingElement>(null);
+  const feedback = useRef<HTMLParagraphElement>(null);
+  const lesson = lessons[chapter];
+  const index = chapters.indexOf(chapter);
+  const choice = answers[chapter];
+  const last = index === chapters.length - 1;
   useEffect(() => {
     title.current?.focus({ preventScroll: true });
-  }, [index]);
+  }, [chapter]);
   const finish = () => {
     remember();
     close();
   };
   return (
-    <Modal title="Getting started" close={finish}>
-      <div className="modal-body tutorial" key={index}>
-        <div className="tour-progress" aria-hidden="true">
-          <span>
-            Step {index + 1} of {steps.length}
-          </span>
-          <div>
-            {steps.map((s, i) => (
-              <i key={s.title} className={i <= index ? "filled" : ""} />
+    <Modal title="Getting started" close={finish} wide>
+      <div className="tour-layout">
+        <nav className="tour-index" aria-label="Tutorial chapters">
+          {chapters.map((name, i) => (
+            <button
+              type="button"
+              key={name}
+              onClick={() => setChapter(name)}
+              aria-current={chapter === name ? "step" : undefined}
+            >
+              <span aria-hidden="true">{i + 1}</span>
+              {name}
+            </button>
+          ))}
+        </nav>
+        <label className="tour-select">
+          <span className="sr">Choose a tutorial chapter</span>
+          <select value={chapter} onChange={(e) => setChapter(e.target.value as Chapter)}>
+            {chapters.map((name, i) => (
+              <option value={name} key={name}>
+                {i + 1}. {name}
+              </option>
             ))}
-          </div>
-        </div>
-        <div>
-          <h3 tabIndex={-1} ref={title} data-focus>
-            <span className="sr">
-              Step {index + 1} of {steps.length}.{" "}
+          </select>
+        </label>
+        <div className="modal-body tutorial" key={chapter}>
+          <div className="tour-progress">
+            <span aria-hidden="true">
+              {index + 1} of {chapters.length}
             </span>
-            {step.title}
-          </h3>
-          <p>{step.text}</p>
-        </div>
-        {index === 0 && (
+            <div aria-hidden="true">
+              {chapters.map((name, i) => (
+                <i key={name} className={i <= index ? "filled" : ""} />
+              ))}
+            </div>
+            <button
+              type="button"
+              className="link"
+              onClick={() => {
+                practice.current?.focus({ preventScroll: true });
+                practice.current?.scrollIntoView({ block: "start" });
+              }}
+            >
+              Try an example <ChevronDown size={14} />
+            </button>
+          </div>
+          <div>
+            <h3 tabIndex={-1} ref={title} data-focus>
+              <span className="sr">
+                Chapter {index + 1} of {chapters.length}. {chapter}.{" "}
+              </span>
+              {lesson.title}
+            </h3>
+            <p>{lesson.purpose}</p>
+          </div>
+          <ol className="tour-steps">
+            {lesson.steps.map(([action, detail]) => (
+              <li key={action}>
+                <strong>{action}</strong>
+                {detail}
+              </li>
+            ))}
+          </ol>
           <div className="tour-example">
-            <div className="tour-options" role="group" aria-label="Choose an example">
-              {examples.map((item) => (
+            <h4 ref={practice} tabIndex={-1}>
+              Practice only · Nothing is saved
+            </h4>
+            <p>{lesson.example}</p>
+            <div className="tour-options" role="group" aria-label="Try the example">
+              {lesson.choices.map(([label], i) => (
                 <button
                   type="button"
-                  aria-pressed={sample === item}
-                  key={item.label}
+                  key={label}
+                  aria-pressed={i === choice}
                   onClick={() => {
-                    setSample(item);
-                    setTested(false);
+                    setAnswers({ ...answers, [chapter]: i });
+                    requestAnimationFrame(() => feedback.current?.scrollIntoView({ block: "nearest" }));
                   }}
                 >
-                  <item.icon size={16} />
-                  {item.label}
+                  {label}
                 </button>
               ))}
             </div>
-            <p aria-live="polite">{sample.prompt}</p>
+            <p role="status" ref={feedback}>
+              {choice !== undefined && lesson.choices[choice][1]}
+            </p>
           </div>
-        )}
-        {index === 1 && (
-          <div className="tour-example">
-            <strong className="row">
-              <sample.icon size={19} />
-              {sample.name}
-            </strong>
-            <p>{sample.effect}</p>
-            <span className="row tour-pass">
-              <CircleCheck size={17} /> Ready to test
-            </span>
-          </div>
-        )}
-        {index === 2 && (
-          <div className="tour-example">
-            <strong className="row">
-              <sample.icon size={19} />
-              {sample.name}
-            </strong>
-            <p>{sample.input}</p>
-            <div role="status">
-              {tested ? (
-                <>
-                  <b className="row tour-pass">
-                    <Check size={16} />
-                    {sample.output}
-                  </b>
-                  <small>{sample.hint}</small>
-                </>
-              ) : (
-                <button type="button" onClick={() => setTested(true)}>
-                  <Play size={15} />
-                  Run sample test
-                </button>
-              )}
-            </div>
-          </div>
-        )}
-        <small>
-          {index === 2 ? (
-            <>
-              <RotateCcw size={14} /> Replay anytime from the quick guide.
-            </>
-          ) : (
-            "Practice only. Your workspace stays unchanged."
-          )}
-        </small>
+          <details
+            className="tour-more"
+            onToggle={(e) => {
+              const more = e.currentTarget;
+              if (more.open) more.scrollIntoView({ block: "nearest" });
+            }}
+          >
+            <summary>
+              {lesson.more[0]} <ChevronDown size={16} />
+            </summary>
+            <p>{lesson.more[1]}</p>
+          </details>
+        </div>
       </div>
       <div className="modal-foot tour-foot">
-        {index < steps.length - 1 && (
+        {!last && (
           <button className="ghost push" onClick={finish}>
             Skip
           </button>
         )}
-        {index > 0 && <button onClick={() => setIndex(index - 1)}>Back</button>}
-        <button
-          className="primary"
-          onClick={() => (index === steps.length - 1 ? finish() : setIndex(index + 1))}
-        >
-          {index === steps.length - 1 ? (
+        {!last && <span className="tour-next">Next up · {chapters[index + 1]}</span>}
+        {index > 0 && <button onClick={() => setChapter(chapters[index - 1])}>Back</button>}
+        <button className="primary" onClick={() => (last ? finish() : setChapter(chapters[index + 1]))}>
+          {last ? (
             <>
               Finish <Check size={16} />
             </>

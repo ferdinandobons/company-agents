@@ -3,20 +3,29 @@ import { ArrowRight, Check, ChevronDown, MessageSquareText } from "lucide-react"
 import { api, type Actions, type Details, type Result } from "./api";
 import { Alert, Modal, Snippet } from "./ui";
 
-type Session =
-  { active: false } | { active: true; model: string; remote: boolean; remaining: number; limit: number };
-type Answer = Result & {
+type ModelStatus = {
   remote: boolean;
   model: string;
   remaining: number;
   limit: number;
-  title?: string;
-  tool?: string;
-  fields?: Record<string, string>;
-  inputs?: Record<string, string>;
-  usage: { input: number; output: number };
+  service: boolean;
 };
-function examples(d: Details) {
+type Session = { active: false } | ({ active: true } & ModelStatus);
+type Answer = Result &
+  ModelStatus & {
+    title?: string;
+    tool?: string;
+    fields?: Record<string, string>;
+    inputs?: Record<string, string>;
+    usage: { input: number; output: number };
+  };
+function guestServices(d: Details) {
+  return d.config.capabilities.filter(
+    (c) =>
+      c.enabled && !(c.kind === "intake" && c.paused) && (c.kind !== "connected" || c.access === "guest"),
+  );
+}
+function examples(services: ReturnType<typeof guestServices>) {
   const ideas = [
     ["request_rental", "Rent equipment", "Can I rent 2 projectors from 2027-01-12 to 2027-01-14?"],
     ["opening_hours", "Opening hours", "When are you open on weekdays?"],
@@ -26,13 +35,35 @@ function examples(d: Details) {
     ["products_services", "Services", "Which services do you offer?"],
     ["request_quote", "Get a quote", "Could I get a quote for 6 lamps by 2027-01-12?"],
   ];
-  return ideas.filter(([id]) => d.tools.some((t) => t.name === id)).slice(0, 2);
+  return ideas.filter(([id]) => services.some((c) => c.id === id)).slice(0, 2);
 }
 export function AgentButton({ actions: a, section = false }: { actions: Actions; section?: boolean }) {
   const [show, setShow] = useState(false);
   const key = a.details.workspace;
   const active = !!a.directory.modelWorkspaces?.includes(key);
-  const ready = a.details.config.capabilities.some((c) => c.enabled);
+  const ready = guestServices(a.details).length > 0;
+  const [session, setSession] = useState<Session>();
+  const [error, setError] = useState<unknown>();
+  useEffect(() => {
+    if (!active || !section || show) return;
+    let current = true;
+    void api<Session>(key + "/model")
+      .then((info) => {
+        if (current) {
+          setSession(info);
+          setError(undefined);
+        }
+      })
+      .catch((e) => {
+        if (current) {
+          setSession(undefined);
+          setError(e);
+        }
+      });
+    return () => {
+      current = false;
+    };
+  }, [key, active, section, show, a.tick]);
   const trigger = active && ready && (
     <button type="button" className="primary" onClick={() => setShow(true)}>
       <MessageSquareText size={16} />
@@ -43,38 +74,63 @@ export function AgentButton({ actions: a, section = false }: { actions: Actions;
     <>
       {section ? (
         <section className="panel pad stack">
-          <h2>Customer questions</h2>
+          <h2>AI model</h2>
           <div className="row spread">
-            <strong>Optional model</strong>
-            <span className="state">{active ? "Connected" : "Off"}</span>
+            <strong>{active && session?.active ? session.model : "Customer questions"}</strong>
+            <span className="state">
+              {active
+                ? session?.active
+                  ? session.remote
+                    ? "DeepSeek"
+                    : "Local model"
+                  : error
+                    ? "Unavailable"
+                    : session
+                      ? "Off"
+                      : "Checking…"
+                : "Off"}
+            </span>
           </div>
+          {active && <Alert error={error} />}
+          {active && session?.active && (
+            <small>
+              {session.remaining} of {session.limit} calls left.{" "}
+              {session.service
+                ? "This allowance is shared across service restarts."
+                : "This allowance belongs to this temporary session."}
+            </small>
+          )}
           {active ? (
             <p>
               {ready
-                ? "Try a customer question. Direct tools stay free of model calls."
-                : "Enable a capability to try a question."}
+                ? "Try a guest question. Direct tool calls skip the model."
+                : "Enable a guest service to try a question."}
             </p>
           ) : (
-            <p>Start a private session on the host to try customer questions. Direct tools work offline.</p>
+            <p>A model helps with free-text questions. Customers can call tools directly without one.</p>
           )}
           {trigger}
           <details className="json">
             <summary>
-              {active ? "End session" : "Connect a model"}
+              {active ? "Manage the model" : "Connect a model"}
               <ChevronDown size={16} />
             </summary>
             <p>
               {active
-                ? "This stops the current model process. Temporary sessions expire after 12 hours. A managed service can start again."
-                : "Use a model already running on this computer. Replace NAME with its model ID."}
+                ? session?.active && session.service
+                  ? "Ask your coding agent to stop the managed service on the server. Restarting it keeps the same allowance."
+                  : "Run this on the server to end a temporary session. This can interrupt customer questions."
+                : "Run a temporary session on the server. Replace NAME with the ID of an installed model."}
             </p>
-            <Snippet
-              code={
-                "./companyagents -w " +
-                key +
-                (active ? " model-stop" : " model-session --provider local --model NAME")
-              }
-            />
+            {(!active || (session?.active && !session.service)) && (
+              <Snippet
+                code={
+                  "./companyagents -w " +
+                  key +
+                  (active ? " model-stop" : " model-session --provider local --model NAME")
+                }
+              />
+            )}
             {!active && (
               <>
                 <p>
@@ -137,6 +193,7 @@ function Ask({ actions: a, close }: { actions: Actions; close: () => void }) {
         revision: d.revision,
         confirm_paid: status.remote,
         expected_provider: status.remote ? "deepseek" : "local",
+        expected_model: status.model,
       });
       setStatus({
         active: true,
@@ -144,6 +201,7 @@ function Ask({ actions: a, close }: { actions: Actions; close: () => void }) {
         model: reply.model,
         remaining: reply.remaining,
         limit: reply.limit,
+        service: reply.service,
       });
       setResult(reply);
     } catch (e) {
@@ -160,7 +218,8 @@ function Ask({ actions: a, close }: { actions: Actions; close: () => void }) {
     input.current?.focus();
     input.current?.select();
   };
-  const ideas = examples(d);
+  const services = guestServices(d);
+  const ideas = examples(services);
   const blocked = !status?.active || !status.remaining;
   return (
     <Modal
@@ -183,7 +242,7 @@ function Ask({ actions: a, close }: { actions: Actions; close: () => void }) {
                 : "Session ended"}
           </small>
         </div>
-        {status?.active === false && <p>Start a new session in Settings.</p>}
+        {status?.active === false && <p>See Settings for instructions to start a model on the server.</p>}
         {status?.active && !status.remaining && <p>Model limit reached. You can still use direct tools.</p>}
         <label className="stack ask-field">
           <span className="row">
@@ -225,10 +284,26 @@ function Ask({ actions: a, close }: { actions: Actions; close: () => void }) {
                 ))}
               </div>
             )}
+            <details className="json">
+              <summary>
+                Guest services in this preview ({services.length}) <ChevronDown size={15} />
+              </summary>
+              <p>
+                Includes enabled guest services even if they are private to this server. Orders and staff
+                requests are simulated.
+              </p>
+              <ul>
+                {services.map((c) => (
+                  <li key={c.id}>
+                    {c.name} <code>{c.id}</code>
+                  </li>
+                ))}
+              </ul>
+            </details>
             <p className="hint">
               {status?.active && status.remote
-                ? "One paid call shares this question, public tool names and field labels with DeepSeek."
-                : "This question goes to your local model."}{" "}
+                ? "One paid call sends your question and all enabled guest service IDs, names, purposes and field labels to DeepSeek, including unpublished services."
+                : "Your local model receives the question and guest service details."}{" "}
               Use fictional data.
             </p>
           </>

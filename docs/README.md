@@ -5,6 +5,7 @@ For a quick overview, see [how it works](https://companyagents.org/#how-it-works
 | Task | Guide |
 | --- | --- |
 | Install or resume setup | [Eight phases](../SETUP.md) |
+| Find your way around the dashboard | [Page guide and practice examples](hosting.md#use-the-dashboard) |
 | Change a service, recover or upgrade | [Maintenance](maintenance.md) |
 | Choose how to use existing systems | [Connections](connections.md) |
 | Build and test a private adapter for live operations | [Adapter guide](adapter.md) |

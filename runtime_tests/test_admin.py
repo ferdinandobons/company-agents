@@ -1,18 +1,21 @@
 """Sign-in checks against isolated workspaces. No certificate, DNS change or real owner."""
 
+import asyncio
 import json
 import secrets
 import tempfile
 import unittest
+import uuid
 from pathlib import Path
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
+from mcp import Client
 
-from company_runtime import owner, website
+from company_runtime import bridge, language, owner, providers, website
 from company_runtime.admin_auth import Site
 from company_runtime.api import build, serve_admin
-from company_runtime.models import Business, Config, Problem
+from company_runtime.models import Business, Config, Connected, Intake, Problem, TestRequest
 from company_runtime.storage import STATE, private_dir
 from company_runtime.store import Store
 
@@ -135,6 +138,156 @@ class AdminTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {"signedIn": True})
         return response
+
+    def test_dashboard_addresses_and_owner_domain_follow_the_workspace(self):
+        self.assertIsNone(self.store.details()["domain_lock"])
+        self.provision()
+        self.login()
+        self.assertNotIn("launcher", self.client.get("/api/workspaces").json())
+        info = self.client.get("/api/sample/details").json()
+        self.assertEqual(info["domain_lock"], "admin")
+        self.assertEqual(self.client.get("/api/sample/status").json()["domain_lock"], "admin")
+        self.assertNotIn("published", info)
+        example = info["website_example"]
+        self.assertEqual(example["guide"], "https://agent.company.example/agent")
+        self.assertNotIn("admin.", json.dumps(example))
+        self.assertNotIn("other.example", json.dumps(example))
+        for key in ("agent_card", "manifest", "ard", "ai_catalog"):
+            self.assertTrue(example[key].startswith("https://company.example/.well-known/"))
+        body = self.store.read().model_dump()
+        business = body["config"]["business"]
+        business["runtime_host"] = business["domain"]
+        self.assertEqual(self.client.put("/api/sample/config", json=body).status_code, 200)
+        same = self.client.get("/api/sample/details").json()["website_example"]
+        self.assertEqual(same["guide"], "https://company.example/agent")
+        self.assertEqual(same["agent_card"], example["agent_card"])
+        self.assertIn(same["guide"], same["website_link"])
+        body["revision"] += 1
+        business.update(domain="other.example", runtime_host="other.example")
+        self.assertEqual(self.client.put("/api/sample/config", json=body).status_code, 409)
+
+    def test_staff_receipts_stay_in_the_body_and_are_scoped_to_the_owner(self):
+        snapshot = self.store.read()
+        cap = Intake.model_validate(
+            {
+                "id": "message",
+                "name": "Message",
+                "description": "Message for staff.",
+                "kind": "intake",
+                "enabled": True,
+                "fields": [{"key": "text", "label": "Message", "example": "When do you open?"}],
+            }
+        )
+        snapshot.config.capabilities.append(cap)
+        self.store.test(TestRequest(revision=snapshot.revision, capability=cap, inputs={"text": "Hi"}))
+        self.store.save(snapshot)
+        reference = self.store.invoke("message", {"request_id": str(uuid.uuid4()), "text": "Hi"})[
+            "reference"
+        ]
+        receipt = {"reference": reference}
+        reply = {**receipt, "outcome": "answered", "reply": "Hello."}
+        url = "/api/sample/inbox/"
+        self.assertEqual(self.client.post(url + "reply", json=reply).status_code, 401)
+        self.provision()
+        self.login()
+        self.assertEqual(self.client.post("/api/other/inbox/reply", json=reply).status_code, 403)
+        self.assertEqual(self.client.post(url + "remove", json=receipt).status_code, 409)
+        self.assertEqual(self.client.post(url + "reply", json=reply).status_code, 200)
+        self.assertEqual(self.store.invoke("request_status", receipt)["text"], "Hello.")
+        self.assertNotEqual(self.client.post(url + "remove", json=reply).status_code, 200)
+        self.assertEqual(self.client.post(url + "remove", json=receipt).status_code, 200)
+        self.assertEqual(self.store.inbox(), [])
+        with self.assertRaises(Problem):
+            self.store.invoke("request_status", receipt)
+
+    def test_guest_model_preview_limits_the_catalog_before_inference(self):
+        snapshot = self.store.read()
+        for name, mode, access in [
+            ("stock", "read", "guest"),
+            ("order", "action", "guest"),
+            ("member", "read", "signed_in"),
+            ("verified", "read", "verified_contact"),
+        ]:
+            cap = Connected.model_validate(
+                {
+                    "id": name,
+                    "name": name,
+                    "kind": "connected",
+                    "description": "Example service.",
+                    "mode": mode,
+                    "connector": "stockroom",
+                    "build": "d" * 64,
+                    "access": access,
+                    "enabled": True,
+                    "outputs": ["total"],
+                    "fields": [{"key": "units", "label": "Units", "example": "2"}],
+                }
+            )
+            self.store.test(
+                TestRequest(revision=snapshot.revision, capability=cap, inputs={"units": "2"})
+            )
+            snapshot.config.capabilities.append(cap)
+        self.store.save(snapshot)
+        self.provision()
+        self.login()
+        model = providers.DeepSeek(secrets.token_hex(18))
+        agent = language.Agent(self.store, model, limit=2)
+        form = {
+            "question": "Show stock for 2 units.",
+            "expected_provider": "deepseek",
+            "expected_model": model.name,
+            "revision": self.store.read().revision,
+            "confirm_paid": True,
+        }
+        returned = {
+            "model": model.name,
+            "choices": [
+                {
+                    "finish_reason": "stop",
+                    "message": {"content": json.dumps({"tool": "member", "inputs": {}})},
+                }
+            ],
+            "usage": {"prompt_tokens": 25, "completion_tokens": 11},
+        }
+        url = "/api/sample/query"
+        with (
+            patch.object(language, "query", side_effect=lambda _, q: agent.ask(q)),
+            patch.object(model, "_request", return_value=returned) as inference,
+        ):
+            for change in (
+                {"revision": 1},
+                {"confirm_paid": False},
+                {"expected_model": "changed"},
+                {"expected_model": None},
+                {"allowed_tools": ["member"]},
+                {"active_tool": "verified"},
+            ):
+                with self.subTest(change=change):
+                    self.assertGreaterEqual(
+                        self.client.post(url, json={**form, **change}).status_code, 400
+                    )
+            inference.assert_not_called()
+            answer = self.client.post(url, json=form)
+            self.assertEqual(answer.status_code, 200)
+            self.assertNotIn("member", answer.text)
+            self.assertEqual(answer.json()["remaining"], 1)
+            packet = json.loads(inference.call_args.args[0]["messages"][-1]["content"])
+            self.assertEqual([t["id"] for t in packet["tools"]], ["stock", "order"])
+
+            # Use an in-process MCP client so a change to the actual handler is covered.
+            async def ask_via_mcp():
+                async with Client(bridge.server(self.store, with_model=True)) as customer:
+                    advertised = {tool.name for tool in (await customer.list_tools()).tools}
+                    self.assertEqual(advertised, {"stock", "ask_business"})
+                    result = await customer.call_tool("ask_business", form)
+                    self.assertFalse(result.is_error)
+                    self.assertNotIn("member", str(result.structured_content))
+
+            with patch.object(language, "connected", return_value=True):
+                asyncio.run(ask_via_mcp())
+            self.assertEqual(inference.call_count, 2)
+            packet = json.loads(inference.call_args.args[0]["messages"][-1]["content"])
+            self.assertEqual([t["id"] for t in packet["tools"]], ["stock"])
 
     def test_owner_requires_local_operator_and_never_appears_in_exports(self):
         token = secrets.token_urlsafe(32)

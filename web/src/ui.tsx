@@ -15,7 +15,7 @@ import {
   RotateCcw,
   X,
 } from "lucide-react";
-import { ApiError, humanError, type Capability } from "./api";
+import { ApiError, humanError, type Capability, type Details } from "./api";
 
 export const types = {
   answer: {
@@ -187,6 +187,16 @@ export function Modal({
   );
 }
 
+export function VersionNotice({ details }: { details: Details }) {
+  if (!details.config.capabilities.some((cap) => cap.enabled)) return null;
+  return (
+    <p className="notice version-notice">
+      <strong>Is this agent live?</strong> Even saving a draft pauses online requests until restart. Plan the
+      update first. Earlier customer drafts and preferences won’t carry over.
+    </p>
+  );
+}
+
 export type Confirmation = {
   title: string;
   message: string;
@@ -194,7 +204,15 @@ export type Confirmation = {
   danger?: boolean;
   act: () => Promise<void>;
 };
-export function Confirm({ action, close }: { action: Confirmation; close: () => void }) {
+export function Confirm({
+  action,
+  close,
+  changes,
+}: {
+  action: Confirmation;
+  close: () => void;
+  changes?: Details;
+}) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
   return (
@@ -205,10 +223,11 @@ export function Confirm({ action, close }: { action: Confirmation; close: () => 
         if (!busy) close();
       }}
     >
-      <div className="modal-body">
+      <div className="modal-body stack">
         <p>{action.message}</p>
         <Alert error={error} />
       </div>
+      {changes && <VersionNotice details={changes} />}
       <div className="modal-foot">
         <button autoFocus disabled={busy} onClick={close}>
           Cancel

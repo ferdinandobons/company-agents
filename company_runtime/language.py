@@ -373,6 +373,29 @@ def query(store: Store, form: Question | None = None) -> Json:
     return _request(store, form.model_dump() if form else {})
 
 
+def guest_preview(store: Store, form: Question, *, actions: bool = False) -> Json:
+    """Limit model metadata and routing to guest tools available on the calling surface."""
+    snapshot = store.read()
+    if form.revision is not None and form.revision != snapshot.revision:
+        raise Problem("The workspace has changed. Check the latest settings.", 409)
+    eligible = [
+        cap
+        for cap in snapshot.config.capabilities
+        if not isinstance(cap, Connected) or (cap.access == "guest" and (actions or cap.mode == "read"))
+    ]
+    allowed = [
+        tool["id"]
+        for tool in manifest(eligible)
+        if form.allowed_tools is None or tool["id"] in form.allowed_tools
+    ]
+    if not allowed:
+        raise Problem("Enable a guest service before trying a question.")
+    # Pin this selection to the same revision when the model process reads it again.
+    return query(
+        store, form.model_copy(update={"allowed_tools": allowed, "revision": snapshot.revision})
+    )
+
+
 def stop(store: Store) -> Json:
     return _request(store, {"close": True})
 

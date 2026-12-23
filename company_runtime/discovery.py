@@ -108,6 +108,25 @@ class Routes:
     def rpc(self) -> str:
         return self.guide + "/rpc"
 
+    def addresses(self, domain: str, agent: str) -> dict[str, str]:
+        """Public contact points for a proposed route, independent of the selected tools."""
+        origin = "https://" + agent
+        publisher = "https://" + domain
+        result = {
+            "agent_card": (origin if self.agent_path else publisher) + self.card,
+            "guide": origin + self.guide,
+            "customer_messages": origin + self.send,
+            "json_rpc": origin + self.rpc,
+        }
+        if not self.agent_path:
+            result.update(
+                manifest=publisher + MANIFEST, ard=publisher + ARD, ai_catalog=publisher + CATALOG
+            )
+        return result
+
+    def footer(self, agent: str) -> str:
+        return f'<a href="https://{agent}{self.guide}">For AI assistants</a>'
+
     def public(self) -> list[str]:
         base = self.guide
         files = [self.card] if self.agent_path else [CARD, MANIFEST]

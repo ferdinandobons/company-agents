@@ -23,6 +23,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from . import assistant, language, owner, preparation, runtime
 from .admin_auth import MAX_AUTH_BODY, Access, Credentials, Site
+from .discovery import Routes
 from .models import (
     MAX_BYTES,
     Config,
@@ -249,7 +250,7 @@ def build(
             "admin": access is not None,
             "workspaces": businesses,
             "modelWorkspaces": sessions,
-            "launcher": assistant.launch_settings(),
+            **({} if access else {"launcher": assistant.launch_settings()}),
         }
 
     @app.post("/api/workspaces")
@@ -289,7 +290,19 @@ def build(
 
     @app.get("/api/{key}/details")
     def details(key: str) -> Json:
-        return store(key).details()
+        data = store(key).details()
+        business = data["config"]["business"]
+        domain, agent = business["domain"], business["runtime_host"]
+        # A hosting bundle is optional and may live on a different host. Never infer
+        # publication, department names or tool exposure from a local workspace.
+        routes = Routes()
+        addresses = routes.addresses(domain, agent)
+        data["website_example"] = {
+            **addresses,
+            "html_head": routes.head("https://" + domain, addresses["agent_card"]),
+            "website_link": routes.footer(agent),
+        }
+        return data
 
     @app.get("/api/{key}/status")
     def status(key: str) -> Json:
@@ -331,21 +344,26 @@ def build(
     @app.post("/api/{key}/query")
     async def query(key: str, request: Request) -> Json:
         fields = language.Question.model_validate(await payload(request))
-        return await run_in_threadpool(language.query, store(key), fields)
+        if not fields.expected_provider or not fields.expected_model or fields.revision is None:
+            raise Problem("Check the current model and workspace before asking a question.", 409)
+        if fields.allowed_tools is not None or fields.active_tool or fields.missing:
+            raise Problem("Start a new guest preview from the dashboard.")
+        return await run_in_threadpool(language.guest_preview, store(key), fields, actions=True)
 
     @app.get("/api/{key}/inbox")
     def inbox(key: str) -> list[Json]:
         return store(key).inbox()
 
-    @app.post("/api/{key}/inbox/{reference}")
-    async def decide(key: str, reference: str, request: Request) -> Json:
-        fields = Decision.model_validate(await payload(request))
+    @app.post("/api/{key}/inbox/reply")
+    async def decide(key: str, request: Request) -> Json:
+        data = await payload(request)
+        reference = runtime.read_reference({"reference": data.pop("reference", None)})
+        fields = Decision.model_validate(data)
         return await run_in_threadpool(store(key).decide, reference, fields)
 
-    @app.delete("/api/{key}/inbox/{reference}")
-    async def erase(key: str, reference: str, request: Request) -> Json:
-        if await payload(request):
-            raise Problem("Choose one completed request.")
+    @app.post("/api/{key}/inbox/remove")
+    async def erase(key: str, request: Request) -> Json:
+        reference = runtime.read_reference(await payload(request))
         await run_in_threadpool(store(key).erase, reference)
         return {"erased": True}
 

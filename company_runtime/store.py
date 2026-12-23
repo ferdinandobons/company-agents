@@ -55,6 +55,14 @@ CREATE TABLE requests (
 Channel = Literal["Dashboard", "CLI", "Setup", "Restore", "Approved proposal"]
 
 
+def domain_lock(db: sqlite3.Connection) -> Literal["admin", "exports"] | None:
+    if db.execute("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='admin_owner'").fetchone():
+        return "admin"
+    if db.execute("SELECT 1 FROM refresh_rules LIMIT 1").fetchone():
+        return "exports"
+    return None
+
+
 def timestamp() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
 
@@ -213,6 +221,14 @@ class Store:
             ).fetchone()
             return {
                 "revision": row[0],
+                "domain_lock": domain_lock(db),
+                "expired_feeds": [
+                    record[0]
+                    for record in db.execute(
+                        "SELECT feed FROM refresh_rules WHERE valid_until <= ? ORDER BY feed",
+                        (timestamp(),),
+                    )
+                ],
                 "source_version": source_version(db),
                 "pending": row[1],
                 "review": db.execute(
@@ -243,8 +259,7 @@ class Store:
                 "feeds": feeds(db),
                 "tested": [c.id for c in config.capabilities if fingerprint(db, c) in verified],
                 "tools": runtime.tools(config.capabilities),
-                "discovery": config.business.preview(),
-                "published": False,
+                "domain_lock": domain_lock(db),
             }
 
     def save(self, snapshot: Snapshot, channel: Channel = "CLI", *, dry_run: bool = False) -> Json:
@@ -258,17 +273,13 @@ class Store:
     ) -> Json:
         data = snapshot.config
         current = latest(db, self.key, snapshot.revision)
-        if (
-            data.business.domain != current.config.business.domain
-            and db.execute("SELECT 1 FROM refresh_rules LIMIT 1").fetchone()
-        ):
+        changed_domain = data.business.domain != current.config.business.domain
+        lock = domain_lock(db)
+        if changed_domain and lock == "exports":
             raise Problem("Use a new workspace for a different business with recurring exports.", 409)
-        if (
-            data.business.domain != current.config.business.domain
-            or data.business.runtime_host == "admin." + data.business.domain
-        ) and db.execute(
-            "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='admin_owner'"
-        ).fetchone():
+        if lock == "admin" and (
+            changed_domain or data.business.runtime_host == "admin." + data.business.domain
+        ):
             raise Problem(
                 "This admin account belongs to the current domain. Use a new workspace for a different domain and keep the admin host separate.",
                 409,

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ArrowLeft, ArrowRight, ChevronRight, Plus, X } from "lucide-react";
 import { initial, slug, type Actions, type Capability, type Pair, type Question } from "./api";
-import { Alert, Field, Modal, types } from "./ui";
+import { Alert, Field, Modal, types, VersionNotice } from "./ui";
 import { TestForm } from "./test-panel";
 
 function Rows({ records, onChange }: { records: Pair[]; onChange: (records: Pair[]) => void }) {
@@ -235,6 +235,7 @@ export function Editor({ actions, original, close, done }: EditorProps) {
           <p className="hint">Local MCP clients can call enabled tools.</p>
           <Alert error={error} />
         </div>
+        <VersionNotice details={actions.details} />
         <div className="modal-foot">
           <button disabled={busy} className="ghost push" onClick={() => go("config")}>
             <ArrowLeft size={15} />
@@ -365,6 +366,7 @@ export function Editor({ actions, original, close, done }: EditorProps) {
           )}
           <Alert error={error} />
         </div>
+        <VersionNotice details={actions.details} />
         <div className="modal-foot">
           {!original ? (
             <button type="button" className="ghost push" onClick={() => go("kind")}>

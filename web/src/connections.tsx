@@ -1,100 +1,25 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Box, Cable, ChevronDown, CircleCheck, FileJson, Fingerprint, Plus, Trash2 } from "lucide-react";
+import { api, when, type Actions, type Source, type Tool } from "./api";
 import {
-  Box,
-  Cable,
-  ChevronDown,
-  CircleCheck,
-  FileJson,
-  Fingerprint,
-  Globe2,
-  Plus,
-  Trash2,
-} from "lucide-react";
-import { api, when, type Actions, type Business, type Source, type Tool } from "./api";
-import { Alert, Confirm, Field, Header, JsonView, Modal, Snippet, type Confirmation } from "./ui";
+  Alert,
+  Confirm,
+  Field,
+  Header,
+  JsonView,
+  Modal,
+  Snippet,
+  VersionNotice,
+  type Confirmation,
+} from "./ui";
+
+import { safeForPrompt, WebsiteAccess } from "./website";
 
 const kinds = { mcp: "MCP tools", openapi: "OpenAPI 3", views: "Database views" };
 
-export function safeForPrompt(...fields: string[]) {
-  const privateValue =
-    /https?:\/\/|\b(?:sk-[\w.-]{12,}|(?:akia|asia)[a-z0-9]{16}|bearer\s+|password\s*[:=]|api[_-]?key\s*[:=])|-----BEGIN [\w ]*PRIVATE KEY/i;
-  return fields.every((field) => !privateValue.test(field));
-}
-
-// Drafts are local previews. The server validates both hosts again when saved.
-export function websiteAddresses({ domain, runtime_host }: Business) {
-  const host = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:[a-z]{2,63}|xn--[a-z0-9-]+)$/;
-  if (
-    !safeForPrompt(domain, runtime_host) ||
-    domain.length > 253 ||
-    runtime_host.length > 253 ||
-    /\.(local|localhost|internal|onion)$/.test(domain) ||
-    !host.test(domain) ||
-    !host.test(runtime_host) ||
-    (runtime_host !== domain && !runtime_host.endsWith("." + domain)) ||
-    runtime_host === "admin." + domain
-  )
-    return null;
-  return {
-    guide: `https://${runtime_host}/agent`,
-    card: `https://${domain}/.well-known/agent-card.json`,
-  };
-}
-
-export function WebsiteAddresses({ business }: { business: Business }) {
-  const routes = websiteAddresses(business);
-  if (!routes) return <small>Enter your public website and agent host to preview the addresses.</small>;
-  return (
-    <div className="routes">
-      <strong>
-        <Globe2 size={15} />
-        Proposed addresses
-      </strong>
-      <small>Customer guide</small>
-      <code>{routes.guide}</code>
-      <small>Agent Card (A2A)</small>
-      <code>{routes.card}</code>
-    </div>
-  );
-}
-
-function WebsiteAccess({ actions: a }: { actions: Actions }) {
-  const { workspace, config, tools } = a.details;
-  const routes = websiteAddresses(config.business);
-  const command = `./companyagents -w ${workspace}`;
-  return (
-    <section className="panel pad stack">
-      <h2>Website access</h2>
-      <p>Help customers’ AI agents find your business. This preview leaves your website unchanged.</p>
-      <WebsiteAddresses business={config.business} />
-      {routes && safeForPrompt(workspace) && tools.length > 0 ? (
-        <>
-          <p>
-            Ask your coding agent to add a visible <strong>For AI assistants</strong> link to your website
-            footer.
-          </p>
-          <Snippet
-            primary
-            label="Copy request for coding agent"
-            code={`Read AGENTS.md. Run ${command} readiness locally.
-Plan HTTPS with ${command} hosting --expose ID. Repeat --expose only for tools I select.
-Add --accept-requests only for approved staff requests and --allow-actions only for approved business actions.
-Show me the access rules, actions, costs and Agent Card at ${routes.card}.
-Propose a visible footer link on ${config.business.domain} using this HTML.
-<a href="${routes.guide}">For AI assistants</a>
-
-Wait for my approval before making changes, spending money or publishing.
-After deployment, run ${command} readiness --check-site BUNDLE with the reviewed hosting directory. Check the footer link and report any untested steps.`}
-          />
-        </>
-      ) : (
-        <p className="hint">Check your settings and enable a capability to plan website access.</p>
-      )}
-    </section>
-  );
-}
-
 function toolLabel(tool: Tool) {
+  if (tool.name === "request_status") return "Private receipt";
+  if (tool.name === "operation_status") return "Same access as the original action";
   const effect = tool.readOnly
     ? "Read only"
     : tool.connected === "action"
@@ -167,7 +92,7 @@ function Import({ actions: a, close }: { actions: Actions; close: () => void }) 
           void submit();
         }}
       >
-        <div className="modal-body stack">
+        <div key={preview ? "review" : "file"} className="modal-body stack">
           {preview ? (
             <Inventory source={preview} />
           ) : (
@@ -191,6 +116,7 @@ function Import({ actions: a, close }: { actions: Actions; close: () => void }) 
           <p className="notice">Only names, methods and columns are saved. No live access.</p>
           <Alert error={error} />
         </div>
+        {preview && <VersionNotice details={a.details} />}
         <div className="modal-foot">
           <button
             type="button"
@@ -214,7 +140,14 @@ function Import({ actions: a, close }: { actions: Actions; close: () => void }) 
   );
 }
 
-export function Connections({ actions: a }: { actions: Actions }) {
+export function Connections({ actions: a, showLists }: { actions: Actions; showLists: boolean }) {
+  const lists = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (showLists) {
+      lists.current?.focus({ preventScroll: true });
+      lists.current?.scrollIntoView({ block: "center" });
+    }
+  }, [showLists]);
   const [adding, setAdding] = useState(false);
   const [action, setAction] = useState<Confirmation>();
   const d = a.details,
@@ -231,53 +164,14 @@ export function Connections({ actions: a }: { actions: Actions }) {
   };
   return (
     <>
-      <Header title="Connections" subtitle="Customer access and business data">
-        <button className="primary" onClick={() => setAdding(true)}>
-          <Plus size={16} />
-          Import source
-        </button>
-      </Header>
-      <div className="page-grid">
+      <Header title="Connections" subtitle="Website access, enabled tools and business data" />
+      <div className="page-grid connections">
         <div className="stack">
           <WebsiteAccess actions={a} />
           <section className="panel pad stack">
-            <div className="row">
-              <span className="glyph">
-                <Cable size={19} />
-              </span>
-              <div>
-                <h2>Local MCP client</h2>
-                <small>For a trusted app on this computer.</small>
-              </div>
-            </div>
-            <details className="json">
-              <summary>
-                Show connection settings <ChevronDown size={15} />
-              </summary>
-              <p>Paste into your MCP client. Reconnect after changing tools.</p>
-              {canAsk && (
-                <label className="radio-option">
-                  <input
-                    type="checkbox"
-                    checked={includeAI}
-                    onChange={(event) => setIncludeAI(event.target.checked)}
-                  />
-                  <span>
-                    Include model questions
-                    <small>This trusted client can spend calls from your session.</small>
-                  </span>
-                </label>
-              )}
-              <Snippet code={JSON.stringify(connection, null, 2)} label="Copy JSON" />
-            </details>
-            <p className="hint">
-              <Fingerprint size={16} />
-              Local MCP supports guest lookups and staff requests. Use A2A for connected actions or verified
-              access.
-            </p>
-          </section>
-          <section className="panel pad stack">
-            <h2>Synced lists</h2>
+            <h2 tabIndex={-1} ref={lists}>
+              Synced lists
+            </h2>
             <p>Lookups use the last approved export.</p>
             {d.feeds.map((feed) => (
               <div key={feed.id} className="tool">
@@ -353,42 +247,138 @@ export function Connections({ actions: a }: { actions: Actions }) {
             <div>
               <button onClick={() => setAdding(true)}>
                 <Plus size={15} />
-                Review a JSON export
+                Import metadata
               </button>
             </div>
           </section>
         </div>
-        <div className="panel pad stack">
-          <div className="row spread">
-            <h2>Available tools</h2>
-            <span className="count">{d.tools.length}</span>
-          </div>
-          {!d.tools.length ? (
-            <p>No tools are available. Test a capability and enable it first.</p>
-          ) : (
-            <p>Disabled tools reject calls immediately.</p>
-          )}
-          {d.tools.map((t) => (
-            <details className="tool" key={t.name}>
-              <summary>
-                <CircleCheck size={16} />
-                <span>
-                  <strong>{t.title}</strong>
-                  <small>{toolLabel(t)}</small>
+        <div className="stack">
+          <section className="panel pad stack">
+            <div className="row spread">
+              <h2>Tools on this server</h2>
+              <span className="count">{d.tools.length}</span>
+            </div>
+            {!d.tools.length ? (
+              <p>No tools are available. Test a capability and enable it first.</p>
+            ) : (
+              <p>The website uses only the tools you approve for customers.</p>
+            )}
+            {d.tools.map((t) => (
+              <details className="tool" key={t.name}>
+                <summary>
+                  <CircleCheck size={16} />
+                  <span>
+                    <strong>{t.title}</strong>
+                    <small>{toolLabel(t)}</small>
+                  </span>
+                  <ChevronDown size={15} />
+                </summary>
+                <p>{t.description}</p>
+                <code>{t.name}</code>
+                {config.capabilities.some((c) => c.id === t.name) && (
+                  <button className="link" onClick={() => a.navigate("Capabilities", t.name)}>
+                    Open test panel
+                  </button>
+                )}
+                <JsonView title="Input schema" value={t.inputSchema} />
+              </details>
+            ))}
+            <button className="full" onClick={() => a.navigate("Capabilities")}>
+              Manage capabilities
+            </button>
+          </section>
+          <BusinessSystems actions={a} />
+          {a.directory.launcher && (
+            <section className="panel pad stack">
+              <div className="row">
+                <span className="glyph">
+                  <Cable size={19} />
                 </span>
-                <ChevronDown size={15} />
-              </summary>
-              <code>{t.name}</code>
-              <JsonView title="Input schema" value={t.inputSchema} />
-            </details>
-          ))}
-          <button className="full" onClick={() => a.navigate("Capabilities")}>
-            Manage capabilities
-          </button>
+                <div>
+                  <h2>Local MCP client</h2>
+                  <small>Optional for a trusted app on the server.</small>
+                </div>
+              </div>
+              <details className="json">
+                <summary>
+                  Show connection settings <ChevronDown size={15} />
+                </summary>
+                <p>
+                  Paste this private configuration into a trusted local app. Reconnect after changing tools.
+                </p>
+                {canAsk && (
+                  <label className="radio-option">
+                    <input
+                      type="checkbox"
+                      checked={includeAI}
+                      onChange={(event) => setIncludeAI(event.target.checked)}
+                    />
+                    <span>
+                      Include model questions
+                      <small>This trusted client can spend calls from your session.</small>
+                    </span>
+                  </label>
+                )}
+                <Snippet code={JSON.stringify(connection, null, 2)} label="Copy JSON" />
+              </details>
+              <p className="hint">
+                <Fingerprint size={16} />
+                Local MCP supports guest lookups and staff requests. Use A2A for connected actions or verified
+                access.
+              </p>
+            </section>
+          )}
         </div>
       </div>
       {adding && <Import actions={a} close={() => setAdding(false)} />}
-      {action && <Confirm action={action} close={() => setAction(undefined)} />}
+      {action && <Confirm action={action} changes={d} close={() => setAction(undefined)} />}
     </>
+  );
+}
+function BusinessSystems({ actions: a }: { actions: Actions }) {
+  const d = a.details;
+  const connected = d.config.capabilities.filter((c) => c.kind === "connected");
+  const names = [...new Set(connected.map((c) => c.connector))];
+  const command = `./companyagents -w ${d.workspace}`;
+  return (
+    <section className="panel pad stack">
+      <div className="row spread">
+        <h2>Business systems</h2>
+        <span className="count">{names.length}</span>
+      </div>
+      <p>
+        {names.length
+          ? "These connections are configured here. A field test alone cannot verify the business system."
+          : "Connect an existing business system to read live data or carry out an approved action."}
+      </p>
+      {names.map((name) => (
+        <details className="json" key={name}>
+          <summary>
+            {name} <ChevronDown size={15} />
+          </summary>
+          {connected
+            .filter((c) => c.connector === name)
+            .map((c) => (
+              <button key={c.id} className="link" onClick={() => a.navigate("Capabilities", c.id)}>
+                {c.name} · {c.enabled ? "Enabled" : "Draft"}
+              </button>
+            ))}
+        </details>
+      ))}
+      {safeForPrompt(d.workspace) && (
+        <details className="json">
+          <summary>
+            How to connect a system <ChevronDown size={15} />
+          </summary>
+          <p>Copy this request into the coding agent that manages your server.</p>
+          <Snippet
+            label="Copy request"
+            code={`Follow AGENTS.md and docs/adapter.md. Run ${command} context and review existing connections. Ask what customers may read or do.
+Propose the smallest adapter outside the core. Show allowed fields, customer access, memory and confirmation rules. Use fictional data.
+Wait for approval before contacting a system, spending money, enabling a service or publishing. Test the connection separately from local field checks and report what you verified.`}
+          />
+        </details>
+      )}
+    </section>
   );
 }

@@ -1,11 +1,20 @@
 import { setupPrompt } from "./starters";
 import { useState, type ReactNode } from "react";
 import { ArrowRight, ChevronDown, CircleCheck, Download, History as HistoryIcon, Undo2 } from "lucide-react";
-import { api, download, snapshot, when, type Actions, type Business, type Directory } from "./api";
+import {
+  api,
+  download,
+  snapshot,
+  when,
+  type Actions,
+  type Business,
+  type Details,
+  type Directory,
+} from "./api";
 import { AccessButton } from "./access";
 import { AgentButton } from "./ask";
-import { safeForPrompt, WebsiteAddresses, websiteAddresses } from "./connections";
-import { Alert, Confirm, Field, Header, Modal, Snippet, type Confirmation } from "./ui";
+import { safeForPrompt, WebsiteAddresses, websiteAddresses } from "./website";
+import { Alert, Confirm, Field, Header, Modal, Snippet, VersionNotice, type Confirmation } from "./ui";
 
 function businessHost(raw: string) {
   const clean = raw.trim().toLowerCase();
@@ -31,14 +40,14 @@ function suggestedName(host: string) {
 function BusinessFields({
   business: b,
   change,
-  locked = false,
+  domainLock,
   advanced,
   autoName = false,
   onName,
 }: {
   business: Business;
   change: (v: Business) => void;
-  locked?: boolean;
+  domainLock?: Details["domain_lock"];
   advanced?: ReactNode;
   autoName?: boolean;
   onName?: () => void;
@@ -57,13 +66,21 @@ function BusinessFields({
     <>
       <Field
         label="Business domain"
-        disabled={locked}
+        disabled={!!domainLock}
         focus={!!advanced}
         max={253}
         value={b.domain}
         set={domain}
         placeholder="company.example"
-        hint={advanced ? "You can paste your website address." : undefined}
+        hint={
+          domainLock
+            ? (domainLock === "admin"
+                ? "Your admin account uses this domain."
+                : "Recurring exports use this domain.") + " Use a new workspace for a different domain."
+            : advanced
+              ? "You can paste your website address."
+              : undefined
+        }
       />
       <Field
         label="Business name"
@@ -82,7 +99,6 @@ function BusinessFields({
         <div className="stack">
           <Field
             label="Company agent host"
-            disabled={locked}
             mono
             max={253}
             value={b.runtime_host}
@@ -256,7 +272,7 @@ export function Settings({ actions: a }: { actions: Actions }) {
   const base = "./companyagents -w " + d.workspace;
   return (
     <>
-      <Header title="Settings" subtitle="Domain and local preferences">
+      <Header title="Settings" subtitle="Business details, admin access and AI model">
         <button onClick={() => download(snapshot(d), d.workspace + ".json")}>
           <Download size={15} />
           Export JSON
@@ -279,8 +295,9 @@ export function Settings({ actions: a }: { actions: Actions }) {
           }}
         >
           <h2>Business details</h2>
-          <BusinessFields business={business} change={setBusiness} />
-          <small>Saving leaves DNS and your website unchanged.</small>
+          <BusinessFields business={business} change={setBusiness} domainLock={d.domain_lock} />
+          <small>Saving updates this workspace. Your DNS and website routes stay the same.</small>
+          {changed && <VersionNotice details={d} />}
           <Alert error={error} />
           <div className="row end">
             <button className="primary" disabled={!changed || busy}>
@@ -298,28 +315,19 @@ export function Settings({ actions: a }: { actions: Actions }) {
               <summary>
                 Apply a configuration file <ChevronDown size={15} />
               </summary>
+              <p>Check the file and preview changes on the server.</p>
               <Snippet
-                code={
-                  base +
-                  " check " +
-                  d.workspace +
-                  ".json\n" +
-                  base +
-                  " apply " +
-                  d.workspace +
-                  ".json\n" +
-                  base +
-                  " apply " +
-                  d.workspace +
-                  ".json --save"
-                }
+                code={base + " check " + d.workspace + ".json\n" + base + " apply " + d.workspace + ".json"}
+                label="Copy preview commands"
               />
-              <small>Only --save applies changes. Refresh afterwards.</small>
+              <VersionNotice details={d} />
+              <p>After approval, save the changes and reload the dashboard.</p>
+              <Snippet code={base + " apply " + d.workspace + ".json --save"} label="Copy save command" />
             </details>
           </section>
           <section className="panel pad stack">
             <h2>Website access</h2>
-            <WebsiteAddresses business={business} />
+            <WebsiteAddresses business={business} example={changed ? undefined : d.website_example} />
             <small>
               {changed
                 ? "Save your changes before planning website access."
@@ -382,7 +390,7 @@ export function History({ actions: a }: { actions: Actions }) {
           </div>
         ))}
       </section>
-      {action && <Confirm action={action} close={() => setAction(undefined)} />}
+      {action && <Confirm action={action} changes={d} close={() => setAction(undefined)} />}
     </>
   );
 }

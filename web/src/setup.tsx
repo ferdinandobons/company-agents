@@ -10,9 +10,10 @@ import {
   Terminal,
 } from "lucide-react";
 import { api, firstReview, when, type Actions, type Capability, type Inputs, type Result } from "./api";
-import { Alert, Field, Glyph, JsonView, Modal, Snippet, types } from "./ui";
+import { Alert, Field, Glyph, JsonView, Modal, Snippet, types, VersionNotice } from "./ui";
 import { AccessButton } from "./access";
 import { AgentButton } from "./ask";
+import { ServicePolicy } from "./service-policy";
 import { StarterOptions } from "./guided";
 import { existingTool, matchingStarters } from "./starters";
 
@@ -98,7 +99,19 @@ function Evidence({ job }: { job: Job }) {
                 </small>
               </div>
             </div>
-            <p>{report.effect}</p>
+            {cap.kind === "connected" && cap.memory && cap.access ? (
+              <ServicePolicy cap={cap} review />
+            ) : (
+              <>
+                <p>{report.effect}</p>
+                {cap.kind === "connected" && (
+                  <small>
+                    This older proposal does not show all access and memory rules. Check the current version
+                    before relying on it.
+                  </small>
+                )}
+              </>
+            )}
             {report.feed_version !== null && <small>Snapshot v{report.feed_version}</small>}
             {(cap.kind === "intake" || cap.kind === "connected") && (
               <div className="quick-values">
@@ -209,11 +222,12 @@ function RequestModal({
       }}
     >
       {decision ? (
-        <div className="modal-body stack">
+        <div key={decision} className="modal-body stack">
           {decision === "approve" && (
             <>
               <p>
-                For local MCP clients in <b>{a.details.config.business.name}</b>.
+                Enable on the server for <b>{a.details.config.business.name}</b>. Your website needs a
+                separate approval.
               </p>
               {job.proposal?.reports.map((r) => (
                 <div key={r.id}>
@@ -221,7 +235,7 @@ function RequestModal({
                   <p>{r.effect}</p>
                 </div>
               ))}
-              <small>Tests run again before activation. Undo in History.</small>
+              <small>Local checks run again before activation. Restore a previous version in History.</small>
             </>
           )}
           {decision === "revise" && (
@@ -298,6 +312,7 @@ function RequestModal({
           {job.applied_revision && <p>Saved in version {job.applied_revision}.</p>}
         </div>
       )}
+      {decision === "approve" && <VersionNotice details={a.details} />}
       <div className="modal-foot">
         {decision ? (
           <>
@@ -357,6 +372,65 @@ function RequestModal({
       </div>
     </Modal>
   );
+}
+
+function nextStep(
+  a: Actions,
+  waiting: Brief | undefined,
+  open: (key: string) => Promise<void>,
+  reviewing: boolean,
+) {
+  const d = a.details;
+  const enabled = d.config.capabilities.filter((c) => c.enabled);
+  const expired = d.feeds.find(
+    (feed) => feed.expired && enabled.some((c) => c.kind === "feed" && c.feed === feed.id),
+  );
+  if (expired)
+    return {
+      title: "Refresh a list",
+      hint: expired.name + " is out of date. Answers from this list are paused.",
+      label: "Review lists",
+      go: () => a.navigate("Connections", "lists"),
+    };
+  const untested = enabled.find((c) => !d.tested.includes(c.id));
+  if (untested)
+    return {
+      title: "Check " + untested.name,
+      hint: "This version needs a new local test.",
+      label: "Open test panel",
+      go: () => a.navigate("Capabilities", untested.id),
+    };
+  if (reviewing) return null;
+  if (waiting)
+    return {
+      title: "Continue with your coding agent",
+      hint: "Copy the saved instructions into your project chat, then return here to review the proposal.",
+      label: "Continue request",
+      go: () => void open(waiting.id),
+    };
+  if (a.pending)
+    return {
+      title: a.pending === 1 ? "One request needs a reply" : a.pending + " requests need replies",
+      hint: "Review customer requests sent to your team.",
+      label: "Open inbox",
+      go: () => a.navigate("Inbox"),
+    };
+  const draft = d.config.capabilities.find((c) => !c.enabled);
+  if (draft && !enabled.length)
+    return {
+      title: "Try " + draft.name,
+      hint: "Check the draft with sample data. You decide when to enable it.",
+      label: "Open test panel",
+      go: () => a.navigate("Capabilities", draft.id),
+    };
+  if (enabled.length)
+    return {
+      title: "Website access",
+      hint: "Choose what customers can use. Ask your coding agent to check what’s live.",
+      label: "Review connections",
+      go: () => a.navigate("Connections"),
+    };
+  return null;
 }
 
 type SetupProps = {
@@ -432,6 +506,8 @@ export function Setup({ actions: a, text, setText }: SetupProps) {
   const sameText = (value: string) => value.toLowerCase().trim().replace(/\s+/g, " ");
   const duplicate = pending.find((item) => sameText(item.text) === sameText(text));
   const suggestions = matchingStarters(text);
+  const next = nextStep(a, waiting[0], open, !!decide.length || !!ready.length);
+  const enabledCount = a.details.config.capabilities.filter((c) => c.enabled).length;
   const suggestionCount = duplicate ? 0 : suggestions.length;
   function revealPrompt() {
     const box = promptBox.current;
@@ -496,19 +572,31 @@ export function Setup({ actions: a, text, setText }: SetupProps) {
         <div>
           <h1>Company agent setup</h1>
           <small>
-            {a.details.config.capabilities.filter((c) => c.enabled).length} enabled locally · External access
-            unverified
+            Version {a.details.revision} · {enabledCount} {enabledCount === 1 ? "service" : "services"}{" "}
+            enabled here
           </small>
         </div>
         <div className="row agent-actions">
           <AgentButton actions={a} />
         </div>
       </div>
+      {next && (
+        <div className="next-action panel">
+          <div>
+            <h2>{next.title}</h2>
+            <p>{next.hint}</p>
+          </div>
+          <button onClick={next.go}>
+            {next.label}
+            <ArrowRight size={15} />
+          </button>
+        </div>
+      )}
       {ready.length > 0 && (
         <div className="next-action panel">
           <div>
             <h2>Ready to try</h2>
-            <p>Open a capability to see the customer’s reply.</p>
+            <p>Test the service here. Review website access separately in Connections.</p>
           </div>
           <div className="row">
             {ready.map((tool) => (

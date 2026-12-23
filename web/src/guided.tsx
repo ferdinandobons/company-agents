@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { api, samples, type Actions, type Capability, type Result } from "./api";
 import { existingTool, newTool, common, specialized, type Starter } from "./starters";
-import { Alert, Field, Modal } from "./ui";
+import { Alert, Field, Modal, VersionNotice } from "./ui";
 
 export function Steps({ step, labels }: { step: number; labels: string[] }) {
   return (
@@ -401,6 +401,7 @@ export function Guided({ actions: a, start, close, manual, assistant }: BuilderP
           )}
           <Alert error={error} />
         </div>
+        {result && <VersionNotice details={a.details} />}
         <div className="modal-foot">
           <button
             type="button"

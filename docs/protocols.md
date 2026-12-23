@@ -85,6 +85,7 @@ Context updates can include `locale`, `time_zone` or `user_available`. Use `null
 
 - Use `./companyagents -w studio-example client` to print the configuration for a trusted [MCP client](https://modelcontextprotocol.io/specification/latest/basic/transports). Run `mcp` through that client over stdio. This local connection can use enabled guest tools independently of the website's public selection. Connected business actions and protected services require a customer conversation.
 - A local staff intake can write to the inbox immediately. Obtain approval first and supply a unique `request_id`. Reuse it only for identical retries. Never give the local process to an untrusted visitor.
+- With `client --with-model` and an active model session, `ask_business` can preview enabled guest services available to that local client. This excludes connected actions and services requiring a verified contact or sign-in. A preview never submits a request.
 - `./companyagents -w studio-example setup-mcp` provides a separate tool list for the operator's coding agent. It can inspect connections, test examples and prepare proposals. A probe may contact a real system to read or quote. Ask first. The tool list cannot activate services or access the customer inbox. A coding agent with shell access has the privileges of the account running it.
 
 ## Optional model sessions
@@ -118,7 +119,9 @@ printf '%s\n' '{"question":"When do you open?","expected_provider":"local"}' |
 
 For a paid CLI call, set `expected_provider` to `deepseek` and `confirm_paid` to `true` after consent. Set `expected_model` to the name from `model-status` to stop if the session switches models. This checks the name, so it cannot detect provider updates behind the same alias. The provider receives the question, tool names, purposes and field labels. A follow-up can include the active tool name and missing field names. Previous messages and saved draft values stay out of the model prompt. Keep contact details, private references and credentials out of questions. Local filters cannot recognize every kind of personal data.
 
-Website questions are off by default. To expose model routing, start the gateway with `--questions local` or `--questions deepseek` after reviewing the data and budget. A public paid endpoint lets visitors spend the shared session allowance. A trusted MCP client can request model access with `client --with-model`. Direct structured tools and outstanding confirmations continue to work after the model session ends.
+In **Settings → Try a question**, the dashboard previews enabled guest services in this workspace. The model sees service IDs, names, purposes and field labels even if those services are absent from the website. For connected services, this preview checks fields without contacting the business system. This preview cannot place orders or send a request to staff. DeepSeek tests use the shared paid allowance. Review the displayed model and services before submitting fictional data.
+
+Website questions are off by default. To expose model routing, start the gateway with `--questions local` or `--questions deepseek` after reviewing the data and budget. A public paid endpoint lets visitors spend the shared session allowance. Direct structured tools and outstanding confirmations continue to work after the model session ends.
 
 ### Keep a model running on the server
 

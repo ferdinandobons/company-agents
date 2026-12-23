@@ -26,12 +26,15 @@ function Reply({
   }
   const [action, setAction] = useState<Confirmation>();
   const id = actions.details.workspace;
-  const url = id + "/inbox/" + item.reference;
   const canReply = actions.details.config.capabilities.some(
     (c) => c.kind === "intake" && c.id === item.tool && c.enabled,
   );
   async function act(remove: boolean) {
-    await api(url, remove ? {} : { outcome: decision, reply }, remove ? "DELETE" : "POST");
+    const reference = item.reference;
+    await api(
+      id + (remove ? "/inbox/remove" : "/inbox/reply"),
+      remove ? { reference } : { reference, outcome: decision, reply },
+    );
     drafts.delete(item.reference);
     await Promise.all([reload(), actions.reload(remove ? "Request removed" : "Reply saved locally")]);
   }
@@ -116,7 +119,7 @@ function Reply({
                 setAction({
                   title: "Remove the completed request?",
                   message:
-                    "Permanently deletes the request and reply. The receipt expires. A request ID hash prevents duplicates for 30 days.",
+                    "This deletes the request, reply and linked conversation, including drafts and saved replies. The receipt stops working. A request ID hash prevents duplicates for 30 days.",
                   danger: true,
                   button: "Remove request",
                   act: () => act(true),
@@ -175,7 +178,7 @@ export function Inbox({ actions: a, reference }: { actions: Actions; reference?:
   const current = matches.find((i) => i.reference === selected) ?? matches[0];
   return (
     <>
-      <Header title="Inbox" subtitle="Staff requests and replies">
+      <Header title="Inbox" subtitle="Requests for your team. Automated orders stay in your business system.">
         <button
           disabled={loading}
           onClick={() => {

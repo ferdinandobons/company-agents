@@ -1,6 +1,6 @@
 https://github.com/user-attachments/assets/db4f1f9c-a87c-45c0-8837-1fb9bd99fba7
 
-[Watch with captions](https://companyagents.org/#how-it-works) · [Read the example](#how-it-works) · [Setup prompt](#set-up-your-business) · [Technical guides](docs/README.md)
+[Watch with captions](https://companyagents.org/#how-it-works) · [Read the example](#how-it-works) · [Setup prompt](#set-up-your-business) · [Dashboard](#use-the-optional-dashboard) · [Technical guides](docs/README.md)
 
 **Company Agents** gives your business an AI agent that talks to your customers’ AI agents. Customers can ask questions, change a request and get a reply in the same chat. You choose what your company agent can share and do.
 
@@ -81,9 +81,31 @@ Follow [business connections](SETUP.md#3-business-connections), [model choices](
 ## What do I need?
 
 - **For a test**, your coding agent can download the [public repository](https://github.com/ferdinandobons/company-agents) without a GitHub account. You can use macOS, Linux or Windows with the Windows Subsystem for Linux (WSL).
-- **For customers to reach you**, use an always-on server at your business or in the cloud. Your coding agent uses your [existing deployment access](docs/server.md#what-runs-where) to set it up and connect your website. Your current business software can stay where it runs.
-- **For customers’ AI agents to find you**, keep your website and domain. Publish a small description of your services and a [link for AI assistants](docs/hosting.md#prepare-a-website-change). Compatible agents can contact you without a separate installation for each business. Some agents still need help finding the site.
+- **For customers to reach you**, use an always-on server with private, persistent storage and HTTPS. Your coding agent needs [access to that server](docs/server.md#what-runs-where). Your business software can stay where it runs.
+- **For customers’ AI agents to find you**, use your existing domain. If your website can forward requests, keep the agent at `/agent`. If you can only upload files, agree on a separate agent host before setup. Your coding agent prepares [four public files and an optional website link](docs/hosting.md#publish-the-public-documents). Some assistants still need help finding the site.
 - **For questions in everyday language**, you can run an AI model on your server or pay to use DeepSeek. Requests that already include the right fields can work without a model.
+
+<details>
+<summary>Technical requirements and checks before going live</summary>
+
+- The launcher sets up Python 3.13 and the locked dependencies. The dashboard comes built. See the [installation requirements](SETUP.md#2-server-and-installation) for a minimal server.
+- Keep the same service account and private `COMPANY_AGENT_HOME` across updates. Back up the data before changes. Run `./companyagents list` to find your workspace ID.
+- For live reads or actions, connect a [business adapter](docs/adapter.md) to a limited API. Choose which fields can be shared or saved, who can use each service and which requests need staff review. Customers confirm each business action.
+- Run `./companyagents -w ID readiness` for local checks. With permission, use `--probe TOOL` for a guest lookup or quote. Test sign-in and protected actions separately with test accounts.
+- Review the [hosting plan](docs/server.md#prepare-the-services) before publishing. After approval and deployment, run `./companyagents -w ID readiness --check-site BUNDLE` with the approved private bundle directory. This checks public documents and routes. Verify a sample transaction separately in a test environment.
+
+</details>
+
+## Use the optional dashboard
+
+Ask your coding agent **“Open my Company Agents dashboard and tell me where to sign in.”** Keep the password private. You can add a passkey after signing in.
+
+- **On this computer**, run `./companyagents -w ID admin open` in the installed project. Keep the command running while you use the dashboard.
+- **On a phone or another computer**, set up [private admin access](SETUP.md#6-private-admin-access) on its own HTTPS host, for example `admin.studio.example`. After deployment, `./companyagents -w ID admin check` checks the sign-in page and returns its address.
+
+The first visit includes a [guided tour of every page](docs/hosting.md#use-the-dashboard). Try both outcomes of a sample request without changing your business. Open **? → Explain this page** for the current page or **Replay tutorial** to start again.
+
+**If your agent is already online**, plan the [restart and verification](docs/server.md#reuse-the-public-settings) before saving configuration changes. Even a saved draft creates a new version. The old customer service stops answering until the new version is running.
 
 ## What can my company agent do?
 

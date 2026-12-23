@@ -11,7 +11,7 @@ export type Directory = {
   selected: string;
   modelWorkspaces?: string[];
   admin: boolean;
-  launcher: { command: string; env?: { COMPANY_AGENT_HOME: string } };
+  launcher?: { command: string; env?: { COMPANY_AGENT_HOME: string } };
 };
 export type Source = {
   name: string;
@@ -27,6 +27,12 @@ type Common = {
 export type Pair = { key: string; value: string };
 export type Question = { key: string; label: string; example: string };
 type CustomerAccess = "guest" | "verified_contact" | "signed_in";
+type MemoryPolicy = {
+  carry_from: Record<string, Record<string, string>>;
+  request_fields: string[];
+  request_hours: number;
+  preferences: string[];
+};
 export type Capability = Common &
   (
     | { kind: "answer"; answer: string }
@@ -37,6 +43,7 @@ export type Capability = Common &
         connector: string;
         mode: "read" | "action";
         access?: CustomerAccess;
+        memory: MemoryPolicy;
         build: string;
         fields: (Question & { format: string; choices: string[]; aliases?: Record<string, string> })[];
         outputs: string[];
@@ -83,7 +90,18 @@ export type Details = Snapshot & {
   }[];
   tested: string[];
   tools: Tool[];
-  discovery: object;
+  domain_lock: "admin" | "exports" | null;
+  website_example: {
+    guide: string;
+    agent_card: string;
+    manifest: string;
+    ard: string;
+    ai_catalog: string;
+    customer_messages: string;
+    json_rpc: string;
+    html_head: string;
+    website_link: string;
+  };
 };
 export type Inputs = Record<string, string | number>;
 export type Result = {

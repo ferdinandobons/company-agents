@@ -28,6 +28,25 @@ Use **Admin access → Add passkey** while signed in. Your device will ask you t
 
 **Local operator access.** `./companyagents serve` is a separate, optional setup console. Its private link gives the holder local operator access across workspaces. Keep it on this machine. Never proxy it, forward its port or share a link containing `#session` or `#enroll`. A person with shell access to this installation already has operator rights.
 
+## Use the dashboard
+
+The dashboard is optional. Your coding agent can complete [all eight setup phases](../SETUP.md) with you. If you use the dashboard, check the business name and domain first. If you cannot find an existing business, ask your coding agent to locate its workspace on the server before creating another one.
+
+The first visit opens **Getting started**. Choose a chapter or use **Next** and **Back** at your own pace. Try both answers in each practice example. The examples use fictional data and never change your settings, contact a model or submit a request. **Skip** or close the guide to return to work.
+
+On any page, open **?** and choose **Explain this page** or **Replay tutorial**. On a phone the bottom bar shows **Setup**, **Capabilities** and **Inbox**. Use **Menu** for the other pages.
+
+| Page | What to do here |
+| --- | --- |
+| **Company agent setup** | Check the suggested next step. Describe a service, choose **Create request** and give the copied instructions to your coding agent. Return to the same request to answer questions and review the proposal. Approval enables the service on this server. |
+| **Capabilities** | Open a service to check its access and test it with fictional values. **Check fields** validates inputs for a connected service. Ask your coding agent to [test the business connection](adapter.md) separately. **Send to inbox** saves a real staff request after confirmation. |
+| **Inbox** | Review confirmed [staff requests](operations.md#handle-staff-requests). The receipt holder can read your final reply. Check automated orders in the business system that stores them. |
+| **Connections** | Review enabled tools, connected systems and imported lists. An inventory of names and fields grants no live access. Use **Copy request for coding agent** to prepare a [website plan](#prepare-a-website-change) after enabling a service. Check the actual deployment separately. |
+| **History** | Inspect previous configuration versions. Restoring one creates a new version. It leaves orders, staff replies and imported business records in place. |
+| **Settings** | Check the domain and agent host, manage admin access and review model use. **Try a question** can make a paid call if DeepSeek is active. Read the [sharing details](protocols.md#optional-model-sessions) first. |
+
+**Before changing a live agent**, agree on a backup, restart and [verification plan](server.md#reuse-the-public-settings). Every new configuration version, even a saved draft, pauses the old customer service. Earlier customer drafts and preferences do not carry over. Saving a configuration does not update your website or DNS.
+
 ## Try customer access on this computer
 
 ```sh

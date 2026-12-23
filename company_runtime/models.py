@@ -145,9 +145,6 @@ class Business(Model):
             raise ValueError("Reserve the admin host for the dashboard.")
         return self
 
-    def preview(self) -> Json:
-        return planner.build(self.domain, self.name, self.runtime_host, None, [])[1]
-
 
 class BaseCapability(Model):
     id: Handle

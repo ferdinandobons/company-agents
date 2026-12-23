@@ -310,6 +310,7 @@ function CreateAdmin({ a, close }: { a: Actions; close: () => void }) {
       const result = await api<Plan>(route, { email: fields.get("email"), password: fields.get("password") });
       form.reset();
       setData(result);
+      await a.reload();
     } catch (e) {
       setError(e);
     } finally {

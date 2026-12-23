@@ -63,7 +63,7 @@ def server(store: Store, *, with_model: bool = False) -> Server[Any]:
                 if not with_model:
                     return failure("Use a direct tool. This client has no model access.")
                 question = language.Question.model_validate(params.arguments or {})
-                result: Json = await asyncio.to_thread(language.query, store, question)
+                result: Json = await asyncio.to_thread(language.guest_preview, store, question)
             else:
                 snapshot = await asyncio.to_thread(store.read)
                 cap = next(

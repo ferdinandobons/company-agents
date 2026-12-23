@@ -32,7 +32,7 @@ npm --prefix web ci --ignore-scripts --no-audit --no-fund
 | --- | --- |
 | `--clean` | Install in an empty directory, check local readiness, import stock, verify a second business and configure an external test adapter with read-only product files. A dependency cache or network access is needed. |
 | `--quality` | Ruff, mypy, protocol schemas, TypeScript and a reproducible frontend build. |
-| `--browser` | Build and test the dashboard, accessibility, mobile layouts, a virtual passkey, real HTTP requests and a browser adapter for WebMCP. |
+| `--browser` | Build and test the dashboard, tutorial, accessibility, mobile layouts, a virtual passkey, staff replies, connected field checks, model prompts with a simulated provider and WebMCP over local HTTP. |
 | `--full` | Run all the checks above. |
 
 The [Product checks workflow](../.github/workflows/check.yml) runs `./scripts/check --full` on pull requests and pushes to `main`. It uses a fresh Ubuntu 24.04 runner, the project's pinned uv installer, Python 3.13, Node.js 22 and the runner's Chrome. Dependency downloads need internet access. Tests use fictional data and local services. This checks the Linux build and installation. Test live models, real business connections and public HTTPS separately with the owner's approval.

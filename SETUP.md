@@ -53,6 +53,8 @@ Missing dependencies are installed automatically. On a new installation expect `
 
 The launcher works on macOS, Linux and Linux inside WSL. It uses [uv](https://docs.astral.sh/uv/getting-started/installation/) or Python 3.13 when available. On supported x86-64 and ARM64 systems it can download a pinned, checksum-verified uv into `.company-tools` and prepare Python and locked packages. A minimal system needs a shell, standard system tools, HTTPS certificates, curl, tar and sha256sum or shasum. Use the host's approved package manager for missing prerequisites. Node is unnecessary for setup. If a download fails, check access to the release and package hosts and retry `./companyagents`. If another project owns `.venv`, use a separate checkout.
 
+An admin account or a recurring export locks the business domain. If the owner needs to move it, stop and plan the migration with them. Changing the agent host in Settings does not move the service or change the website routes.
+
 ## 3. Business connections
 
 Run `./companyagents templates` and `./companyagents setup-schema`. For an existing business, also run `./companyagents -w ID context`. Make a short connection plan for each selected service. Name the source, fields, allowed action, owner, update frequency, failure behavior and test. Ask only for the choices that affect the business.
@@ -111,7 +113,7 @@ Run `./companyagents -w ID admin plan`. If `owner_set` is true, keep the account
 - On a headless server, have the owner run `./companyagents -w ID admin create` in **their own private terminal** on the host. Keep the password out of the conversation with your coding agent.
 - If the owner prefers the CLI, defer the dashboard. No account is needed to verify the customer tools locally.
 
-Check only `owner_set`. Explain [sign-in, mobile access, passkeys and recovery](docs/hosting.md). There is no default password or email reset service.
+Check only `owner_set`. Explain [sign-in, mobile access, passkeys and recovery](docs/hosting.md). There is no default password or email reset service. For a [page-by-page walkthrough](docs/hosting.md#use-the-dashboard), show the owner **? → Replay tutorial**. They can use **Explain this page** whenever they need help.
 
 ## 7. Publish on the internet
 

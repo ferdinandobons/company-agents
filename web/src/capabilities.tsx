@@ -236,7 +236,8 @@ export function Capabilities({ actions, selection, select, add, setAdd, initialD
                               const paused = !item.paused;
                               setAction({
                                 title: paused ? "Pause new requests?" : "Resume new requests?",
-                                message: "Customers can still check their existing receipts.",
+                                message:
+                                  "Existing receipts stay on file. Online checks resume when the updated service is running.",
                                 button: paused ? "Pause" : "Resume",
                                 act: () =>
                                   actions.save(
@@ -259,7 +260,7 @@ export function Capabilities({ actions, selection, select, add, setAdd, initialD
                           onClick={() => {
                             if (!item.enabled && !actions.details.tested.includes(item.id)) {
                               setOpen(undefined);
-                              if (item.kind === "connected") select(item.id);
+                              if (item.kind === "connected") done(item.id);
                               else setEdit(item);
                               return;
                             }
@@ -311,7 +312,7 @@ export function Capabilities({ actions, selection, select, add, setAdd, initialD
         </div>
       )}
       {(add || edit) && <Editor actions={actions} original={edit} close={close} done={done} />}
-      {action && <Confirm action={action} close={() => setAction(undefined)} />}
+      {action && <Confirm action={action} changes={actions.details} close={() => setAction(undefined)} />}
     </>
   );
 }

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { spawn, execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { once } from "node:events";
-import { mkdtempSync, realpathSync, readFileSync, rmSync, existsSync } from "node:fs";
+import { mkdtempSync, realpathSync, readFileSync, writeFileSync, rmSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -65,6 +65,7 @@ async function check(p, name, { all = true, accessibility = true } = {}) {
   stage = name;
   for (const width of all ? widths : [390, 1280]) {
     await p.setViewportSize({ width, height: width < 440 ? 740 : 855 });
+    await p.evaluate(() => window.scrollTo(0, 0));
     await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
     const overflow = await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
     assert(!overflow, name + " overflows at " + width);
@@ -103,9 +104,60 @@ async function setup() {
   assert.equal(await p.locator("html").getAttribute("data-theme"), "dark");
   assert.equal(new URL(p.url()).hash, "");
   await check(p, "tutorial");
+  const chapters = [
+    "Overview",
+    "Company agent setup",
+    "Capabilities",
+    "Inbox",
+    "Connections",
+    "History",
+    "Settings",
+    "Going live",
+  ];
+  const toc = modal.getByRole("navigation", { name: "Tutorial chapters" });
+  assert.deepEqual(
+    await toc.locator("button").allTextContents(),
+    chapters.map((name, i) => i + 1 + name),
+  );
+  for (const [index, chapter] of chapters.entries()) {
+    if (index) await button(modal, "Next").click();
+    assert.equal(await modal.locator(".tour-select select").inputValue(), chapter);
+    await modal.locator(".tutorial h3").filter({ hasText: chapter }).waitFor();
+    assert((await modal.locator(".tour-steps li").count()) >= 3);
+    await button(modal, "Try an example").click();
+    assert(await modal.locator(".tour-example h4").evaluate((el) => el === document.activeElement));
+    for (const choice of await modal.locator(".tour-options button").all()) {
+      await choice.click();
+      assert.equal(await choice.getAttribute("aria-pressed"), "true");
+      assert((await modal.getByRole("status").innerText()).length > 40);
+    }
+    await modal.locator(".tour-more summary").click();
+    await modal.locator(".tour-more p").waitFor();
+    assert.equal(
+      await modal.locator(".tour-more p").evaluate((el) => el.scrollWidth > el.clientWidth + 1),
+      false,
+    );
+    if (chapter === "Capabilities") {
+      await button(modal, "Run sample test").click();
+      await modal.getByText(/One projector is available/).waitFor();
+      await check(p, "tutorial-example");
+    }
+  }
+  await button(modal, "Back").click();
+  await button(toc, "Inbox").click();
+  await p.setViewportSize({ width: 320, height: 568 });
+  await modal.getByLabel("Choose a tutorial chapter").selectOption("Going live");
+  await button(modal, "Try an example").click();
+  await button(modal, "Staff receipt").click();
+  await p.waitForFunction(() => {
+    const el = document.querySelector('.tour-example [role="status"]');
+    const body = el.closest(".tutorial").getBoundingClientRect();
+    const reply = el.getBoundingClientRect();
+    return reply.height > 0 && reply.top >= body.top - 1 && reply.bottom <= body.bottom + 1;
+  });
+  await p.setViewportSize({ width: 640, height: 360 });
+  await modal.getByLabel("Choose a tutorial chapter").selectOption("Settings");
   await button(modal, "Next").click();
-  await button(modal, "Next").click();
-  await button(modal, "Run sample test").click();
   await button(modal, "Finish").click();
   await check(p, "welcome");
   await p.getByText("Read instructions", { exact: true }).click();
@@ -206,9 +258,12 @@ async function setup() {
   await proposed.getByText("For AI assistants", { exact: true }).waitFor();
   await button(proposed, "Copy request for coding agent").waitFor();
   await proposed.getByText("Read instructions", { exact: true }).click();
-  const request = await proposed.locator("pre").innerText();
+  const request = await proposed.locator("pre:visible").innerText();
   for (const part of [
-    "./companyagents -w workshop hosting --expose ID",
+    "./companyagents -w workshop hosting --reuse DIR",
+    "--expose once per selected tool",
+    "--agent-path",
+    "--list-agent",
     "--allow-actions",
     "--accept-requests",
     "./companyagents -w workshop readiness --check-site",
@@ -219,14 +274,98 @@ async function setup() {
     assert(request.includes(part));
   assert.doesNotMatch(request, /admin\.|poppy\/conversations|#session|#enroll/);
   await proposed.getByText("Read instructions", { exact: true }).click();
+  await proposed.getByText("Website files and A2A", { exact: true }).click();
+  for (const key of ["manifest", "ard", "ai_catalog", "customer_messages", "json_rpc"]) {
+    await proposed.getByText(plan.addresses[key], { exact: true }).waitFor();
+  }
+  const links = await proposed.locator(".site-files pre").allTextContents();
+  assert.deepEqual(links, [plan.discovery.html_head, plan.website_link]);
+  await check(p, "website");
+  await proposed.getByText("Website files and A2A", { exact: true }).click();
   await p.getByText("Approved and enabled locally", { exact: true }).waitFor({ state: "hidden" });
   await check(p, "connections");
   await p.reload();
   await heading(p, "Company agent setup").waitFor();
+  await button(p, "Review connections").waitFor();
+  await check(p, "overview");
   await button(p, "Switch to light mode").first().click();
   await check(p, "light", { all: false });
+  stage = "historical proposal";
+  await p.route(
+    new URL("/api/workshop/briefs/" + pending[0].id, p.url()).href,
+    async (route) => {
+      // Older evidence has no access or memory policy. Never rewrite the stored proposal.
+      const response = await route.fetch({ maxRedirects: 0 });
+      const data = await response.json();
+      const previous = data.proposal.plan.changes[0].capability;
+      previous.kind = "connected";
+      previous.mode = "read";
+      delete previous.access;
+      delete previous.memory;
+      await route.fulfill({ response, json: data });
+    },
+    { times: 1 },
+  );
+  await p.getByText("Completed requests (1)", { exact: true }).click();
+  await p.locator(".completed .brief-card").click();
+  await modal.getByText(/older proposal does not show all access/).waitFor();
+  assert.equal(await button(modal, "Approve and enable").count(), 0);
+  await button(modal, "Done").click();
   await connectionLabels(p);
+  await modelDialog(p);
   await p.context().close();
+}
+
+async function modelDialog(p) {
+  stage = "guest model preview";
+  // The fake provider is restricted to this browser test. No question leaves the browser.
+  const url = (part) => new URL("/api/" + part, p.url()).href;
+  const session = { active: true, model: "test-model", remote: true, limit: 3, remaining: 1, service: true };
+  await p.route(url("workspaces"), async (route) => {
+    const response = await route.fetch({ maxRedirects: 0 });
+    await route.fulfill({ response, json: { ...(await response.json()), modelWorkspaces: ["workshop"] } });
+  });
+  await p.route(url("workshop/model"), (route) => route.fulfill({ json: session }));
+  const calls = [];
+  await p.route(url("workshop/query"), async (route) => {
+    calls.push(route.request().postDataJSON());
+    session.remaining = 0;
+    await route.fulfill({
+      json: {
+        ...session,
+        status: "preview",
+        title: "Test preview",
+        text: "No request submitted.",
+        usage: { input: 7, output: 4 },
+      },
+    });
+  });
+  await p.reload();
+  const nav = p.getByRole("navigation", { name: "Workspace" });
+  const modal = p.getByRole("dialog");
+  await button(nav, "Settings").click();
+  await p.getByText(/1 of 3 calls left/).waitFor();
+  await button(p, "Try a question").click();
+  await modal.getByText(/including unpublished services/).waitFor();
+  await modal.getByText("Guest services in this preview (1)", { exact: true }).click();
+  await modal.getByText("leave_message", { exact: true }).waitFor();
+  const question = "Can I leave a message?";
+  await modal.getByLabel("Customer question").fill(question);
+  assert.equal(calls.length, 0);
+  await button(modal, "Ask DeepSeek").click();
+  await modal.getByText("No request submitted.", { exact: true }).waitFor();
+  await modal.getByText(/Model limit reached/).waitFor();
+  assert.deepEqual(calls, [
+    {
+      question,
+      revision: run(["-w", "workshop", "export"]).revision,
+      confirm_paid: true,
+      expected_provider: "deepseek",
+      expected_model: session.model,
+    },
+  ]);
+  await button(modal, "Done").click();
+  await p.getByText(/0 of 3 calls left/).waitFor();
 }
 
 async function connectionLabels(p) {
@@ -269,6 +408,7 @@ async function connectionLabels(p) {
       outputs: ["status"],
       enabled: false,
       connector: "staff",
+      memory: { carry_from: {}, preferences: [], request_hours: 0, request_fields: [] },
       build: "a".repeat(64),
     });
     data.tested.push("request_lookup");
@@ -403,8 +543,145 @@ async function admin() {
   await p.locator('[name="password"]').fill(password);
   await button(p, "Sign in").click();
   await heading(p, "Company agent setup").waitFor();
+  await ownerWorkflows(p);
   await p.context().close();
   console.log("Admin enrollment, password and virtual passkey passed.");
+}
+
+async function ownerWorkflows(p) {
+  const nav = p.getByRole("navigation", { name: "Workspace" });
+  const modal = p.getByRole("dialog");
+  const w = ["-w", "workshop"];
+  stage = "owner settings and local testing";
+  await button(nav, "Settings").click();
+  await heading(p, "AI model").waitFor();
+  await button(p, "Open quick guide").click();
+  await modal.getByText("Explain this page", { exact: true }).click();
+  await modal.locator(".tutorial h3").filter({ hasText: "Settings" }).waitFor();
+  await p.keyboard.press("Escape");
+  await modal.waitFor({ state: "hidden" });
+  await heading(p, "AI model").waitFor();
+  assert(await p.getByLabel("Business domain").isDisabled());
+  await p.getByText("Advanced settings", { exact: true }).click();
+  assert(await p.getByLabel("Company agent host").isEnabled());
+  await p.getByLabel("Business name").fill("Revised Workshop");
+  await p
+    .locator("form")
+    .getByText(/Is this agent live/)
+    .waitFor();
+  await check(p, "owner-settings");
+  await button(nav, "Connections").click();
+  await heading(p, "Business systems").waitFor();
+  assert.equal(await heading(p, "Local MCP client").count(), 0);
+  await check(p, "owner-connections");
+  await button(nav, "Capabilities").click();
+  await button(p, "Run test").click();
+  await button(p, "Send to inbox").click();
+  await button(p, "Confirm").click();
+  await button(p, "Open inbox").click();
+  const paths = [];
+  p.on("request", (r) => {
+    if (r.method() !== "GET" && r.url().includes("/inbox/")) paths.push(new URL(r.url()).pathname);
+  });
+  await p.getByLabel("Reply", { exact: true }).fill("Thanks. We can help.");
+  await button(p, "Save reply").click();
+  await button(modal, "Save reply").click();
+  await button(p, "Remove request").click();
+  await modal.getByText(/linked conversation/).waitFor();
+  await button(modal, "Remove request").click();
+  await heading(p, "No requests yet").waitFor();
+  assert.deepEqual(paths, ["/api/workshop/inbox/reply", "/api/workshop/inbox/remove"]);
+  assert.equal(run([...w, "inbox"]).length, 0);
+
+  stage = "paused staff requests";
+  await button(nav, "Capabilities").click();
+  for (const action of ["Pause", "Resume"]) {
+    await button(p, "Actions for Leave a message").click();
+    await button(p, action + " requests").click();
+    await button(modal, action).click();
+    await modal.waitFor({ state: "hidden" });
+    if (action === "Pause") {
+      assert.deepEqual(run([...w, "status"]).customer_tools, ["request_status"]);
+      await button(p, "Review website").click();
+      await p.getByText(/New requests are paused/).waitFor();
+      await button(p, "Copy request for coding agent").waitFor();
+      await button(nav, "Capabilities").click();
+    }
+  }
+  assert.deepEqual(run([...w, "status"]).customer_tools, ["leave_message", "request_status"]);
+
+  stage = "connected staff and customer policies";
+  // Use the real configuration and field checks. No business adapter is contacted.
+  const snapshot = run([...w, "export"]);
+  const file = join(dir, "test-config.json");
+  const fields = [
+    {
+      key: "branch",
+      label: "Branch",
+      example: "East",
+      choices: ["East", "West"],
+      aliases: { "East side": "East" },
+    },
+    { key: "quantity", label: "Quantity", format: "quantity", example: "2" },
+    { key: "start", label: "Start date", format: "date", example: "2027-05-04" },
+    { key: "pickup", label: "Pickup time", format: "time", example: "12:00" },
+  ];
+  const cap = {
+    kind: "connected",
+    name: "Reserve equipment",
+    id: "reserve",
+    description: "Reserve equipment for collection.",
+    connector: "warehouse",
+    build: "d".repeat(64),
+    enabled: true,
+    mode: "action",
+    access: "signed_in",
+    fields,
+    outputs: ["amount", "pickup_time"],
+    memory: { request_fields: ["quantity", "branch"], request_hours: 12, preferences: ["branch"] },
+  };
+  snapshot.config.capabilities.push(cap);
+  writeFileSync(file, JSON.stringify(snapshot), { mode: 0o600 });
+  assert(run([...w, "check", file]).tests.every((test) => test.passed));
+  assert(run([...w, "apply", file, "--save"]).changed);
+  const before = run([...w, "export"]);
+  await p.reload();
+  await heading(p, "Company agent setup").waitFor();
+  await button(nav, "Connections").click();
+  await p.getByText("warehouse", { exact: true }).click();
+  await button(p, "Reserve equipment · Enabled").click();
+  await heading(p, "Reserve equipment").waitFor();
+  await p.getByText(/Signed-in customers/).waitFor();
+  await p.getByText("Customer data and memory", { exact: true }).click();
+  await p.getByText(/for up to 12 hours/).waitFor();
+  await p.getByText(/90 days/).waitFor();
+  await p.getByText("Customer data and memory", { exact: true }).click();
+  await p.getByText("Connection details", { exact: true }).click();
+  await p.getByText("East side → East", { exact: true }).waitFor();
+  await p.getByText("Connection details", { exact: true }).click();
+  await p.getByRole("combobox", { name: "Branch", exact: true }).selectOption("West");
+  await p.getByLabel("Start date").fill("2027-05-09");
+  await p.getByLabel("Pickup time").fill("11:30");
+  await p.getByLabel("Quantity").fill("3");
+  await button(p, "Check fields").click();
+  await p.getByText("Fields checked", { exact: true }).waitFor();
+  await p.locator(".reply p").filter({ hasText: "did not contact the business system" }).waitFor();
+  assert.equal(run([...w, "inbox"]).length, 0);
+  await check(p, "connected");
+  const updated = run([...w, "export"]);
+  assert.deepEqual(updated, before);
+  assert.equal(updated.revision, snapshot.revision + 1);
+  await button(nav, "History").click();
+  await button(
+    p.locator(".version").filter({ hasText: "Version " + snapshot.revision + " ·" }),
+    "Restore",
+  ).click();
+  await modal.getByText(/Is this agent live/).waitFor();
+  await button(modal, "Restore settings").click();
+  await button(p, "Review website").click();
+  await heading(p, "Website access").waitFor();
+  assert.deepEqual(run([...w, "status"]).customer_tools, ["leave_message", "request_status"]);
+  console.log("Owner domain lock, inbox, field checks, retention, history and website handoff passed.");
 }
 
 async function nativeWebMCP(guide) {

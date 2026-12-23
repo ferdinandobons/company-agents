@@ -151,26 +151,15 @@ def plan(store: Store, flags: Namespace) -> Json:
     for issuer in args.poppy_client:
         cmd.extend(["--poppy-client", issuer])
     origin = "https://" + agent
-    guide = origin + paths.guide
     routes = {agent: paths.public()}
     primary_files: Json = {}
     publisher = "https://" + domain
     catalog: Json = {}
-    addresses = {
-        "agent_card": origin + paths.card,
-        "guide": guide,
-        "customer_messages": origin + paths.send,
-        "json_rpc": origin + paths.rpc,
-    }
+    addresses = paths.addresses(domain, agent)
     commands = {"customer": shlex.join(cmd)}
     if not args.agent_path:
         routes[admin] = ["/*"]
-        addresses.update(
-            agent_card="https://" + domain + CARD,
-            manifest="https://" + domain + MANIFEST,
-            optional_admin="https://" + admin,
-        )
-        addresses.update(ard=publisher + ARD, ai_catalog=publisher + CATALOG)
+        addresses["optional_admin"] = "https://" + admin
         catalog = paths.catalog(domain, origin, addresses["agent_card"], business.name, tools)
         commands["optional_admin"] = shlex.join(
             [*prefix, "admin", "serve", "--proxy", "--port", str(args.admin_port)]
@@ -217,7 +206,7 @@ def plan(store: Store, flags: Namespace) -> Json:
         "paid_questions": args.questions == "deepseek",
         "signed_poppy": args.poppy,
         "addresses": addresses,
-        "website_link": f'<a href="{guide}">For AI assistants</a>',
+        "website_link": paths.footer(agent),
         "discovery": {
             "placement": "With approval, add html_head inside the shared site head and website_link to the footer. Keep existing links."
             if not args.agent_path
@@ -228,7 +217,7 @@ def plan(store: Store, flags: Namespace) -> Json:
             "http_link": paths.link_header(publisher, addresses["agent_card"]),
             "catalog": catalog,
             "hosting": "same_domain" if agent == domain else "subdomain",
-            "tools": guide + "/tools",
+            "tools": addresses["guide"] + "/tools",
             "primary_files": primary_files,
             "listed_agents": paths.links(origin),
             "agent_path": args.agent_path,
