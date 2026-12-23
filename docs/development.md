@@ -6,7 +6,7 @@ The owner starts and resumes with `./company`. The dashboard assets ship in the 
 
 `./company` uses the same installation, sample and workspace checks as the test suite. For debugging, `install` checks packaged assets, `try` runs only the disposable example, and `guide --phase N` shows a specific phase. `setup - --preview` is available for tests that must not save a proposal.
 
-All coding assistants use `setup -`. Use `./company` in place of `./company start`. Earlier development commands `assist codex`, `assist claude`, `propose` and `proposal-schema` are retired. For clients using setup MCP, `prepare_workspace` accepts the same payload, including `request`, `request_version` and `revision` for an existing request. It replaces `submit_proposal`. Customer protocols are unchanged.
+All coding agents use `setup -`. Use `./company` in place of `./company start`. Earlier development commands `assist codex`, `assist claude`, `propose` and `proposal-schema` are retired. For clients using setup MCP, `prepare_workspace` accepts the same payload, including `request`, `request_version` and `revision` for an existing request. It replaces `submit_proposal`. Customer protocols are unchanged.
 
 ## Run tests
 
@@ -43,7 +43,7 @@ After editing `PROMPT.txt`, the shared task catalog or the TypeScript source run
 | --- | --- |
 | `company`, `scripts/bootstrap-uv`, `company_agent.py`, `PROMPT.txt` | Launcher and standard-library planner |
 | `company_runtime/cli.py`, `onboarding.py`, `preparation.py`, `assistant.py` | Setup, tests, proposals, versioned decisions and optional setup MCP |
-| `models.py`, `templates.json`, `prompts.json`, `catalog.py`, `stages.json`, `guidance.py`, `handoff.py` | Shared task and configuration contracts and coding assistant guidance |
+| `models.py`, `templates.json`, `prompts.json`, `catalog.py`, `stages.json`, `guidance.py`, `handoff.py` | Shared task and configuration contracts and coding agent guidance |
 | `store.py`, `storage.py`, `runtime.py`, `sources.py` | Private workspaces, capabilities, inbox, public list imports |
 | `bridge.py`, `gateway.py`, `hosting.py`, `services.py`, `protocols.py`, `exchange.py`, `identity.py` | Customer MCP, website, A2A and signed Poppy sessions |
 | `language.py`, `providers.py`, `model_access.py` | Optional model routing and session budgets |

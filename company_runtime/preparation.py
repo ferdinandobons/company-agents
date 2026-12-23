@@ -1,4 +1,4 @@
-"""The setup assistant can submit changes. Only an operator can make them active."""
+"""The coding agent can propose changes. Only an operator can make them active."""
 
 from __future__ import annotations
 

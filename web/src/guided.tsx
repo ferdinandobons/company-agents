@@ -128,7 +128,7 @@ function Details({
       <>
         {feeds.length > 0 && (
           <label className="field">
-            <span>Where should the agent look?</span>
+            <span>Which list should your company agent use?</span>
             <select
               value={cap.kind === "feed" ? cap.feed : ""}
               onChange={(event) => {
@@ -161,7 +161,7 @@ function Details({
         ) : (
           <>
             <p>
-              Start with one product. You can add more in Capabilities or ask an assistant to connect a
+              Start with one product. You can add more in Capabilities or ask your coding agent to connect a
               catalog.
             </p>
             <Field
@@ -212,14 +212,14 @@ function Review({ cap, result }: { cap: Capability; result: Result }) {
         </dl>
       )}
       <div className="answer-text">
-        <h3>Agent response</h3>
+        <h3>Your company agent’s reply</h3>
         <p>{result.text}</p>
         {result.as_of && <small>Last synced {new Date(result.as_of).toLocaleString("en-GB")}</small>}
       </div>
       <div className="notice">
         {cap.kind === "intake"
-          ? "Once enabled, local agents can send requests to Inbox. Your team decides what to confirm."
-          : "Once enabled, connected local agents can read this information."}
+          ? "Once enabled, local apps can send requests to your inbox. Your team decides what to confirm."
+          : "Once enabled, connected apps on this computer can read this information."}
       </div>
     </>
   );
@@ -265,7 +265,7 @@ export function Guided({ actions: a, start, close, manual, assistant }: BuilderP
         <div className="modal-body stack">
           <Steps labels={labels} step={0} />
           <div>
-            <h3>{first ? "What should your agent do first?" : "Choose a starting point"}</h3>
+            <h3>{first ? "What should your company agent do first?" : "Choose a starting point"}</h3>
             <p>{a.details.config.business.name} · Local workspace</p>
           </div>
           <div>
@@ -309,7 +309,7 @@ export function Guided({ actions: a, start, close, manual, assistant }: BuilderP
           <p>Open it to test the reply or change the details.</p>
           <button onClick={() => assistant(item.prompt)}>
             <Terminal size={16} />
-            Ask an assistant for changes
+            Ask your coding agent
           </button>
         </div>
         <div className="modal-foot">
@@ -394,7 +394,7 @@ export function Guided({ actions: a, start, close, manual, assistant }: BuilderP
                 onClick={() => assistant(item.prompt)}
               >
                 <Terminal size={16} />
-                Customize with an assistant
+                Ask your coding agent
                 <ChevronRight size={15} />
               </button>
             </>

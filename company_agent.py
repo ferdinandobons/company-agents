@@ -215,7 +215,7 @@ def install(folder, draft, preview):
 
 
 def setup_guidance():
-    """Guidance for a coding assistant working with an existing checkout."""
+    """Guidance for a coding agent working with an existing checkout."""
     data = read_object(Path(__file__).resolve().parent / "company_runtime" / "prompts.json")
     return {key: data[key] for key in ("understand", "finish", "extend")}
 
@@ -277,7 +277,7 @@ def run(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("prompt", help="Print the setup request to paste into a coding assistant")
+    commands.add_parser("prompt", help="Print the setup request to paste into a coding agent")
     for action, purpose in (("plan", "Preview in memory"), ("init", "Write a new private draft"),
                             ("doctor", "Check existing draft against the same source snapshots")):
         command = commands.add_parser(action, help=purpose)

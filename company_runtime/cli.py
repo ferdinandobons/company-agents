@@ -479,7 +479,7 @@ def parser() -> argparse.ArgumentParser:
         "--client",
         choices=("codex", "claude", "other"),
         default="other",
-        help="Choose the coding assistant the owner uses",
+        help="Choose the coding agent the owner uses",
     )
     note.add_argument("--location", help="Optional non-secret installation label such as production")
     note.add_argument(
@@ -658,15 +658,13 @@ def parser() -> argparse.ArgumentParser:
         "erase", help="Remove one completed request. Pipe its reference and confirm true as JSON."
     )
     commands.add_parser("feed-schema", help="Show the strict format of a public data export")
-    commands.add_parser(
-        "setup-mcp", help="Offer proposal tools to a trusted coding assistant over stdio"
-    )
+    commands.add_parser("setup-mcp", help="Offer proposal tools to a trusted coding agent over stdio")
     commands.add_parser("briefs", help="Show setup requests for the operator")
     commands.add_parser("brief", help="Read a request with its workspace context").add_argument("id")
-    request = commands.add_parser("request", help="Describe a desired change for an assistant")
+    request = commands.add_parser("request", help="Describe a change for your coding agent")
     request.add_argument("text")
     request.add_argument(
-        "--from-assistant", action="store_true", help="Label a request prepared in a coding assistant"
+        "--from-assistant", action="store_true", help="Label a request prepared by a coding agent"
     )
     ask = commands.add_parser("ask", help="Pause a setup request for a business decision")
     ask.add_argument("id")
@@ -707,7 +705,8 @@ def parser() -> argparse.ArgumentParser:
     )
     options.add_parser("check", help="Check the public HTTPS sign-in page without entering credentials")
     options.add_parser(
-        "setup", help="Choose the first admin email and password privately, then return to the assistant"
+        "setup",
+        help="Choose the first admin email and password privately, then return to your coding agent",
     )
     options.add_parser("create", help="Create the first admin in a private terminal")
     options.add_parser("reset", help="Replace the owner and revoke their passkeys and sessions")

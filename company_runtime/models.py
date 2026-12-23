@@ -132,7 +132,7 @@ class Business(Model):
     @model_validator(mode="after")
     def check_runtime(self) -> Self:
         if self.runtime_host != self.domain and not self.runtime_host.endswith("." + self.domain):
-            raise ValueError("Choose the business domain or one of its subdomains for the agent.")
+            raise ValueError("Choose your business domain or a subdomain for your company agent.")
         if self.runtime_host == "admin." + self.domain:
             raise ValueError("Reserve the admin host for the dashboard.")
         return self

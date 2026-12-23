@@ -61,7 +61,7 @@
   },
   {
     "name": "Verify and hand over",
-    "action": "Check the selected public routes from outside the server. Test a read-only request and the admin sign-in page if enabled. Verify after restart. Separate direct API results from browser tests. Offer a short maintenance note in the owner's business project for their coding assistant. Review the file and get permission before saving.",
+    "action": "Check the selected public routes from outside the server. Test a read-only request and the admin sign-in page if enabled. Verify after restart. Separate direct API results from browser tests. Offer a short maintenance note in the owner's business project for their coding agent. Review the file and get permission before saving.",
     "success": "Report local, connected, online, deferred and blocked items separately. Include verified addresses, operating costs and the next step for any blocker.",
     "commands": [
       "status",

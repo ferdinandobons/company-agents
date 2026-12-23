@@ -36,7 +36,7 @@ export function AgentButton({ actions: a, section = false }: { actions: Actions;
   const trigger = active && ready && (
     <button type="button" className="primary" onClick={() => setShow(true)}>
       <MessageSquareText size={16} />
-      Try agent
+      Try a question
     </button>
   );
   return (
@@ -164,7 +164,7 @@ function Ask({ actions: a, close }: { actions: Actions; close: () => void }) {
   const blocked = !status?.active || !status.remaining;
   return (
     <Modal
-      title="Try your agent"
+      title="Try your company agent"
       subtitle={d.config.business.name}
       close={() => {
         if (!busy) close();

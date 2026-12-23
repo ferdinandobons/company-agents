@@ -78,7 +78,7 @@ export type Ticket = {
   reply: string | null;
   answered: string | null;
 };
-export type View = "Agent setup" | "Capabilities" | "Inbox" | "Connections" | "History" | "Settings";
+export type View = "Company agent setup" | "Capabilities" | "Inbox" | "Connections" | "History" | "Settings";
 export type Actions = {
   details: Details;
   directory: Directory;

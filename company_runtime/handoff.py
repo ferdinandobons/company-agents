@@ -89,7 +89,7 @@ def handoff(
         return result
     if name is None:
         raise Problem(
-            "For a different assistant, use the suggested text in its existing project instructions."
+            "For a different coding agent, use the suggested text in its existing project instructions."
         )
     folder = Path(os.path.abspath(project))
     if (

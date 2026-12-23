@@ -117,18 +117,18 @@ async function setup() {
   await modal.getByLabel("Business domain", { exact: false }).fill("https://www.studio.example/contact");
   await modal.getByLabel("Business name").fill("Example Workshop");
   await modal.getByText("Advanced settings", { exact: true }).click();
-  await modal.getByLabel("Agent host").fill("agent.www.studio.example");
+  await modal.getByLabel("Company agent host").fill("agent.www.studio.example");
   await modal.getByLabel("Workspace ID").fill("workshop");
-  await modal.getByText("Set up with a coding assistant", { exact: true }).click();
+  await modal.getByText("Set up with a coding agent", { exact: true }).click();
   const handoff = await modal.locator(".snippet pre").innerText();
   assert(handoff.startsWith(setupPrompt));
   for (const fact of ["workshop", "agent.www.studio.example", "Example Workshop"])
     assert(handoff.includes(fact));
   await check(p, "handoff");
   await button(modal, "Create workspace").click();
-  await heading(p, "Agent setup").waitFor();
+  await heading(p, "Company agent setup").waitFor();
   await p.reload();
-  await heading(p, "Agent setup").waitFor();
+  await heading(p, "Company agent setup").waitFor();
   assert.equal(await modal.count(), 0);
   await check(p, "new-request");
   await p.setViewportSize({ width: 390, height: 740 });
@@ -150,7 +150,7 @@ async function setup() {
   await button(p, "Leave a message").click();
   assert.match(await p.locator("#brief").inputValue(), /message/i);
   await button(p, "Create request").click();
-  await heading(modal, "Continue with your assistant").waitFor();
+  await heading(modal, "Continue with your coding agent").waitFor();
   await check(p, "assistant-request");
   assert.equal(await modal.getByRole("button", { name: "Claude Code" }).count(), 0);
   await modal.getByText("Read instructions", { exact: true }).click();
@@ -178,7 +178,7 @@ async function setup() {
   await check(p, "capabilities");
   assert.deepEqual(run(["status"]).customer_tools, ["leave_message", "request_status"]);
   await p.reload();
-  await heading(p, "Agent setup").waitFor();
+  await heading(p, "Company agent setup").waitFor();
   await button(p, "Switch to light mode").first().click();
   await check(p, "light", { all: false });
   await p.context().close();
@@ -224,7 +224,7 @@ async function privateAdminSetup() {
   });
   await check(p, "private-admin-done", { all: false });
   await p.context().close();
-  console.log("Private admin enrollment returned to the assistant and stopped its listener.");
+  console.log("Private admin enrollment returned to the coding agent and stopped its listener.");
 }
 
 async function admin() {
@@ -264,7 +264,7 @@ async function admin() {
   await button(p, "Create account and sign in").click();
   await button(p, "Skip").click();
   assert.equal(await p.evaluate(() => sessionStorage.getItem("company-local-enrollment")), null);
-  await heading(p, "Agent setup").waitFor();
+  await heading(p, "Company agent setup").waitFor();
   const plan = run(["admin"]);
   assert(plan.owner_set && plan.local_url === new URL(url).origin + "/");
   assert(!JSON.stringify(plan).includes("enroll"));
@@ -282,14 +282,14 @@ async function admin() {
   await check(p, "login", { all: false });
   stage = "passkey sign-in";
   await button(p, "Sign in with a passkey").click();
-  await heading(p, "Agent setup").waitFor();
+  await heading(p, "Company agent setup").waitFor();
   await button(p, "Sign out").first().click();
   await heading(p, "Sign in").waitFor();
   stage = "password sign-in";
   await p.locator('[name="email"]').fill(email);
   await p.locator('[name="password"]').fill(password);
   await button(p, "Sign in").click();
-  await heading(p, "Agent setup").waitFor();
+  await heading(p, "Company agent setup").waitFor();
   await p.context().close();
   console.log("Admin enrollment, password and virtual passkey passed.");
 }
@@ -344,6 +344,10 @@ async function nativeWebMCP(guide) {
   const reference = output.match(/req_[a-f0-9]{40}/)?.[0];
   assert(reference, "The customer needs the private receipt.");
   assert((await invoke("request_status", { reference })).includes("pending"));
+  const reply = "Our next training session starts at 9 am on Saturday.";
+  run(["-w", "workshop", "reply"], { reference, outcome: "answered", reply });
+  assert((await invoke("request_status", { reference })).includes(reply));
+  assert.equal(size(), 2);
   await p.context().close();
   console.log("Native WebMCP passed on", browser.version(), [...tools.keys()]);
 }
@@ -375,13 +379,20 @@ async function gateway() {
   });
   assert.match(code, /^OK-/);
   assert.equal(run(["-w", "workshop", "inbox"]).length, 0);
-  const result = await p.evaluate(
+  const receipt = await p.evaluate(
     async (confirmation) =>
-      (await window.registered.confirm_staff_request.execute({ confirmation })).structuredContent.status,
+      (await window.registered.confirm_staff_request.execute({ confirmation })).structuredContent,
     code,
   );
-  assert.equal(result, "pending");
+  assert.equal(receipt.status, "pending");
   assert.equal(run(["-w", "workshop", "inbox"])[0].channel, "WebMCP");
+  const reply = "We offer training and equipment rentals.";
+  run(["-w", "workshop", "reply"], { reference: receipt.reference, outcome: "answered", reply });
+  const answer = await p.evaluate(
+    async (reference) => (await window.registered.request_status.execute({ reference })).content[0].text,
+    receipt.reference,
+  );
+  assert.equal(answer, reply);
   console.log("WebMCP registration and execution with a test browser adapter passed.");
   await p.context().close();
   await nativeWebMCP(state.guide);

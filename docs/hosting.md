@@ -1,6 +1,6 @@
 # Website and admin access
 
-Use [the server guide](server.md) to prepare persistent services and optional model credentials. The agent runs on the computer where you start it. Installation creates no DNS records or public listeners. Your existing site can keep its pages and forms.
+Use [the server guide](server.md) to prepare persistent services and optional model credentials. Your company agent runs on the computer where you start it. Installation creates no DNS records or public listeners. Your existing site can keep its pages and forms.
 
 ## Find the dashboard
 
@@ -15,7 +15,7 @@ Use [the server guide](server.md) to prepare persistent services and optional mo
 
 If you already host the dashboard, ask “Check the public sign-in page and give me its address.” Run `./company -w ID admin check` for that business. It reads the public page and signed-out status over HTTPS. A matching installation returns `sign_in_url`. It never tries a password. If this fails, check the domain, HTTPS and proxy settings before entering credentials.
 
-For enrollment only, `./company -w studio-example admin setup` returns control to the assistant once the owner finishes. If an account already exists, it leaves it unchanged. On the first visit a one-use link opens on this computer and expires after ten minutes. Enter your email, then save a unique password of 15 to 128 characters with your password manager. Company Agent uses this email as your local login ID. It sends no verification or recovery mail. A password works without a passkey.
+For enrollment only, `./company -w studio-example admin setup` returns control to your coding agent once the owner finishes. If an account already exists, it leaves it unchanged. On the first visit a one-use link opens on this computer and expires after ten minutes. Enter your email, then save a unique password of 15 to 128 characters with your password manager. Company Agent uses this email as your local login ID. It sends no verification or recovery mail. A password works without a passkey.
 
 Use **Admin access → Add passkey** while signed in. Your device will ask you to confirm. Register a passkey again at the actual HTTPS address if you used localhost first. Accounts and sessions belong to one business. Each workspace currently supports one admin and up to eight passkeys per site.
 
@@ -48,7 +48,7 @@ Open the `guide` address printed by the server. It lists only the selected tools
 The result includes the pinned settings revision, customer fields, a link for the website and separate commands under `after_approval`. This command has no network effect. For a different business replace the workspace ID and use the addresses it returns.
 
 1. Choose a server with persistent storage, the same private `COMPANY_AGENT_HOME` for its processes and an unprivileged service account. Install the project there. Verify the workspace on that host. Keep code, exports, data and local sockets outside the public web root.
-2. Keep the existing site's main page. Route `/.well-known/agent-card.json` and `/.well-known/poppy.json` from the **exact** business host. Route the listed `/agent` paths on the agent host. If you delegated to a subdomain, both hosts need HTTPS. Add the returned `website_link` to your site so assistants reading the page can find the guide.
+2. Keep the existing site's main page. Route `/.well-known/agent-card.json` and `/.well-known/poppy.json` from the **exact** business host. Route the listed `/agent` paths on the agent host. If you delegated to a subdomain, both hosts need HTTPS. Add the returned `website_link` to your site so the customer’s AI agent can find the guide.
 3. For mobile administration, create the owner on the host. Point the separate admin hostname to that server and provide its own HTTPS site. The proposed admin host is `admin.` plus the exact business domain. If the business domain includes `www`, the resulting name includes it too.
 4. Only after approval run the proposed service commands. The customer listener defaults to `127.0.0.1:8124`. The optional account-protected admin service uses `admin serve --proxy` on `127.0.0.1:8123`. Keep them running under your host's process supervisor. Use a single instance of each per workspace. For another business choose distinct `--port` and `--admin-port` values in its plan.
 5. Your reverse proxy must terminate HTTPS on the same host, preserve the expected Host header and set `X-Forwarded-Proto` to `https`. Replace incoming forwarding headers at the proxy. Enable rate limiting and avoid logging request bodies, authorization headers and receipt references. Keep the loopback ports private. Apply normal site protections before accepting untrusted traffic.

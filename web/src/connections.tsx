@@ -141,7 +141,9 @@ export function Connections({ actions: a }: { actions: Actions }) {
         <div className="stack">
           <section className="panel pad stack">
             <h2>Customer access</h2>
-            <p>Personal assistants can discover your agent on your website. Start with a local check.</p>
+            <p>
+              Help the customer’s AI agent find your company agent on your website. Start with a local check.
+            </p>
             {d.tools.length ? (
               <>
                 <Snippet code={"./company -w " + d.workspace + " verify"} />
@@ -150,7 +152,7 @@ export function Connections({ actions: a }: { actions: Actions }) {
                     Prepare website access <ChevronDown size={16} />
                   </summary>
                   <p>
-                    Give your coding assistant this request. It will show what each tool can do before you
+                    Give your coding agent this request. It will show what each tool can do before you
                     publish.
                   </p>
                   <Snippet
@@ -233,8 +235,8 @@ export function Connections({ actions: a }: { actions: Actions }) {
               </p>
               <Snippet code={"./company -w " + d.workspace + " sync catalog approved.json"} />
               <p>
-                For changing data, ask your coding assistant to set a freshness limit and update only approved
-                keys after each export.
+                Ask your coding agent to set a time limit for answers. After each export, update only the keys
+                you approved.
               </p>
             </details>
           </section>

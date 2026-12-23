@@ -1,15 +1,15 @@
-# Run the agent on a server
+# Run your company agent on a server
 
 > Find where our website and business services run. Recommend a host, explain the costs and prepare a reviewed plan. After approval, connect only the services we selected, preserve the site and verify from outside.
 
-This guide uses one Linux host with local storage, [systemd services](https://www.freedesktop.org/software/systemd/man/latest/systemd.service.html) and an existing HTTPS reverse proxy. The business owner authorizes access, costs and publication. The coding assistant can do the technical steps. Creating a bundle only writes files for review. It does not rent a server, change DNS or start services.
+This guide uses one Linux host with local storage, [systemd services](https://www.freedesktop.org/software/systemd/man/latest/systemd.service.html) and an existing HTTPS reverse proxy. The business owner authorizes access, costs and publication. The coding agent can do the technical steps. Creating a bundle only writes files for review. It does not rent a server, change DNS or start services.
 
 ## Choose a host
 
 | Existing environment | Recommendation |
 | --- | --- |
 | Persistent Linux server with spare capacity | Use a dedicated account and local disk. Reuse its HTTPS proxy if permitted |
-| Static website or short-lived serverless functions | Keep the website. Run the agent on a separate persistent host. Route discovery from the actual website |
+| Static website or short-lived serverless functions | Keep the website. Run your company agent on a separate persistent host. Route discovery from the actual website |
 | Only a laptop | Verify locally, then choose an always-on server near the business systems. Check storage, operating cost, backup and maintenance responsibility |
 | Managed infrastructure with its own supervisor | Use the commands from `hosting` with equivalent isolation, persistent storage, credentials and restart behavior |
 
@@ -54,7 +54,7 @@ The numbers are examples. Model limits are totals **per workspace and provider a
 
 No key is needed for direct tools or a local model. Prefer the host's secret manager. For the generated paid service, the bundle reports the path for [an encrypted systemd credential](https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html#LoadCredentialEncrypted=). Check host support and back up recovery access before relying on host-bound encryption.
 
-**The owner does this privately on the intended server**, outside the coding assistant and any session recording. A system administrator can prepare the protected directory and confirm the exact destination is new. This example uses a private interactive Bash session with permission to write there, tracing disabled and the [systemd credential utility](https://www.freedesktop.org/software/systemd/man/latest/systemd-creds.html).
+**The owner does this privately on the intended server**, outside the coding agent and any session recording. A system administrator can prepare the protected directory and confirm the exact destination is new. This example uses a private interactive Bash session with permission to write there, tracing disabled and the [systemd credential utility](https://www.freedesktop.org/software/systemd/man/latest/systemd-creds.html).
 
 ```sh
 set +x

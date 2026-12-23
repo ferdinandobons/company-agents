@@ -1,6 +1,6 @@
-# How personal assistants contact the business
+# How the customer’s AI agent contacts your company agent
 
-Start the [customer service](hosting.md) for a workspace first. A personal assistant needs an HTTP client or a compatible browser. It can start at the website link, `/.well-known/agent-card.json` or `/.well-known/poppy.json`. A browser that only reads visible pages can follow the guide but may lack a way to send a request. No discovery mechanism forces a client to look for an agent.
+Start the [customer service](hosting.md) for a workspace first. The customer’s AI agent must find the business, then look for your company agent on the business website. It can use the website guide, `/.well-known/agent-card.json` or `/.well-known/poppy.json`. To send a request, it needs an HTTP client or a compatible browser. Reading the website alone is not enough.
 
 ## Test A2A over HTTP
 
@@ -40,11 +40,11 @@ The gateway pins the workspace revision and selected tools. A conversation lasts
 - [Poppy 1.0](https://personalagentprotocol.org/docs/1.0/spec) — add `--poppy` to serve signed sessions. Optionally repeat `--poppy-client https://assistant.example/client.json` to restrict issuers. Use the actual registered issuer URLs. The service verifies the delegation, session signature, destination and request binding. Each HTTP attempt needs a fresh proof. A request retry keeps the original body and ID. This is a signed client session with no customer account login.
 - Poppy supports starting a conversation, sending messages, reading events by cursor and closing a conversation. Use `?wait=1` on a POST to receive events in the response. The message's `author.type` must identify the writer. Use the same structured `data` or text as above. This subset has no account OAuth, human handoff, direct conversations or event stream. Client identity and key documents must be on the same public HTTPS host, reachable over IPv4. Enabling this feature allows those outbound requests.
 - **Local customer MCP** — `./company -w studio-example client` prints configuration for a trusted local app. `mcp` serves all enabled customer tools over standard input and output. A write tool accepts a fresh random `request_id` of 16 to 96 letters, digits, underscores or dashes. A trusted MCP client can submit directly. It must obtain approval before calling a write tool and reuse that ID only for the same request.
-- **Setup MCP** — `./company -w studio-example setup-mcp` provides a separate tool list for the operator's coding assistant. It can prepare proposals and run examples. It has no customer inbox or activation command. An assistant with shell access has the privileges of the operating system account running it.
+- **Setup MCP** — `./company -w studio-example setup-mcp` provides a separate tool list for the operator's coding agent. It can prepare proposals and run examples. It has no customer inbox or activation command. A coding agent with shell access has the privileges of the operating system account running it.
 
 ## Optional model sessions
 
-The instructions below start a temporary session. For an always-on server use [supervised services and credentials](server.md). The business pays its own model provider. A coding assistant subscription is independent of the customer service.
+The instructions below start a temporary session. For an always-on server use [supervised services and credentials](server.md). The business pays its own model provider. Your coding agent subscription is separate from the cost of running your company agent.
 
 A model can select a tool and extract fields that appear in a short question. The business returns the approved answer or creates a preview. The model cannot change settings, make a final staff decision or submit a preview. Use structured data for exact tool selection. Simple matching can answer familiar questions without a model.
 

@@ -127,7 +127,7 @@ def catalog() -> Json:
                 for f in item["fields"]
             ]
         else:
-            result["question"] = "Which approved list or product records may the agent use?"
+            result["question"] = "Which approved list or product records may your company agent use?"
         return result
 
     return {group: [option(t) for t in templates] for group, templates in CATALOG.items()}
@@ -266,7 +266,8 @@ def setup(store: Store, form: Setup) -> Json:
                     {
                         "template": task.template,
                         "question": item.get(
-                            "question", "Which approved list or product records may the agent use?"
+                            "question",
+                            "Which approved list or product records may your company agent use?",
                         ),
                     }
                 )

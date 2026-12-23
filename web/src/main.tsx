@@ -47,7 +47,7 @@ import { History, NewBusiness, Settings } from "./settings";
 import { Alert, CardLink, Modal, Snippet } from "./ui";
 
 const routes = {
-  "Agent setup": Sparkles,
+  "Company agent setup": Sparkles,
   Capabilities: Layers,
   Inbox: InboxIcon,
   Connections: Cable,
@@ -76,11 +76,11 @@ function Guide({
           action={replay}
         />
         <CardLink
-          title="Use an assistant"
+          title="Use your coding agent"
           description="Describe a task and review the tested proposal."
           action={() => {
             close();
-            navigate("Agent setup");
+            navigate("Company agent setup");
           }}
         />
         <CardLink
@@ -100,8 +100,8 @@ function Guide({
           }}
         />
         <CardLink
-          title="Connect a personal agent"
-          description="Give a trusted client access to enabled tools."
+          title="Set up customer access"
+          description="Choose how the customer’s AI agent can reach your company agent."
           action={() => {
             close();
             navigate("Connections");
@@ -124,7 +124,7 @@ type Book = { directory: Directory; details: Details };
 function App() {
   const [book, setBook] = useState<Book>();
   const [start, setStart] = useState<Directory>();
-  const [view, setView] = useState<View>("Agent setup");
+  const [view, setView] = useState<View>("Company agent setup");
   const [collapsed, setCollapsed] = useState(false);
   const [mobile, setMobile] = useState(false);
   const [chooser, setChooser] = useState(false);
@@ -305,7 +305,7 @@ function App() {
     setBrief("");
     setGuided(undefined);
     setSelection("product_availability");
-    go("Agent setup");
+    go("Company agent setup");
     setTabKey((k) => k + 1);
   };
   const addOne = () => {
@@ -326,7 +326,7 @@ function App() {
             <p>
               {start.workspaces.length
                 ? "Open a local workspace to continue."
-                : "Paste the setup request into your coding assistant. It will guide you from here."}
+                : "Paste the setup request into your coding agent. It will guide you from here."}
             </p>
             <div className="stack">
               {start.workspaces.map((w) => (
@@ -407,8 +407,8 @@ function App() {
     return (
       <button key={v} title={v} aria-current={v === view ? "page" : undefined} onClick={() => go(v)}>
         <Icon size={quick ? 20 : 18} />
-        <span>{quick && v === "Agent setup" ? "Setup" : v}</span>
-        {v === "Agent setup" && review > 0 && <b className="count">{review}</b>}
+        <span>{quick && v === "Company agent setup" ? "Setup" : v}</span>
+        {v === "Company agent setup" && review > 0 && <b className="count">{review}</b>}
         {v === "Inbox" && pending > 0 && <b className="count">{pending}</b>}
       </button>
     );
@@ -445,7 +445,7 @@ function App() {
       x.name.toLowerCase().includes(query.trim().toLowerCase()),
   );
   const content = {
-    "Agent setup": <Setup actions={actions} text={brief} setText={setBrief} />,
+    "Company agent setup": <Setup actions={actions} text={brief} setText={setBrief} />,
     Capabilities: (
       <Capabilities
         initialDetail={!!target}
@@ -628,7 +628,7 @@ function App() {
           assistant={(goal) => {
             setGuided(undefined);
             if (goal && !brief.trim()) setBrief(goal);
-            go("Agent setup");
+            go("Company agent setup");
             requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>("#brief")?.focus());
           }}
           manual={() => {

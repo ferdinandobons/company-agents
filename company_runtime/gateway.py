@@ -170,7 +170,7 @@ class Endpoint:
         return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{name} · Customer services</title><link rel="stylesheet" href="/agent/guide.css"><script defer src="/agent/webmcp.js"></script></head>
 <body><main><h1>{name}</h1><p>Customer services</p><ul>{"".join(lines)}</ul>
-<h2>For personal assistants</h2><p>Contact the business directly using A2A 1.0. Read the <a href="{CARD}">Agent Card</a> and <a href="/agent/tools">available fields</a>. {signed}</p>
+<h2>For customers’ AI agents</h2><p>Contact the business directly using A2A 1.0. Read the <a href="{CARD}">Agent Card</a> and <a href="/agent/tools">available fields</a>. {signed}</p>
 <p>POST to <code>{html.escape(self.origin)}{SEND}</code> with <code>A2A-Version: 1.0</code> and <code>Content-Type: application/json</code>. Use a fresh UUID for each message and repeat it only for identical retries. Send one text or data part.</p>
 <pre>{html.escape(example)}</pre><p>{write}</p><p>{html.escape(self.notice)} Keep personal details and credentials out of requests.</p>
 <p>Browsers with WebMCP support can use the same services.</p></main></body></html>"""

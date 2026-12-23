@@ -1,1 +1,1 @@
-"""Local business agent, operator console and customer interfaces."""
+"""Local company agent, operator console and customer interfaces."""

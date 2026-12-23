@@ -84,7 +84,7 @@ export function Capabilities({ actions, selection, select, add, setAdd, initialD
     setAction({
       title: (enabled ? "Enable " : "Disable ") + cap.name + "?",
       message: enabled
-        ? "Connected local agents can call this tool."
+        ? "Connected apps on this computer can use this tool."
         : cap.kind === "intake"
           ? "New requests stop. Staff keep the history, but customers cannot read replies until you enable this capability again."
           : "Stops new calls.",
@@ -115,7 +115,7 @@ export function Capabilities({ actions, selection, select, add, setAdd, initialD
   }
   return (
     <>
-      <Header title="Capabilities" subtitle="Tools for connected agents">
+      <Header title="Capabilities" subtitle="What your company agent can do">
         <button className="primary" onClick={() => actions.addCapability()}>
           <Plus size={17} />
           Add capability
@@ -128,8 +128,8 @@ export function Capabilities({ actions, selection, select, add, setAdd, initialD
               <Plus size={16} />
               Add your first capability
             </button>
-            <button className="link" onClick={() => actions.navigate("Agent setup")}>
-              Describe a task to your assistant <ChevronRight size={14} />
+            <button className="link" onClick={() => actions.navigate("Company agent setup")}>
+              Ask your coding agent <ChevronRight size={14} />
             </button>
           </Empty>
         </div>
@@ -262,7 +262,7 @@ export function Capabilities({ actions, selection, select, add, setAdd, initialD
             </section>
             <div className="quiet-note">
               <CircleCheck size={14} />
-              <span>Only enabled capabilities are available to connected agents.</span>
+              <span>Connected apps can use only the capabilities you enable.</span>
             </div>
           </div>
           <div className="test-slot">

@@ -1,16 +1,16 @@
 # Change an existing business
 
-Ask your usual coding assistant in the business project. You can say “We now close at 7 pm on weekdays. Keep Saturday as it is.” You do not need to paste the original setup prompt again.
+Ask your usual coding agent in the business project. You can say “We now close at 7 pm on weekdays. Keep Saturday as it is.” You do not need to paste the original setup prompt again.
 
 ## Keep the instructions with the business
 
-At handover, offer one short note in the file the owner already uses. It identifies the workspace and links here. Put it in the **business project**, separate from the Company Agent checkout. If the software and website live on different machines, the coding assistant can generate the note on the server and apply only the approved text in the business project. No server credentials belong in the note.
+At handover, offer one short note in the file the owner already uses. It identifies the workspace and links here. Put it in the **business project**, separate from the Company Agent checkout. If the software and website live on different machines, the coding agent can generate the note on the server and apply only the approved text in the business project. No server credentials belong in the note.
 
 ```sh
 ./company -w studio-example handoff --client codex --location production --project ../studio
 ```
 
-Use `--client claude` for `CLAUDE.md` or `--client codex` for `AGENTS.md`. `--location` is an optional non-secret label that the owner recognizes. Leave out `--project` to get just a suggestion, including for other assistants. If no business project exists, keep the note in a private location the owner chooses or use the instructions in the installed checkout.
+Use `--client claude` for `CLAUDE.md` or `--client codex` for `AGENTS.md`. `--location` is an optional non-secret label that the owner recognizes. Leave out `--project` to get just a suggestion, including for other coding agents. If no business project exists, keep the note in a private location the owner chooses or use the instructions in the installed checkout.
 
 Review the selected file, domain, workspace and proposed text. Explain that others may see these details in a shared project. With permission, repeat the same command with `--approve REVIEW_ID`. Check for `saved`. The command creates the file or appends the note, preserves existing text and does not commit anything. A second run returns `already_present`. If the file changed or is linked, review the actual file with the owner. Never replace their rules. Remove only the marked Company Agent section if they no longer want it.
 

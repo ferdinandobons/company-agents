@@ -72,11 +72,11 @@ const examples = [
 const steps = [
   {
     title: "Choose a task",
-    text: "Tell your coding assistant what customers should be able to do. Try an example below.",
+    text: "Tell your coding agent what customers should be able to do. Try an example below.",
   },
   {
     title: "Check the details",
-    text: "Review what the agent will share or collect. You decide which details customers can see.",
+    text: "Check what your company agent will share or collect. You decide what customers can see.",
   },
   {
     title: "Try a sample",

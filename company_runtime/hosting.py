@@ -175,7 +175,7 @@ def plan(store: Store, flags: Namespace) -> Json:
             "customer_messages": "https://" + agent + SEND,
             "optional_admin": "https://" + admin,
         },
-        "website_link": f'<a href="{guide}">For personal assistants</a>',
+        "website_link": f'<a href="{guide}">For customers’ AI agents</a>',
         "https_routes": {
             host: {
                 "paths": group,

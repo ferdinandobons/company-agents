@@ -1,4 +1,4 @@
-"""Tools for a coding assistant. Keep this server separate from the customer-facing tools."""
+"""Tools for a coding agent. Keep this server separate from the customer-facing tools."""
 
 from __future__ import annotations
 

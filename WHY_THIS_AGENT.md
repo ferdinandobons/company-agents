@@ -1,57 +1,73 @@
 # Why use Company Agent?
 
-Imagine you run a pizzeria in Milan. A customer sends their personal AI assistant a link to your website along with this message.
+A bike shop can take rental requests. An electrician can collect details for a quote. A restaurant can answer questions about seating.
 
-> Can you check if they have a table for four this Saturday at 8:30 pm? We'll have a stroller, so we need to sit on the ground floor. Don't book anything yet.
+In each case, **the customer’s AI agent** contacts your business. **Your company agent** answers using information you approve or passes the request to your team. **Your coding agent** helps you set this up.
 
-Your booking system shows available times but doesn't say which floor each table is on. You've set up Company Agent to send seating questions to your team.
+## A restaurant example
 
-1. **The customer's assistant** finds your business agent on your website and asks about a ground-floor table.
-2. **Your agent** sends back the exact question for approval. The customer agrees and their assistant confirms. Your agent saves the question in your team's inbox and returns a private receipt.
+Imagine you run a pizzeria in Milan called Example Pizza.
+
+**A customer who knows your name** might ask about your restaurant.
+
+> Can you check if Example Pizza in Milan has a table for four this Saturday at 8:30 pm? We'll have a stroller, so we need to sit on the ground floor. Don't book anything yet.
+
+**A customer who is still choosing** might start with a different question.
+
+> Find me a pizzeria near Porta Romana in Milan with a ground-floor table for four this Saturday at 8:30 pm.
+
+### How does the customer’s AI agent find you?
+
+The customer’s AI agent looks up Example Pizza or searches for places nearby. Your website tells it how to reach your company agent.
+
+If the two agents can exchange messages, **the customer can start with just a name or a request**. The customer doesn't need to install anything for your restaurant.
+
+If the customer’s AI agent can't find your website, the customer can share a link. An AI agent that can only read pages still can't send a request.
+
+### What happens next?
+
+Your booking page shows available times. Only your team knows which tables are on the ground floor.
+
+1. **The customer’s AI agent** asks about a ground-floor table.
+2. **Your company agent** sends back the exact question for the customer to approve. When it gets confirmation, it saves the question in your team's inbox and returns a private receipt.
 3. **Your team** checks the seating plan and replies, “We have a table upstairs at 8:30 or one on the ground floor at 9.”
-4. **The customer's assistant** uses the receipt to check for a reply, then asks the customer, “They can seat you on the ground floor at 9. Would that work for you?”
+4. **The customer’s AI agent** uses the receipt to check for a reply. It asks the customer, “They can seat you on the ground floor at 9. Would that work for you?”
 
-The customer has an answer and can decide whether to book. You keep your existing booking system. **No table has been reserved.**
+The customer gets an answer in the same conversation. You keep your booking system. **No table has been reserved.**
 
-## Does the customer need to set anything up?
+Keep the receipt private. Anyone who has it can read the reply.
 
-With a compatible assistant, **the customer can skip installing a connector for your restaurant**. The assistant can find the [A2A Agent Card](https://a2a-protocol.org/latest/topics/agent-discovery/) on your website and send a message directly over HTTPS. It needs permission to do both. A browser that only reads pages may get stuck.
+## Do I need this if I already have a form or a chat service?
 
-In this example, the customer shared your website. Finding a restaurant in Milan from scratch still depends on search or a directory. Other ways to contact a known business include [WebMCP](https://developer.chrome.com/docs/ai/webmcp) in a compatible browser and [Poppy](https://personalagentprotocol.org/docs/1.0/spec) for assistants that can sign requests.
+If your form collects the right details and customers get an answer easily, you may have everything you need. Services like [Fin](https://fin.ai/integrations/connectors/personal-agents) already let a customer’s AI agent reach your team.
 
-## Who decides what?
+With Company Agent, you run the service on your own server. You decide what to ask for. If you run a bike shop, you could tell your coding agent, “Ask customers where they want to pick up the bike.”
 
-**The personal AI agent works for the customer.** It can use private preferences to evaluate an offer and share only the details the customer authorizes.
+## What if I already use MCP?
 
-**The business AI agent works for you.** It answers from approved information and checks incoming requests. An optional model can interpret questions and extract details. Structured requests work without a model.
+MCP stands for Model Context Protocol. It lets an AI agent use a tool, such as a booking system. If your customers can already get what they need through that tool, keep it.
 
-Your **coding assistant** helps you [install and update the service](SETUP.md). It plays no part in the customer's visit.
+Company Agent includes the steps for handling a request. It checks for missing details, asks for confirmation, saves the request for staff and lets the customer’s AI agent check for a reply.
 
-## What if I already have an MCP server?
+<details>
+<summary>How agents connect and when setup is needed</summary>
 
-The Model Context Protocol (MCP) lets an assistant [list and call tools](https://modelcontextprotocol.io/specification/2026-07-28/server/tools) on a server it can reach. A single tool can handle a whole booking.
+Some apps, like [Claude Code](https://code.claude.com/docs/en/mcp), let you add an MCP server in advance. Other apps can handle the connection. [ChatGPT's restaurant beta](https://developers.openai.com/plugins/guides/restaurant-reservation-conversion-spec) uses partner listings and MCP servers. [Shopify](https://shopify.dev/docs/agents/get-started/build-a-cart) shows how to find a store's MCP server through its website.
 
-In [Claude Code](https://code.claude.com/docs/en/mcp), someone may need to add the server first. Other apps can handle that step. [ChatGPT's restaurant beta](https://developers.openai.com/plugins/guides/restaurant-reservation-conversion-spec) uses approved partners' listings and MCP servers. [Shopify](https://shopify.dev/docs/agents/get-started/build-a-cart) shows how a client can find a merchant's MCP server from its domain.
+Depending on what it supports, the customer’s AI agent can contact your company agent in three ways.
 
-Keep your current setup if customers can already get the right outcome. If you're starting from a protocol alone, someone still has to build the service behind each tool. Company Agent includes field checks, request previews, a staff inbox and a way to retrieve replies. You choose which services to publish across [supported channels](docs/protocols.md).
+- [A2A](https://a2a-protocol.org/latest/topics/agent-discovery/) sends a message directly.
+- [WebMCP](https://developer.chrome.com/docs/ai/webmcp) uses a compatible browser.
+- [Poppy](https://personalagentprotocol.org/docs/1.0/spec) requires the customer’s AI agent to sign requests.
 
-Company Agent's own MCP server runs locally for trusted clients. Remote assistants that speak only MCP cannot use it directly.
+Company Agent's own [MCP server](https://modelcontextprotocol.io/specification/2026-07-28/server/tools) works only with trusted apps on the same machine.
 
-## What happens after a customer sends a request?
+See [how agents connect](docs/protocols.md) for examples and limits.
 
-Consider a rental shop. The customer needs two projectors for January 12–14 and wants to keep a $300 budget private.
+</details>
 
-1. The personal agent sends only the item, quantity and dates. Keeping the budget private depends on that assistant.
-2. Company Agent returns a preview. The assistant should show it to the customer before sending a separate confirmation.
-3. Company Agent saves the request in the team inbox. The assistant gets a private receipt and must check back for the reply. Anyone with the receipt can read it.
-4. Staff offer January 13–15 for $280. The price fits, but the dates changed. The customer still has a decision to make.
+## Where should I start?
 
-**The receipt proves only that the request was saved.** Reserving equipment requires a separate staff decision or a [connection to the inventory system](docs/connections.md).
-
-## Is it worth running?
-
-A form may already collect everything staff need. A help desk like [Fin](https://fin.ai/integrations/connectors/personal-agents) may already let personal agents reach your team. Another inbox could add work.
-
-Try one frequent request. Check whether customers get an accurate reply with less effort, including the time your team spends maintaining the server and answering requests.
+Pick one question your team gets often. Try it with an AI agent your customers use. Can it find your business, ask the question and bring back the right answer? Did it save time for the customer and your team?
 
 [Set up your business](README.md#set-up-your-business)

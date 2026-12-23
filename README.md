@@ -1,14 +1,16 @@
 # Company Agent
 
-Company Agent is an AI agent your business runs on its own server. It answers questions from customers’ personal AI agents and collects requests for your team to review.
+Company Agent is an AI agent for your business. It answers questions from a customer’s AI agent and sends requests to your team.
 
-A customer asks their assistant to rent two projectors. If the assistant can find and use the service on your website, it can send the item, dates and quantity without the customer setting up a connection to your shop. The assistant can then check your team's reply using a private receipt.
+A customer might ask for your shop by name or simply ask, “Where can I rent two projectors this weekend?”
 
-[Why use Company Agent?](WHY_THIS_AGENT.md) Compare it with a form, a booking platform, a support agent or an MCP server.
+The customer’s AI agent looks for local shops. If it can reach yours, your company agent checks the rental details. Once the customer approves, your team gets the item, dates and quantity in one request. The customer’s AI agent can bring your reply back to the same conversation.
+
+[Why use Company Agent?](WHY_THIS_AGENT.md) See how it works, when it helps and when your current setup is enough.
 
 ## Set up your business
 
-Copy this request into a coding assistant that can download files and run commands. You can start with an empty folder.
+Your coding agent installs Company Agent for you. Copy this message into Codex, Claude Code or another coding agent. It needs permission to download files and run commands. You can start with an empty folder.
 
 ```text
 Install and configure Company Agent for my business.
@@ -24,30 +26,36 @@ before enabling services, spending money or publishing.
 Verify the result and prepare my project for future changes.
 ```
 
-Your assistant guides you through the [eight setup phases](SETUP.md). It suggests useful services, prepares the connections and tests each change. You confirm business facts and approve what goes live. **Enter passwords and keys privately. Never paste them into chat.** The dashboard is optional.
+Your coding agent explains [each step](SETUP.md) in your language. It suggests what to offer, tests it and shows you the result. You decide what goes online. The dashboard is optional.
 
-While the project is private, your assistant needs GitHub read access or the project ZIP from the owner. It can test locally on macOS, Linux or WSL. Public access needs an always-on server and permission to configure your website's HTTPS routes.
+**Enter passwords and keys privately. Never paste them into chat.**
+
+## What do I need?
+
+- **For a test**, give your coding agent access to the private GitHub project or a ZIP copy from the owner. You can use macOS, Linux or Windows with the Windows Subsystem for Linux (WSL).
+- **For customers to reach you**, your company agent needs a server that stays online and a connection to your website. Your coding agent can help you choose a server and explain the cost.
+- **For questions in everyday language**, you can run an AI model on your server or pay to use DeepSeek. Requests that already include the right fields can work without a model.
+
+## What can my company agent do?
+
+- Answer questions using details you approve, like opening hours and locations.
+- Check a stock list you choose to share. You decide how long the information stays valid.
+- Collect requests for quotes, rentals or appointments. Your team decides whether to accept.
+
+**A request does not reserve anything.** Booking a slot, taking a payment or reading private customer records requires a [connection to the right business system](docs/connections.md).
 
 ## Change something later
 
-Ask in your usual business project. With your approval, the assistant can leave a short note there so a new conversation finds the same agent.
+Ask your coding agent in your usual business project.
 
 - “We close at 7 pm on weekdays now. Keep Saturday as it is.”
-- “Let customers request equipment by item, dates and quantity. Staff will confirm.”
-- “Show me where I can sign in to the dashboard.”
+- “Let customers ask for a quote. Show me what my team will receive.”
+- “Where can I sign in to the dashboard?”
 
-Your coding assistant uses the existing installation. It shows the change, waits for approval and verifies the result.
+Your coding agent shows you the change, waits for approval and checks that it works. With your permission, it can leave a short note in the project for next time.
 
-## What runs today
+## Technical guides
 
-- Approved answers, public lookups, time-limited data exports and requests for staff.
-- Website discovery, A2A over HTTPS, WebMCP in compatible browsers, optional signed Poppy sessions and local MCP.
-- An optional local model or paid DeepSeek to understand a question and extract details. Direct tool calls work without a model.
-
-An appointment request waits for staff. Calendar transactions, payments and access to private customer records require a specific integration. Discovery depends on the customer's assistant.
-
-## For operators and contributors
-
-[Setup](SETUP.md) · [Everyday changes and updates](docs/maintenance.md) · [Technical reference](docs/README.md)
+[Setup](SETUP.md) · [Changes and updates](docs/maintenance.md) · [How agents connect](docs/protocols.md) · [All guides](docs/README.md)
 
 The project license is still undecided. See [third-party notices](docs/README.md#notices).

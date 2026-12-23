@@ -38,7 +38,7 @@ A plain `sync` requires approval for each change. For an approved producer that 
 ./company -w studio-example sync stock /var/lib/studio-export/stock.csv --max-age 15
 ```
 
-4. Connect the returned `refresh_command` to the owner's approved export job. Run it **after** a successful export. The agent does not poll the business system. No new job is installed by `sync`.
+4. Connect the returned `refresh_command` to the owner's approved export job. Run it **after** a successful export. Your company agent does not poll the business system. No new job is installed by `sync`.
 
 ```sh
 ./company -w studio-example refresh stock /var/lib/studio-export/stock.csv

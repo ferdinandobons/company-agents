@@ -89,7 +89,7 @@ function Reply({
             label="Reply"
             value={reply}
             set={(reply) => change({ reply })}
-            placeholder="Write your reply to the customer’s agent."
+            placeholder="Write your reply to the customer’s AI agent."
             area
             max={1600}
           />

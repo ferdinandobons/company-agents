@@ -2331,6 +2331,7 @@ dd {
 .composer h2 {
   font-size: 22px;
   letter-spacing: -0.037em;
+  text-wrap: balance;
 }
 .composer p {
   font-size: 14px;

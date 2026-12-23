@@ -88,7 +88,7 @@ function BusinessFields({
         </summary>
         <div className="stack">
           <Field
-            label="Agent host"
+            label="Company agent host"
             disabled={locked}
             mono
             max={253}
@@ -169,7 +169,7 @@ export function NewBusiness({
         <div className="modal-body stack">
           <details className="advanced">
             <summary>
-              Set up with a coding assistant <ChevronDown size={16} />
+              Set up with a coding agent <ChevronDown size={16} />
             </summary>
             <div className="stack">
               <p>Paste into Codex or Claude Code with this project open. You can finish setup in chat.</p>

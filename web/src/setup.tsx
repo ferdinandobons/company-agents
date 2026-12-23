@@ -48,7 +48,7 @@ type Job = Brief & {
 };
 const labels = {
   question: "Needs your input",
-  waiting: "Waiting for assistant",
+  waiting: "Waiting for coding agent",
   review: "Ready for review",
   approved: "Approved",
   dismissed: "Dismissed",
@@ -56,10 +56,10 @@ const labels = {
 function Handoff({ job }: { job: Job }) {
   return (
     <div className="stack handoff">
-      <h3>Continue with your assistant</h3>
+      <h3>Continue with your coding agent</h3>
       <p>
-        Paste these instructions into your project conversation. Your assistant will bring back a tested
-        change for you to review.
+        Paste these instructions into the project chat. Your coding agent will test the change and show you
+        the result.
       </p>
       <Snippet primary code={job.prompt} label="Copy instructions" />
     </div>
@@ -162,7 +162,7 @@ function RequestModal({
           : changed.status === "review"
             ? "Tests passed. Review the updated proposal."
             : changed.status === "waiting"
-              ? "Saved. Resume your assistant to continue."
+              ? "Saved. Continue with your coding agent."
               : "Request dismissed",
       );
       if (changed.status === "approved" && job.proposal)
@@ -231,7 +231,7 @@ function RequestModal({
         <div className="modal-body stack">
           <details className="json request-text" open={waiting}>
             <summary>
-              {job.origin === "assistant" ? "Assistant draft" : "Original request"}
+              {job.origin === "assistant" ? "Coding agent draft" : "Original request"}
               <ChevronDown size={15} />
             </summary>
             <p>{job.text}</p>
@@ -243,7 +243,7 @@ function RequestModal({
           </details>
           {job.dialogue.map((line, i) => (
             <div className={"decision-line " + line.role} key={i}>
-              <strong>{line.role === "assistant" ? "Your assistant" : "Your answer"}</strong>
+              <strong>{line.role === "assistant" ? "Your coding agent" : "Your answer"}</strong>
               <p>{line.text}</p>
             </div>
           ))}
@@ -270,8 +270,8 @@ function RequestModal({
                 label="Your answer"
                 value={feedback}
                 set={setFeedback}
-                placeholder="Describe the decision for your assistant."
-                hint="Your assistant can read this. Omit secrets and customer data."
+                placeholder="Explain your decision to your coding agent."
+                hint="Your coding agent can read this. Omit secrets and customer data."
               />
               <Alert error={error} />
             </>
@@ -479,7 +479,7 @@ export function Setup({ actions: a, text, setText }: SetupProps) {
     <div className="setup">
       <div className="page-head">
         <div>
-          <h1>Agent setup</h1>
+          <h1>Company agent setup</h1>
           <small>
             {a.details.config.capabilities.filter((c) => c.enabled).length} enabled locally · External access
             unverified
@@ -523,9 +523,9 @@ export function Setup({ actions: a, text, setText }: SetupProps) {
       >
         <div className="custom-task">
           <h2>
-            <label htmlFor="brief">What should your agent do?</label>
+            <label htmlFor="brief">What should your company agent do?</label>
           </h2>
-          <p>Describe a change for your coding assistant. Review the result before enabling it.</p>
+          <p>Describe a change for your coding agent. Review the result before enabling it.</p>
           <div className="prompt-box" ref={promptBox}>
             <textarea
               maxLength={1600}

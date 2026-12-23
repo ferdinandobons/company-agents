@@ -13,7 +13,7 @@ Run `./company templates` to see the fields. Start with about the business, cont
 
 ## A custom request
 
-Use `./company -w studio-example setup -` and supply this object on standard input. A coding assistant can write the JSON for you. Check the example in the returned proposal, then [review the exact version](../SETUP.md#5-review-and-activation).
+Use `./company -w studio-example setup -` and supply this object on standard input. A coding agent can write the JSON for you. Check the example in the returned proposal, then [review the exact version](../SETUP.md#5-review-and-activation).
 
 ```json
 {
@@ -61,7 +61,7 @@ Use `--format csv` for CSV on stdin. The default for stdin is JSON. For CSV and 
 
 ## Handle staff requests
 
-- `./company -w studio-example inbox` lists status and channel without messages. Filter by service and status with `inbox --tool leave_message --pending`. Use `inbox --details` privately on the host for fields, receipts and replies. Keep customer data out of your coding assistant.
+- `./company -w studio-example inbox` lists status and channel without messages. Filter by service and status with `inbox --tool leave_message --pending`. Use `inbox --details` privately on the host for fields, receipts and replies. Keep customer data out of your coding agent.
 - `./company -w studio-example reply` reads one JSON object from standard input with `reference`, `outcome` (`answered` or `declined`) and `reply`. A staff decision is final. Only send the information that the receipt holder should see.
 - `pause leave_message` stops new messages but keeps receipts readable. `resume leave_message` accepts them again. `disable leave_message` also closes access to receipts. Re-enable the tool before replying to an outstanding request.
 - To remove an answered request, open Inbox, select it and use the removal action. On the host, pipe an object containing the receipt in `reference` and `"confirm":true` to `./company -w studio-example erase`. This permanently deletes the completed request and its reply. Backups have their own retention. The inbox holds up to 1,000 requests per workspace.

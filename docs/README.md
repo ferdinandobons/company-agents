@@ -1,6 +1,6 @@
 # Technical reference
 
-Start with the [request for your coding assistant](../README.md#set-up-your-business). These guides cover individual decisions and troubleshooting.
+Start with the [request for your coding agent](../README.md#set-up-your-business). These guides cover individual decisions and troubleshooting.
 
 | Task | Guide |
 | --- | --- |

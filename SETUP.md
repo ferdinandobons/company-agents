@@ -1,13 +1,13 @@
 # Set up your business in one conversation
 
-Copy the [setup request](PROMPT.txt) into a coding assistant with terminal access. Add your business website or project location if you have it. The assistant does the technical work, explains the eight phases in your language and asks for decisions it cannot make for you. You can leave the dashboard closed.
+Copy the [setup request](PROMPT.txt) into a coding agent with terminal access. Add your business website or project location if you have it. Your coding agent does the technical work. It explains each of the eight steps in your language and asks you to make the decisions. You can leave the dashboard closed.
 
-**Keep passwords and keys out of chat.** Enter them yourself in your password manager, the private setup page or the server's own terminal. An assistant should only need to see whether setup succeeded. If a secret has appeared in chat or logs, replace it at the provider before using the installation.
+**Keep passwords and keys out of chat.** Enter them yourself in your password manager, the private setup page or the server's own terminal. Your coding agent only needs to know whether setup worked. If a secret has appeared in chat or logs, replace it at the provider before using the installation.
 
 | Phase | What you decide | What you should see |
 | --- | --- | --- |
 | 1. Business and goals | Which customer questions matter | A short, relevant list with sources |
-| 2. Server and installation | Where the agent should run | A passing example on the intended host |
+| 2. Server and installation | Where your company agent should run | A passing example on the intended host |
 | 3. Business connections | Which data and actions are allowed | Tested examples and limits for each connection |
 | 4. Model and cost | Direct tools, local AI or paid AI | A data and cost summary |
 | 5. Review and activation | The exact services to enable | A versioned proposal and local test results |
@@ -15,7 +15,7 @@ Copy the [setup request](PROMPT.txt) into a coding assistant with terminal acces
 | 7. Publish on the internet | Which tools, domains and costs to authorize | A running service on the chosen host |
 | 8. Verify and hand over | Where to keep instructions for changes | Verified addresses, test results and any gaps |
 
-The steps below are for your assistant. It should announce each phase, explain its recommendation in plain language and work through the commands itself. For later requests, go straight to [everyday changes](docs/maintenance.md).
+The steps below are for your coding agent. It should announce each phase, explain its recommendation in plain language and work through the commands itself. For later requests, go straight to [everyday changes](docs/maintenance.md).
 
 ## 1. Business and goals
 
@@ -25,7 +25,7 @@ The steps below are for your assistant. It should announce each phase, explain i
 2. While the repository is private, access requires a permitted account or the source archive. If access fails, guide the owner through private sign-in or ask for the archive. Never request a token or send an authenticated URL in chat. Continue the business discussion while access is pending.
 3. Read [AGENTS.md](AGENTS.md). Use only relevant business memories, the approved project and available company context. Identify who the business serves and its most frequent requests. Confirm the exact domain including `www`. For missing context ask one short question covering the business, website and main customer requests. Let the owner confirm what may be shared.
 
-### What your assistant should suggest
+### What your coding agent should suggest
 
 > Phase 1/8 — Business and goals. Your project describes an equipment rental studio. I found a public stock export and a pickup address. I suggest starting with pickup hours and availability. Your team can also review rental requests. Are the hours current, and should requests go to staff?
 
@@ -69,7 +69,7 @@ Prepare a single proposal as described in phase 5. A feed needs an existing work
 | Local model | A compatible inference server is available on this host | Verify installed model, capacity and response time. The owner operates the hardware |
 | DeepSeek | The owner wants hosted language processing | The provider receives questions and tool descriptions. Calls can cost money. Set a limit and a provider budget |
 
-Select the least complex option that serves the business. The coding assistant used for setup is separate from the model answering customers. `./company -w ID model-status` reports the running process. Use [model setup](docs/protocols.md#optional-model-sessions) for an approved test once a tool is enabled. A long-running service uses [a separate cumulative allowance](docs/server.md).
+Select the least complex option that serves the business. Your coding agent helps with setup. Your company agent can use a separate AI model to understand customer questions. `./company -w ID model-status` reports the running process. Use [model setup](docs/protocols.md#optional-model-sessions) for an approved test once a tool is enabled. A long-running service uses [a separate cumulative allowance](docs/server.md).
 
 **Before key entry** explain storage, access and removal. Prefer the server's secret manager. The optional `model-key save` stores an unencrypted, owner-only file and warns before writing. Never type a key as an argument or in configuration JSON. If the owner defers model access, keep direct tools available.
 
@@ -82,7 +82,7 @@ printf '%s\n' '{"domain":"studio.example","name":"Example Studio","tasks":[{"tem
   ./company setup -
 ```
 
-For an existing business use `./company -w ID setup -` with the current `revision`. For a dashboard request include its `request` and `request_version`. Use `runtime_host` at creation if the agent runs on a separate approved subdomain.
+For an existing business use `./company -w ID setup -` with the current `revision`. For a dashboard request include its `request` and `request_version`. Use `runtime_host` at creation if your company agent runs on a separate approved subdomain.
 
 `needs_input` lists missing facts without saving. `review` includes the exact proposed services, previous settings and test results. `unchanged` means the tools already match. `empty` means the workspace has no proposed tasks. Use the actual workspace, `REQUEST` and version `N` returned. To resume, run `./company -w ID review REQUEST`.
 
@@ -101,7 +101,7 @@ Expect `approved`, `passed` and `enabled_locally`. Verification runs an MCP clie
 Run `./company -w ID admin plan`. If `owner_set` is true, keep the account. Otherwise offer the owner one of these paths.
 
 - On a computer with a browser, `./company -w ID admin setup` opens a one-use private page. The owner sets their email and password. The page closes its listener on completion.
-- On a headless server, have the owner run `./company -w ID admin create` in **their own private terminal** on the host. Entry stays outside the assistant session.
+- On a headless server, have the owner run `./company -w ID admin create` in **their own private terminal** on the host. Keep the password out of the conversation with your coding agent.
 - If the owner prefers the CLI, defer the dashboard. No account is needed to verify the customer tools locally.
 
 Check only `owner_set`. Explain [sign-in, mobile access, passkeys and recovery](docs/hosting.md). There is no default password or email reset service.
@@ -114,4 +114,4 @@ Review the exact tools, staff inbox, model exposure and domain with the owner. F
 
 Keep the approved service files privately and check them with `hosting --reuse DIR --check`. Check the addresses from another network, make one harmless read, confirm admin sign-in is protected if enabled and verify after restart. Never create a live booking for a test. Give the owner a short report of what works locally, what is connected, what is verified online, what costs money and what is pending. Include the verified addresses, a customer example, the person handling requests and the recovery path. Avoid sharing private links.
 
-Offer a [short project note](docs/maintenance.md#keep-the-instructions-with-the-business) for their coding assistant. On a later visit the owner can just say “We now close at 7 on weekdays.” Return to `./company` to resume. A running process or proposed address still needs a fresh external check.
+Offer a [short project note](docs/maintenance.md#keep-the-instructions-with-the-business) for their coding agent. On a later visit the owner can just say “We now close at 7 on weekdays.” Return to `./company` to resume. A running process or proposed address still needs a fresh external check.

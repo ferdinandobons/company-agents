@@ -136,7 +136,7 @@ function SignIn({
           <p>{setupBusiness}</p>
           <p>
             {created
-              ? "Save the password in your password manager. Close this tab and return to your assistant. Ask it to open the dashboard whenever you need it."
+              ? "Save the password in your password manager. Close this tab and return to your coding agent. Ask it to open the dashboard whenever you need it."
               : "Open the one-time link on this computer. Never share the link, password or passkey in chat."}
           </p>
         </div>
@@ -375,9 +375,9 @@ function CreateAdmin({ a, close }: { a: Actions; close: () => void }) {
               )}
               <details className="json">
                 <summary>
-                  Set up HTTPS with a coding assistant <ChevronDown size={16} />
+                  Set up HTTPS with a coding agent <ChevronDown size={16} />
                 </summary>
-                <p>Paste into your coding assistant with this project open.</p>
+                <p>Paste into your coding agent with this project open.</p>
                 <Snippet
                   label="Copy instructions"
                   code={
