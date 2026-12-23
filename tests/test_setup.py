@@ -32,7 +32,7 @@ class SetupTests(unittest.TestCase):
         return json.loads(result.stdout)
 
     def test_setup_prompt_works_before_installation_and_matches_the_readme(self):
-        run = subprocess.run([ROOT / 'company', 'prompt'], cwd=self.root, timeout=10,
+        run = subprocess.run([ROOT / 'companyagents', 'prompt'], cwd=self.root, timeout=10,
                              text=True, capture_output=True, check=True)
         prompt = run.stdout.strip()
         self.assertIn("```text\n" + prompt + "\n```", (ROOT / 'README.md').read_text())
@@ -40,8 +40,8 @@ class SetupTests(unittest.TestCase):
         self.assertGreaterEqual(prompt.count("\n\n"), 2)
         self.assertTrue(prompt.startswith("Install and configure Company Agents"))
         self.assertLess(prompt.index("https://github.com/ferdinandobons/company-agents"), prompt.index("AGENTS.md"))
-        self.assertEqual(prompt.count("./company"), 1)
-        self.assertIn("run ./company.", prompt)
+        self.assertEqual(prompt.count("./companyagents"), 1)
+        self.assertIn("run ./companyagents.", prompt)
         self.assertIn("privately", prompt)
         self.assertIn("business memories", prompt)
         self.assertIn("services and connections", prompt)

@@ -267,7 +267,7 @@ class CodingSession(unittest.TestCase):
             "COMPANY_AGENT_HOME": str(root),
             "LANG": "en_US.UTF-8",
         }
-        self.base = [str(HOME / "company"), "-w", "north"]
+        self.base = [str(HOME / "companyagents"), "-w", "north"]
 
     def tool(self, *args, body=None, code=0):
         result = subprocess.run(
@@ -294,11 +294,11 @@ class CodingSession(unittest.TestCase):
         self.tool("decide", prepared["request"], "approve", "--version", "1", code=2)
         self.assertEqual(self.tool("tools"), [])
         decision = ["decide", prepared["request"], "approve", "--version", str(review["version"])]
-        self.assertEqual(prepared["after_approval"], "./company -w north " + " ".join(decision))
+        self.assertEqual(prepared["after_approval"], "./companyagents -w north " + " ".join(decision))
         self.assertEqual(review["after_approval"], prepared["after_approval"])
         activated = self.tool(*decision)
         self.assertEqual(activated["status"], "approved")
-        self.assertEqual(activated["next"], "./company -w north verify")
+        self.assertEqual(activated["next"], "./companyagents -w north verify")
         self.assertEqual(activated["external_access"], "unverified")
         self.tool(*decision, code=2)
         self.assertEqual(self.tool("setup", "-", body=START)["status"], "unchanged")

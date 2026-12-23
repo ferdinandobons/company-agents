@@ -93,7 +93,11 @@ class Endpoint:
                     "id": t["name"],
                     "name": t["title"],
                     "description": t["description"],
-                    "tags": ["lookup" if t["readOnly"] else "request"],
+                    "tags": [
+                        "lookup"
+                        if t["readOnly"]
+                        else ("action" if t.get("connected") == "action" else "request")
+                    ],
                 }
                 for t in tools
             ],
@@ -107,7 +111,7 @@ class Endpoint:
                     "type": "poppy",
                     "access": "session",
                     "endpoint": self.origin + BASE,
-                    "description": "Use a signed Poppy session to ask a question or check a staff request. "
+                    "description": "Use a signed Poppy session for the services listed in the Agent Card. "
                     + self.notice,
                 }
             )
@@ -143,10 +147,14 @@ class Endpoint:
                 + "</li>"
             )
         write = (
-            "Requests go to staff. Show the customer the exact fields first. Only with approval, send a second message with a fresh messageId and the same contextId containing Confirm followed by the returned OK- code. A receipt means pending review. Use request_status with the reference to read the reply."
+            "Show the customer the exact fields and terms first. Only with approval, send a second message with a fresh messageId and the same contextId containing Confirm followed by the returned OK- code."
             if any(not t["readOnly"] for t in tools)
             else ""
         )
+        if any(t["name"] == "request_status" for t in tools):
+            write += " Staff requests are pending review. Use request_status with the private reference to read the reply."
+        if any(t["name"] == "operation_status" for t in tools):
+            write += " A connected action can change business records without staff review. Only confirmed means success. For verifying, check operation_status with the private reference. Do not resubmit."
         signed = '<a href="' + MANIFEST + '">Signed Poppy sessions</a>' if self.signed else ""
         name = html.escape(self.business.name)
         first = next((t for t in tools if t["readOnly"] and not t["inputSchema"]["required"]), tools[0])
@@ -324,6 +332,7 @@ def serve(
     revision: int | None,
     names: list[str],
     accept: bool,
+    actions: bool = False,
     questions: str,
     signed: bool,
     clients: list[str],
@@ -346,7 +355,7 @@ def serve(
         model = language.query(store)
         if bool(model["remote"]) != (questions == "deepseek"):
             raise Problem("Start a matching model session first.")
-    scope = Exposure.select(current, names, accept, questions)
+    scope = Exposure.select(current, names, accept, questions, actions)
     org = current.config.business
     with socket.create_server(("127.0.0.1", port)) as listener:
         actual = listener.getsockname()[1]
@@ -365,6 +374,7 @@ def serve(
                     "external_access": "unverified",
                     "questions": questions,
                     "signed_poppy": signed,
+                    "allow_actions": actions,
                 }
             ),
             flush=True,

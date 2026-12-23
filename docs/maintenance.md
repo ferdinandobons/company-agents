@@ -7,7 +7,7 @@ Ask your usual coding agent in the business project. You can say “We now close
 At handover, offer one short note in the file the owner already uses. It identifies the workspace and links here. Put it in the **business project**, separate from the Company Agents checkout. If the software and website live on different machines, the coding agent can generate the note on the server and apply only the approved text in the business project. No server credentials belong in the note.
 
 ```sh
-./company -w studio-example handoff --client codex --location production --project ../studio
+./companyagents -w studio-example handoff --client codex --location production --project ../studio
 ```
 
 Use `--client claude` for `CLAUDE.md` or `--client codex` for `AGENTS.md`. `--location` is an optional non-secret label that the owner recognizes. Leave out `--project` to get just a suggestion, including for other coding agents. If no business project exists, keep the note in a private location the owner chooses or use the instructions in the installed checkout.
@@ -26,16 +26,16 @@ Review the selected file, domain, workspace and proposed text. Explain that othe
 | “Where can I sign in?” | `admin plan` then `admin check` for hosted access | Give the verified sign-in page or open `admin open` locally. See [recovery](hosting.md#find-the-dashboard) |
 | “Why is it offline?” | Check the service account, data location, revision, processes, logs without bodies, DNS and HTTPS | Restore the reviewed services, then check discovery and a read. Never create an empty replacement workspace |
 
-Run workspace commands from the correct checkout with `./company -w ID`. Start with `./company`. Follow its next step and check the matching business. Confirm the exact domain and use the same service account and `COMPANY_AGENT_HOME` as the running installation. If the wrong business appears, stop and locate the correct host. Avoid opening the inbox for setup work.
+Run workspace commands from the correct checkout with `./companyagents -w ID`. Start with `./companyagents`. Follow its next step and check the matching business. Confirm the exact domain and use the same service account and `COMPANY_AGENT_HOME` as the running installation. If the wrong business appears, stop and locate the correct host. Avoid opening the inbox for setup work.
 
 ## Example change
 
 Here the fictional studio has one location and a standard opening hours answer. Read its current details. Use the actual revision instead of `2`.
 
 ```sh
-./company -w studio-example inspect opening_hours
+./companyagents -w studio-example inspect opening_hours
 printf '%s\n' '{"domain":"studio.example","revision":2,"tasks":[{"template":"opening_hours","answer":"Monday to Friday, 9 am to 7 pm London time. Closed on weekends."}]}' |
-  ./company -w studio-example setup -
+  ./companyagents -w studio-example setup -
 ```
 
 1. Show what changes and what stays the same. If an existing tool has custom fields or instructions, preserve them through a [custom task](operations.md). A temporary closure needs explicit dates in the answer and a plan to remove it. The software does not schedule future changes.
@@ -48,10 +48,12 @@ To undo a settings change, inspect `history`. After approval, `restore TARGET --
 
 ## Update the software
 
+The launcher is now `./companyagents`. When upgrading an earlier installation, regenerate service files, client launch commands and any scripts that used the old name. Keep the existing data directory. Rerun `handoff` with the original project and location to review a `refresh_launcher` change. It updates only a matching generated note after approval. If someone edited the note, review it with them.
+
 > Check for Company Agents updates. Explain changes that affect our installation, test on a private copy and show me the restart and recovery plan before applying anything.
 
 1. Record the current code revision, paths, active services and configuration revision. Check the trusted [repository](https://github.com/ferdinandobons/company-agents), installed documentation and any local changes. Preserve local adapters. Get the update from the public repository or a verified source archive. No GitHub login is needed to download it. Do not overwrite a modified checkout.
-2. Review the change and any database migration. Prepare the selected revision in a new directory. Run `./company` with a separate empty test data directory. Expect `first_setup` and a passing example before pointing the new code at business data. Keep test secrets and public traffic disconnected.
+2. Review the change and any database migration. Prepare the selected revision in a new directory. Run `./companyagents` with a separate empty test data directory. Expect `first_setup` and a passing example before pointing the new code at business data. Keep test secrets and public traffic disconnected.
 3. With authorization, stop writers, back up the complete private data directory, record the remaining model allowance and verify a restore on a separate private copy. Allow only the new code to open that copy. Check `status`, `verify`, connection behavior and admin access. A configuration export omits the inbox and admin account.
 4. Agree on downtime. Back up the final state before switching. Update the reviewed units and paths, start services, check sign-in and public behavior and confirm no new data is stranded. If migration prevents a downgrade, restore the matching code and database together and reconcile any intervening requests and model usage before reopening. Never run two live copies.
 

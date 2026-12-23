@@ -28,7 +28,7 @@ def note(store: Store, location: str | None) -> str:
     return (
         f"<!-- company-agent:{store.key} -->\n"
         f"### Company Agents for {domain}\n\n"
-        f"For hours, contacts or services, check the existing installation{place} with `./company -w {store.key}`. "
+        f"For hours, contacts or services, check the existing installation{place} with `./companyagents -w {store.key}`. "
         "Confirm the domain, prepare a tested change with `setup -`, get approval and verify locally and online. "
         "Use `admin plan` for sign-in. Keep secrets private. "
         f"For connections or upgrades follow `docs/maintenance.md` or the [repository guide]({GUIDE}).\n"
@@ -72,7 +72,7 @@ def handoff(
     project: Path | None = None,
     approval: str | None = None,
 ) -> Json:
-    """Append once, only when the exact note, operator-selected file and existing bytes were reviewed."""
+    """Create or refresh one generated note only after review of the exact change."""
     body = note(store, location)
     name = FILES.get(client)
     result: Json = {
@@ -109,26 +109,35 @@ def handoff(
     before, mode = current(path)
     line = "\r\n" if b"\r\n" in before else "\n"
     block = body.replace("\n", line).encode()
-    existing = before.decode()
-    # Keep approved notes from the previous repository name intact.
+    # Match only an untouched generated note for this location, domain and workspace.
     legacy = block.replace(b"### Company Agents for ", b"### Company Agent for ", 1).replace(
         GUIDE.encode(), GUIDE.replace("/company-agents/", "/company-agent/").encode()
     )
-    if block in before or legacy in before:
-        return {**result, "status": "already_present"}
-    if body.splitlines()[0] in existing or body.splitlines()[-1] in existing:
-        raise Problem(
-            "This workspace already has different instructions. Review the existing section with the owner.",
-            409,
-        )
-    separator = b"" if not before else line.encode() * (1 if before.endswith(b"\n") else 2)
-    after = before + separator + block + line.encode()
+    markers = tuple(before.count(m.encode()) for m in (body.splitlines()[0], body.splitlines()[-1]))
+    if markers == (0, 0):
+        separator = b"" if not before else line.encode() * (1 if before.endswith(b"\n") else 2)
+        after = before + separator + block + line.encode()
+        change = "create" if mode is None else "append"
+    else:
+        if markers == (1, 1) and (block in before or legacy in before):
+            return {**result, "status": "already_present"}
+        previous = [
+            section.replace(b"./companyagents -w ", b"./company -w ", 1) for section in (block, legacy)
+        ]
+        match = next((part for part in previous if part in before), None)
+        if markers != (1, 1) or not match:
+            raise Problem(
+                "This workspace already has different instructions. Review the existing section with the owner.",
+                409,
+            )
+        after = before.replace(match, block, 1)
+        change = "refresh_launcher"
     if len(after) > MAX_FILE:
         raise Problem("Review the project instructions manually.")
     review = hashlib.sha256(
         b"\0".join([os.fsencode(path), str(mode).encode(), before, after])
     ).hexdigest()
-    result.update(status="preview", review_id=review, change="create" if mode is None else "append")
+    result.update(status="preview", review_id=review, change=change)
     if approval is None:
         return result
     if approval != review:

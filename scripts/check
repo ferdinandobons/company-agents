@@ -51,10 +51,10 @@ def main() -> None:
             if output and result.stdout != (cwd / output).read_bytes():
                 raise SystemExit(f"Unexpected result for {output}. Review the differences.")
 
-        run("./company", "install")
+        run("./companyagents", "install")
         run(PYTHON, "-B", "-m", "unittest", "discover", "-s", "tests", "-v")
         run(PYTHON, "-B", "-m", "unittest", "discover", "-s", "runtime_tests", "-v")
-        run("./company", "try")
+        run("./companyagents", "try")
         checks = ROOT / "checks"
         for name in ("case", "offer"):
             run(

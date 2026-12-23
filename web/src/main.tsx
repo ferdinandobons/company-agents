@@ -375,7 +375,7 @@ function App() {
               <p>Sign in again or contact the person who runs this dashboard.</p>
             ) : (
               <p>
-                Run <code>./company serve</code> from the project folder.
+                Run <code>./companyagents serve</code> from the project folder.
               </p>
             )}
           </>

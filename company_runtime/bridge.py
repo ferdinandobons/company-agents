@@ -10,8 +10,8 @@ from mcp import stdio_server, types
 from mcp.server.context import ServerRequestContext
 from mcp.server.lowlevel import Server
 
-from . import language
-from .models import Json, Problem
+from . import connectors, language
+from .models import Connected, Json, Problem
 from .runtime import tools
 from .store import Store
 
@@ -32,10 +32,11 @@ def server(store: Store, *, with_model: bool = False) -> Server[Any]:
                     read_only_hint=item["readOnly"],
                     destructive_hint=False,
                     idempotent_hint=bool(item.get("idempotent", True)),
-                    open_world_hint=bool(item.get("external")),
+                    open_world_hint=bool(item.get("external") or item.get("connected")),
                 ),
             )
             for item in rows
+            if item.get("connected") != "action"
         ]
         if with_model and language.connected(store):
             available.append(
@@ -64,7 +65,24 @@ def server(store: Store, *, with_model: bool = False) -> Server[Any]:
                 question = language.Question.model_validate(params.arguments or {})
                 result: Json = await asyncio.to_thread(language.query, store, question)
             else:
-                result = await asyncio.to_thread(store.invoke, params.name, params.arguments or {})
+                snapshot = await asyncio.to_thread(store.read)
+                cap = next(
+                    (c for c in snapshot.config.capabilities if c.id == params.name and c.enabled), None
+                )
+                if isinstance(cap, Connected):
+                    if cap.mode != "read":
+                        return failure(
+                            "Use a customer conversation to review and confirm business actions."
+                        )
+                    result = await asyncio.to_thread(
+                        connectors.preview, store, cap, params.arguments or {}
+                    )
+                    if (await asyncio.to_thread(store.read)).revision != snapshot.revision:
+                        return failure("Settings changed. Refresh the list of tools.")
+                else:
+                    result = await asyncio.to_thread(
+                        store.invoke, params.name, params.arguments or {}, revision=snapshot.revision
+                    )
         except Problem as error:
             return failure(str(error))
         except (ValueError, sqlite3.Error, OSError, RecursionError):

@@ -54,7 +54,7 @@ def unit(
     if credential:
         lines.append("LoadCredentialEncrypted=deepseek:" + credential)
     lines += [
-        "ExecStart=" + " ".join(quoted(word) for word in [str(HOME / "company"), *command]),
+        "ExecStart=" + " ".join(quoted(word) for word in [str(HOME / "companyagents"), *command]),
         "Restart=on-failure",
         "RestartSec=10s",
         "TimeoutStopSec=45s",
@@ -85,7 +85,20 @@ def generate(store: Store, plan: Json, flags: Namespace) -> Json:
         raise Problem("List each approved public tool with --expose before creating a service.")
     if args.include_admin and not plan["admin_owner_set"]:
         raise Problem("Set up the admin privately on the host first, or omit --include-admin.")
-    if store.read().revision != plan["revision"]:
+    from . import connectors
+    from .models import Connected
+
+    snapshot = store.read()
+    for cap in snapshot.config.capabilities:
+        if (
+            isinstance(cap, Connected)
+            and cap.id in args.expose
+            and connectors.endpoint(store, cap.connector).parent != store.folder
+        ):
+            raise Problem(
+                "Use a shorter private COMPANY_AGENT_HOME on the server so the adapter socket fits inside it."
+            )
+    if snapshot.revision != plan["revision"]:
         raise Problem("Review the current revision first.")
     title = "company-" + store.key
     files: dict[str, str] = {}

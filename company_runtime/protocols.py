@@ -35,6 +35,7 @@ def actor(scope: Exposure, channel: str, subject: str = "") -> str:
         sorted(scope.allowed),
         scope.accept,
         scope.questions,
+        *("actions",) if scope.actions else (),
     )
 
 

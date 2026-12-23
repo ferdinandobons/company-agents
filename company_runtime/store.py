@@ -176,9 +176,9 @@ class Store:
             db.execute("PRAGMA temp_store = MEMORY")
             with db:
                 version = db.execute("PRAGMA user_version").fetchone()[0]
-                if version > 5:
+                if version > 6:
                     raise Problem("Use a compatible newer console to open this workspace.")
-                db.execute("BEGIN IMMEDIATE" if write or version < 5 else "BEGIN")
+                db.execute("BEGIN IMMEDIATE" if write or version < 6 else "BEGIN")
                 if db.execute("PRAGMA user_version").fetchone()[0] < 2:
                     for command in EXTENSIONS.split(";"):
                         if command.strip():
@@ -211,6 +211,13 @@ class Store:
                         "max_age INTEGER NOT NULL, modified_ns INTEGER NOT NULL, valid_until TEXT NOT NULL)"
                     )
                     db.execute("PRAGMA user_version=5")
+                if db.execute("PRAGMA user_version").fetchone()[0] < 6:
+                    db.execute(
+                        "CREATE TABLE operations (reference TEXT PRIMARY KEY, operation_id TEXT UNIQUE NOT NULL, "
+                        "tool TEXT NOT NULL, connector TEXT NOT NULL, build TEXT NOT NULL, "
+                        "offer TEXT NOT NULL, terms TEXT NOT NULL, created INTEGER NOT NULL, outcome TEXT)"
+                    )
+                    db.execute("PRAGMA user_version=6")
                 yield db
 
     def create(self, config: Config) -> Snapshot:

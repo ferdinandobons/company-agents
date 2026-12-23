@@ -1,5 +1,5 @@
 #!/bin/sh
-# Called by ./company when the host has neither uv nor a usable Python 3.13.
+# Called by ./companyagents when the host has neither uv nor a usable Python 3.13.
 # Fetch a pinned release asset and verify it before extracting a single binary.
 set -eu
 umask 077
@@ -21,11 +21,11 @@ case "$(uname -s):$(uname -m)" in
   Linux:x86_64)
     target=x86_64-unknown-linux-musl
     checksum=58ccf5f1792b8a5a88d01bc910ea131a8b3db4a319a17ad5fad75e0845a3e271 ;;
-  *) fail "Install uv or Python 3.13 for this platform, then run ./company." ;;
+  *) fail "Install uv or Python 3.13 for this platform, then run ./companyagents." ;;
 esac
 for tool in curl tar mktemp; do
     command -v "$tool" >/dev/null 2>&1 ||
-        fail "Install $tool or provide uv or Python 3.13, then run ./company."
+        fail "Install $tool or provide uv or Python 3.13, then run ./companyagents."
 done
 if command -v sha256sum >/dev/null 2>&1; then
     digest() { sha256sum "$1"; }

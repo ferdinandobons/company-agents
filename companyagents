@@ -15,13 +15,13 @@ if [ "$#" = 1 ]; then
             cat <<'HELP'
 Company Agents
 
-Give your coding agent the request from ./company prompt.
+Give your coding agent the request from ./companyagents prompt.
 For later changes, tell it what should change in this business.
 
-  ./company         Install if needed, find the business and show the next step
-  ./company -w ID   Continue with a specific business
+  ./companyagents         Install if needed, find the business and show the next step
+  ./companyagents -w ID   Continue with a specific business
 
-For technical details, use ./company --help-all or ./company COMMAND --help.
+For technical details, use ./companyagents --help-all or ./companyagents COMMAND --help.
 HELP
             exit 0;;
         --help-all) set -- --help;;
@@ -47,13 +47,13 @@ case "${1:-}" in
         elif command -v uv >/dev/null 2>&1; then
             exec uv --no-config run --no-project --python 3.13 -- "$here/company_agent.py" "$@"
         else
-            echo "Run ./company to prepare Python, then repeat this command." >&2
+            echo "Run ./companyagents to prepare Python, then repeat this command." >&2
             exit 1
         fi;;
 esac
 if [ ! -x "$python" ] || ! cmp -s "$lock" "$stamp"; then
     if [ "${COMPANY_AGENT_SERVICE_MODE:-}" = 1 ]; then
-        echo "Install the reviewed dependencies with ./company before starting this service." >&2
+        echo "Install the reviewed dependencies with ./companyagents before starting this service." >&2
         exit 1
     fi
     if [ -d "$here/.venv" ] && [ ! -f "$stamp" ] && [ ! -f "$here/.venv/.company-installing" ]; then

@@ -87,7 +87,9 @@ def choose_workspace(key: str | None, domain: str) -> Store:
     entries = workspaces()
     matches = [w["workspace"] for w in entries if w["domain"] == domain]
     if len(matches) > 1:
-        raise Problem("Several workspaces use this domain. Run ./company list and select one with -w.")
+        raise Problem(
+            "Several workspaces use this domain. Run ./companyagents list and select one with -w."
+        )
     if matches:
         return Store(matches[0])
     proposed = re.sub("[^a-z0-9-]", "-", domain)[:40].rstrip("-")
@@ -188,10 +190,14 @@ def cli(args: argparse.Namespace) -> Any:
         if len(entries) == 1:
             args.workspace = entries[0]["workspace"]
         if not entries:
-            raise Problem("Set up a business first. Run ./company templates and use ./company setup -.")
+            raise Problem(
+                "Set up a business first. Run ./companyagents templates and use ./companyagents setup -."
+            )
     if not args.workspace:
         raise Problem(
-            "Choose a workspace. Use ./company list, then ./company -w ID " + args.command + "."
+            "Choose a workspace. Use ./companyagents list, then ./companyagents -w ID "
+            + args.command
+            + "."
         )
     store = Store(args.workspace)
     if args.command == "handoff":
@@ -230,6 +236,7 @@ def cli(args: argparse.Namespace) -> Any:
             revision=args.revision,
             names=args.expose,
             accept=args.accept_requests,
+            actions=args.allow_actions,
             questions=args.questions,
             signed=args.poppy,
             clients=args.poppy_client,
@@ -263,7 +270,7 @@ def cli(args: argparse.Namespace) -> Any:
         decision = preparation.Review(action=args.action, version=args.version, feedback=feedback)
         result = preparation.review(store, args.id, decision)
         if result["status"] == "approved":
-            result.update(next=f"./company -w {store.key} verify", external_access="unverified")
+            result.update(next=f"./companyagents -w {store.key} verify", external_access="unverified")
         return result
     if args.command == "model-key":
         from . import language, model_access
@@ -325,7 +332,7 @@ def cli(args: argparse.Namespace) -> Any:
                 "workspace": store.key,
                 "owner_set": True,
                 "created": not already_set,
-                "open": f"./company -w {store.key} admin open",
+                "open": f"./companyagents -w {store.key} admin open",
             }
         if args.operation == "open":
             serve_admin(
@@ -345,6 +352,35 @@ def cli(args: argparse.Namespace) -> Any:
                 key=args.key,
             )
         return None
+    if args.command == "connector":
+        from . import connectors
+
+        name = args.connector
+        if args.op == "init":
+            return connectors.initialize(store, name, args.directory)
+        if args.op == "address":
+            return {"socket": str(connectors.address(store, name, create=True))}
+        if args.op == "inspect":
+            return connectors.setup(store, connectors.Inspect(connector=name))
+        if args.op == "probe":
+            return connectors.setup(
+                store,
+                connectors.Probe(
+                    connector=name,
+                    operation=args.operation,
+                    inputs=input_file(args.inputs) if args.inputs else None,
+                ),
+            )
+        return connectors.setup(
+            store,
+            connectors.Propose(
+                connector=name,
+                operations=args.operations,
+                build=args.build,
+                revision=args.revision,
+                preview=args.preview,
+            ),
+        )
     if args.command == "setup-mcp":
         from . import assistant
 
@@ -362,7 +398,7 @@ def cli(args: argparse.Namespace) -> Any:
         result = store.sync(
             args.feed, export, approval=args.approve, export=origin, max_age=args.max_age, refresh=update
         )
-        command = ["./company", "-w", store.key, "sync", args.feed, str(args.file)]
+        command = ["./companyagents", "-w", store.key, "sync", args.feed, str(args.file)]
         if args.format:
             command.extend(["--format", args.format])
         if args.name:
@@ -461,11 +497,11 @@ def parser() -> argparse.ArgumentParser:
 
     tool = argparse.ArgumentParser(
         description=__doc__,
-        prog="company",
-        epilog="Start or resume with ./company. Additional offline operations are prompt, plan, init and doctor.",
+        prog="companyagents",
+        epilog="Start or resume with ./companyagents. Additional offline operations are prompt, plan, init and doctor.",
     )
     tool.add_argument(
-        "-w", "--workspace", help="Local workspace ID. Run ./company list to see your workspaces."
+        "-w", "--workspace", help="Local workspace ID. Run ./companyagents list to see your workspaces."
     )
     commands = tool.add_subparsers(dest="command", metavar="COMMAND")
     phases = commands.add_parser(
@@ -571,6 +607,11 @@ def parser() -> argparse.ArgumentParser:
             help="Allow confirmed requests to reach the staff inbox",
         )
         gateway.add_argument(
+            "--allow-actions",
+            action="store_true",
+            help="Allow only explicitly named connected actions after a separate customer confirmation",
+        )
+        gateway.add_argument(
             "--questions",
             choices=("off", "local", "deepseek"),
             default="off",
@@ -658,6 +699,33 @@ def parser() -> argparse.ArgumentParser:
         "erase", help="Remove one completed request. Pipe its reference and confirm true as JSON."
     )
     commands.add_parser("feed-schema", help="Show the strict format of a public data export")
+    adapter = commands.add_parser(
+        "connector", help="Review named operations on a private business adapter"
+    )
+    steps = adapter.add_subparsers(dest="op", required=True)
+    for op, description in (
+        ("init", "Create a separate adapter project with a small SDK and instructions"),
+        ("address", "Print the private socket path for this workspace and adapter"),
+        ("inspect", "List the adapter's public operation definitions and build"),
+        ("probe", "Try a read or a quote with sample inputs. Never commit"),
+        ("propose", "Prepare a review of selected operations. Never activate"),
+    ):
+        step = steps.add_parser(op, help=description)
+        step.add_argument("connector", metavar="NAME")
+        if op == "init":
+            step.add_argument("directory", type=Path)
+        if op == "probe":
+            step.add_argument("operation")
+            step.add_argument(
+                "--inputs",
+                type=Path,
+                help="Fictional JSON inputs from a file or - for stdin. Defaults to the adapter example",
+            )
+        if op == "propose":
+            step.add_argument("operations", nargs="+")
+            step.add_argument("--build", required=True, help="Exact build shown by connector inspect")
+            step.add_argument("--revision", type=int, required=True)
+            step.add_argument("--preview", action="store_true")
     commands.add_parser("setup-mcp", help="Offer proposal tools to a trusted coding agent over stdio")
     commands.add_parser("briefs", help="Show setup requests for the operator")
     commands.add_parser("brief", help="Read a request with its workspace context").add_argument("id")

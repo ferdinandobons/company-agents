@@ -84,14 +84,19 @@ export function Capabilities({ actions, selection, select, add, setAdd, initialD
     setAction({
       title: (enabled ? "Enable " : "Disable ") + cap.name + "?",
       message: enabled
-        ? "Connected apps on this computer can use this tool."
+        ? cap.kind === "connected" && cap.mode === "action"
+          ? "The tool can change business records after customer confirmation. Publishing it also requires a separate server setting."
+          : "Connected apps on this computer can use this tool."
         : cap.kind === "intake"
           ? "New requests stop. Staff keep the history, but customers cannot read replies until you enable this capability again."
           : "Stops new calls.",
       button: enabled ? "Enable locally" : "Disable",
       act: async () => {
         await actions.save(
-          { ...config, capabilities: items.map((c) => (c.id === cap.id ? { ...c, enabled } : c)) },
+          {
+            ...config,
+            capabilities: items.map((c) => (c.id === cap.id ? { ...c, enabled } : c)),
+          },
           cap.name + (enabled ? " enabled" : " disabled"),
         );
         reset();
@@ -193,15 +198,17 @@ export function Capabilities({ actions, selection, select, add, setAdd, initialD
                     </button>
                     {open === item.id && (
                       <div className={"popup " + (index > 3 ? "up" : "")}>
-                        <button
-                          onClick={() => {
-                            setOpen(undefined);
-                            setEdit(item);
-                          }}
-                        >
-                          <Pencil size={15} />
-                          Edit capability
-                        </button>
+                        {item.kind !== "connected" && (
+                          <button
+                            onClick={() => {
+                              setOpen(undefined);
+                              setEdit(item);
+                            }}
+                          >
+                            <Pencil size={15} />
+                            Edit capability
+                          </button>
+                        )}
                         {item.kind === "intake" && item.enabled && (
                           <button
                             onClick={() => {
@@ -232,7 +239,8 @@ export function Capabilities({ actions, selection, select, add, setAdd, initialD
                           onClick={() => {
                             if (!item.enabled && !actions.details.tested.includes(item.id)) {
                               setOpen(undefined);
-                              setEdit(item);
+                              if (item.kind === "connected") select(item.id);
+                              else setEdit(item);
                               return;
                             }
                             toggle(item);

@@ -256,7 +256,7 @@ def run(args):
         return {
             **report(draft, preview), "action": "checked", "directory": str(folder),
             "verification": "inventory_only" if legacy else "draft_preview_and_exports",
-            "next_command": shlex.join(["./company", "setup", "--draft", str(folder),
+            "next_command": shlex.join(["./companyagents", "setup", "--draft", str(folder),
                                         *[x for p in args.source for x in ("--source", str(p))]]),
         }
 

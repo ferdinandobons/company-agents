@@ -1,5 +1,10 @@
 import type { Starter } from "./starters";
-export type Workspace = { workspace: string; name: string; domain: string; runtime_host: string };
+export type Workspace = {
+  workspace: string;
+  name: string;
+  domain: string;
+  runtime_host: string;
+};
 export type Business = Omit<Workspace, "workspace">;
 export type Directory = {
   workspaces: Workspace[];
@@ -13,7 +18,12 @@ export type Source = {
   kind: "mcp" | "views" | "openapi";
   items: { id: string; method?: string; columns?: string[] }[];
 };
-type Common = { id: string; name: string; description: string; enabled: boolean };
+type Common = {
+  id: string;
+  name: string;
+  description: string;
+  enabled: boolean;
+};
 export type Pair = { key: string; value: string };
 export type Question = { key: string; label: string; example: string };
 export type Capability = Common &
@@ -21,6 +31,14 @@ export type Capability = Common &
     | { kind: "answer"; answer: string }
     | { kind: "lookup"; label: string; records: Pair[] }
     | { kind: "intake"; fields: Question[]; paused?: boolean }
+    | {
+        kind: "connected";
+        connector: string;
+        mode: "read" | "action";
+        build: string;
+        fields: (Question & { format: string; choices: string[] })[];
+        outputs: string[];
+      }
     | { kind: "feed"; feed: string; label: string; example_key: string }
   );
 export type Config = {
@@ -30,7 +48,12 @@ export type Config = {
   capabilities: Capability[];
   sources: Source[];
 };
-export type Version = { id: number; created: string; summary: string; channel: string };
+export type Version = {
+  id: number;
+  created: string;
+  summary: string;
+  channel: string;
+};
 export type Snapshot = { workspace: string; revision: number; config: Config };
 export type Tool = {
   name: string;
@@ -205,6 +228,7 @@ export const samples = (cap: Capability): Inputs => {
       return { key: cap.records[0]?.key ?? "" };
     case "feed":
       return { key: cap.example_key };
+    case "connected":
     case "intake":
       return Object.fromEntries(cap.fields.map((f) => [f.key, f.example]));
   }
@@ -212,6 +236,8 @@ export const samples = (cap: Capability): Inputs => {
 export const initial = (kind: Capability["kind"]): Capability => {
   const base = { name: "", id: "", enabled: false, description: "" };
   switch (kind) {
+    case "connected":
+      throw new Error("Ask your coding agent to prepare the connection.");
     case "answer":
       return { ...base, kind, answer: "" };
     case "feed":
@@ -242,7 +268,9 @@ export const when = (date: string) =>
   }).format(new Date(date));
 export function download(data: object, file: string) {
   const href = URL.createObjectURL(
-    new Blob([JSON.stringify(data, null, 2) + "\n"], { type: "application/json" }),
+    new Blob([JSON.stringify(data, null, 2) + "\n"], {
+      type: "application/json",
+    }),
   );
   const link = document.createElement("a");
   link.href = href;

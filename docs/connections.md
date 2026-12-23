@@ -12,11 +12,14 @@ Start with a customer question. Identify the authoritative system with the peopl
 | Public catalogue | A small lookup or a reviewed [CSV, JSON or SQLite export](operations.md#connect-a-public-list) | Connect the producer if updates are frequent |
 | Public stock by product code | An approved key set, a short freshness limit and a read-only export | Use the authoritative stock service for reservations. A stock answer cannot hold an item |
 | Quote, booking or rental request | Collect the minimum fields for a staff reply | Connect a private staff queue if the team already uses one |
-| Live booking, payment or account-specific data | Leave the transaction disabled until a dedicated integration exists | Require customer authorization, access controls, duplicate handling, cancellation and reconciliation in the authoritative system |
+| Live answer or low-risk action | [Connect only the approved operations](adapter.md) | The business system must enforce its own rules, permissions and duplicate protection |
+| Payments or personal account data | Keep them off the anonymous gateway | Require verified customer authorization and an appropriate private flow |
 
 For each selected service give the owner one recommendation and its main trade-off. Name the source owner, fields, access required, maximum delay, failure behavior, test, rollback and maintenance cost. Distinguish an installed adapter, an export, a staff handoff and a proposal. If only metadata exists, use [the inventory commands](operations.md#inventory-an-existing-system) to plan. Reading an API description cannot establish that the API works.
 
 ## Build the smallest connection
+
+One [private adapter](adapter.md) can provide several tools. For example, an owner could allow a stock check but keep price changes and supplier costs private. Enforce that boundary in the business system as well. If the owner excludes a service, do not inspect or test it with the adapter.
 
 **Existing API.** Prefer an existing, supported business operation. In the approved business project create a separate adapter with a fixed destination, request timeouts, an explicit field mapping and the least access needed. Reuse an existing service identity or have the owner create a scoped one privately. Use a test environment or a local test double first. Avoid recording request bodies, secrets and private identifiers. Return only the approved public fields.
 
@@ -35,15 +38,15 @@ A plain `sync` requires approval for each change. For an approved producer that 
 3. Preview, show the fields, affected tools, source ownership, expiry and scope of future changes. On approval use the returned `after_approval` command. It binds the review to this file path, format, content, policy, workspace and settings.
 
 ```sh
-./company -w studio-example sync stock /var/lib/studio-export/stock.csv --max-age 15
+./companyagents -w studio-example sync stock /var/lib/studio-export/stock.csv --max-age 15
 ```
 
 4. Connect the returned `refresh_command` to the owner's approved export job. Run it **after** a successful export. Your company agent does not poll the business system. No new job is installed by `sync`.
 
 ```sh
-./company -w studio-example refresh stock /var/lib/studio-export/stock.csv
-./company -w studio-example test product_availability
-./company -w studio-example status
+./companyagents -w studio-example refresh stock /var/lib/studio-export/stock.csv
+./companyagents -w studio-example test product_availability
+./companyagents -w studio-example status
 ```
 
 The refresh keeps the same public key set, file identity, label and format. The database stores a fingerprint of the source path and format. It never lets a customer select the source file. Each changed answer is applied in one transaction after testing affected examples. An unchanged, newer export can extend freshness without changing the data version. A different file, extra key, removed key or older timestamp needs attention. Preview a new `sync` to change policy. Include the same `--max-age` if recurring updates should continue.
@@ -55,7 +58,7 @@ When a refresh fails, the previous list remains usable only until its deadline. 
 The [small Python example](../examples/staff_queue.py) illustrates a one-way adapter for the standard single-field `leave_message` form. A private operator process pipes only pending messages to it. Run the example with **fictional data in a test workspace**. Never paste `--details` output into chat.
 
 ```sh
-./company -w studio-example inbox --tool leave_message --pending --details |
+./companyagents -w studio-example inbox --tool leave_message --pending --details |
   .venv/bin/python -I examples/staff_queue.py
 ```
 

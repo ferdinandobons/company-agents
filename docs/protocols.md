@@ -9,7 +9,7 @@ Use [A2A 1.0](https://a2a-protocol.org/latest/specification/) with the HTTP+JSON
 Run this after enabling opening hours in the example workspace.
 
 ```sh
-./company -w studio-example gateway --port 8124 --expose opening_hours
+./companyagents -w studio-example gateway --port 8124 --expose opening_hours
 ```
 
 In a second terminal, read the card and send a question. The URL in `supportedInterfaces` is the base URL. Append `/message:send` for a message.
@@ -32,15 +32,21 @@ Restart with `--expose leave_message --accept-requests` for an approved message 
 3. `pending` plus a private `reference` means the message reached the staff inbox. A lookup using `{"data":{"tool":"request_status","inputs":{"reference":"REPLACE_WITH_THE_PRIVATE_REFERENCE"}}}` returns the current status and any final reply. Use a new message ID for a fresh lookup. Anyone with this reference can read the reply through an authorized tool. Keep it private.
 4. If the connection drops, retry the same confirmation in the same context. Starting a new conversation and submitting a new offer may create another request. A paid model call interrupted before saving its result can consume another attempt.
 
-The gateway pins the workspace revision and selected tools. A conversation lasts up to one hour and 24 messages, with up to 512 unexpired conversations per business. Expired records are removed on later activity. The process limits incoming message or signed requests to 120 per minute. Configure additional traffic controls at your proxy. Anonymous A2A works only for public answers and low-risk staff requests. Do not rely on it for account access or authorization to transact.
+The gateway pins the workspace revision and selected tools. A conversation lasts up to one hour and 24 messages, with up to 512 unexpired conversations per business. Expired records are removed on later activity. The process limits incoming message or signed requests to 120 per minute. Configure additional traffic controls at your proxy. Anonymous A2A can serve public answers, staff requests and explicitly allowed low-risk actions. It cannot verify a customer's identity.
+
+### Confirm an action in a business system
+
+An operation marked `connected: action` needs a separately supervised [adapter](adapter.md). The business must explicitly publish the operation and opt in with `--allow-actions`. Read the fields and choices from `/agent/tools`. Send strings, including for positive whole quantities. To correct an offer, send the same tool and the changed fields in the same context. Show all returned fields and terms again. The old confirmation code becomes invalid once the new preview is accepted.
+
+Only a reply with `awaiting_confirmation` contains an offer. Check the returned terms and expiry. Send the exact second turn described above with the customer's approval. A `confirmed` reply includes the business record ID. A `declined` reply is a definitive refusal. With `verifying`, keep the private reference and use `operation_status` with that reference and a fresh message ID. Never submit a second action to check the first. Anyone with the reference and access to the published operation can look up the outcome. Keep references out of logs and public messages.
 
 ## Other channels
 
-- [WebMCP](https://developer.chrome.com/docs/ai/webmcp) — `/agent` registers tools from the customer catalog on supported browsers. A separate `confirm_staff_request` tool completes a preview on the same page. This route uses the browser. The WebMCP channel label comes from an HTTP header. It is an attribution hint, never a proof of client identity.
+- [WebMCP](https://developer.chrome.com/docs/ai/webmcp) — `/agent` registers tools from the customer catalog on supported browsers. Use `confirm_staff_request` for staff requests. Connected actions use `confirm_operation` and require interactive approval on the same page. This route uses the browser. The WebMCP channel label comes from an HTTP header. It is an attribution hint, never a proof of client identity.
 - [Poppy 1.0](https://personalagentprotocol.org/docs/1.0/spec) — add `--poppy` to serve signed sessions. Optionally repeat `--poppy-client https://assistant.example/client.json` to restrict issuers. Use the actual registered issuer URLs. The service verifies the delegation, session signature, destination and request binding. Each HTTP attempt needs a fresh proof. A request retry keeps the original body and ID. This is a signed client session with no customer account login.
 - Poppy supports starting a conversation, sending messages, reading events by cursor and closing a conversation. Use `?wait=1` on a POST to receive events in the response. The message's `author.type` must identify the writer. Use the same structured `data` or text as above. This subset has no account OAuth, human handoff, direct conversations or event stream. Client identity and key documents must be on the same public HTTPS host, reachable over IPv4. Enabling this feature allows those outbound requests.
-- **Local customer MCP** — `./company -w studio-example client` prints configuration for a trusted local app. `mcp` serves all enabled customer tools over standard input and output. A write tool accepts a fresh random `request_id` of 16 to 96 letters, digits, underscores or dashes. A trusted MCP client can submit directly. It must obtain approval before calling a write tool and reuse that ID only for the same request.
-- **Setup MCP** — `./company -w studio-example setup-mcp` provides a separate tool list for the operator's coding agent. It can prepare proposals and run examples. It has no customer inbox or activation command. A coding agent with shell access has the privileges of the operating system account running it.
+- **Local customer MCP** — `./companyagents -w studio-example client` prints configuration for a trusted local app. `mcp` serves enabled reads and staff requests over standard input and output. Use a customer conversation for connected actions. A write tool accepts a fresh random `request_id` of 16 to 96 letters, digits, underscores or dashes. A trusted MCP client can submit directly. It must obtain approval before calling a write tool and reuse that ID only for the same request.
+- **Setup MCP** — `./companyagents -w studio-example setup-mcp` provides a separate tool list for the operator's coding agent. It can prepare proposals and run examples. `inspect_connector`, `probe_connector` and `prepare_connector` use a local adapter. A probe sends fields to the system and can only read or quote. It has no customer inbox or activation command. A coding agent with shell access has the privileges of the operating system account running it.
 
 ## Optional model sessions
 
@@ -48,23 +54,25 @@ The instructions below start a temporary session. For an always-on server use [s
 
 A model can select a tool and extract fields that appear in a short question. The business returns the approved answer or creates a preview. The model cannot change settings, make a final staff decision or submit a preview. Use structured data for exact tool selection. Simple matching can answer familiar questions without a model.
 
+For connected services, include the listed product and location names and use dates such as `2027-05-09`. If a value is missing or unclear, the agent asks for details. Send a complete question in plain language or send the missing fields as structured data in the same conversation. A free-text correction starts a new draft so it cannot silently reuse old terms.
+
 For an installed local model, use a server on `127.0.0.1` with `GET /v1/models` and `POST /v1/chat/completions`. It must accept JSON object output and return the selected model ID, token counts and a completed response. Replace `NAME` with its installed model ID.
 
 ```sh
-./company -w studio-example model-session --provider local --model NAME --port 11434
+./companyagents -w studio-example model-session --provider local --model NAME --port 11434
 ```
 
 For the optional hosted provider, run this privately on the host. Enter the key at the hidden prompt or supply `DEEPSEEK_API_KEY` through the service environment. The configured model is [DeepSeek Flash](https://api-docs.deepseek.com/quick_start/pricing/) using `deepseek-flash`. The provider account pays for calls. The provider can update the model behind that alias.
 
 ```sh
-./company -w studio-example model-session --provider deepseek --limit 6
+./companyagents -w studio-example model-session --provider deepseek --limit 6
 ```
 
 Keep the session running. In another terminal, `model-status` shows the selected model and remaining attempts. Sessions expire after 12 hours. The defaults are 1,000 local attempts or six paid attempts. Use `--limit N` to change this. This counter measures attempts. Check actual spending at the provider. `model-stop` ends the session. Failure never switches providers.
 
 ```sh
 printf '%s\n' '{"question":"When do you open?","expected_provider":"local"}' |
-  ./company -w studio-example query -
+  ./companyagents -w studio-example query -
 ```
 
 For a paid CLI call, set `expected_provider` to `deepseek` and `confirm_paid` to `true` after consent. The question, public tool names and field labels go to the provider. Keep contact details, private references and credentials out of questions. Local filters cannot recognize every kind of personal data.

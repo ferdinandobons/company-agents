@@ -17,6 +17,7 @@ from pydantic import Field, ValidationError
 from . import model_access, runtime
 from .models import (
     Capability,
+    Connected,
     Description,
     Feed,
     Intake,
@@ -70,7 +71,7 @@ class Question(Model):
 
 
 def labels(cap: Capability) -> dict[str, str]:
-    if isinstance(cap, Intake):
+    if isinstance(cap, (Intake, Connected)):
         return {field.key: field.label for field in cap.fields}
     if isinstance(cap, (Lookup, Feed)):
         return {"key": cap.label}
@@ -130,7 +131,11 @@ def _preview(
             match = re.search(pattern, question, flags=re.IGNORECASE)
             if match:
                 verified[key] = match.group()
-        missing = [name for k, name in fields.items() if k not in verified]
+        if isinstance(cap, Connected):
+            verified = runtime.connected_inputs(cap, verified, suggested=True)
+            missing = [runtime.field_hint(field) for field in cap.fields if field.key not in verified]
+        else:
+            missing = [name for k, name in fields.items() if k not in verified]
         response: Json = {
             "tool": cap.id,
             "title": cap.name,

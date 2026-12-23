@@ -4,23 +4,23 @@
     "action": "Confirm the exact domain and who the company serves. Use only relevant project notes, authorized context and business memories. Suggest up to five customer questions, the simplest service for each and its likely data source.",
     "success": "A short list chosen by the owner. Distinguish approved public facts from guesses.",
     "commands": [
-      "./company templates"
+      "./companyagents templates"
     ]
   },
   {
     "name": "Server and installation",
-    "action": "Find the existing host, domain manager, HTTPS proxy and data location. Prefer an existing persistent server near the business systems. If one is missing, explain hosting cost and region choices before provisioning. A laptop is for local tests unless it is an approved always-on host.",
+    "action": "Find the existing host, domain manager, HTTPS proxy and data location. Use the existing authorized deployment channel and the same commands on premises or in the cloud. Prefer a persistent server near the business systems. If one is missing, explain hosting cost and region choices before provisioning. A laptop is for local tests unless it is an approved always-on host.",
     "success": "On the intended host the isolated example passes and the correct workspace is selected. Name any missing access.",
     "commands": [
-      "./company"
+      "./companyagents"
     ]
   },
   {
     "name": "Business connections",
-    "action": "For each chosen service identify the owner, source of truth, fields, freshness, permissions, failure behavior and test. Reuse an existing API or narrow export. Build and test a separate adapter only with authorization. Label staff decisions and live transactions accurately.",
+    "action": "For each chosen service identify the owner, source of truth, fields, freshness, permissions, failure behavior and test. Reuse an existing API or narrow export. For authorized live operations, use docs/adapter.md and connector init in the business project. Define each operation once. Inspect, probe and propose the selected operations. Label staff decisions and live transactions accurately.",
     "success": "For every connection show a successful example and a missing or unavailable case. Flag snapshots, manual work and missing systems.",
     "commands": [
-      "./company setup-schema"
+      "./companyagents setup-schema"
     ]
   },
   {
@@ -35,9 +35,9 @@
   {
     "name": "Review and activation",
     "action": "Save the proposed changes, then show exact answers, data fields, effects and test results. Ask for approval of this version. Rerun tests if settings changed. Confirm only the selected services.",
-    "success": "The approved tools pass local verification on a temporary copy. No real request was sent.",
+    "success": "The approved tools pass local verification on a temporary copy. Report connected schemas separately from actions tested against a business service.",
     "commands": [
-      "./company setup -",
+      "./companyagents setup -",
       "status",
       "verify"
     ]

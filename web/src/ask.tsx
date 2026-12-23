@@ -70,7 +70,7 @@ export function AgentButton({ actions: a, section = false }: { actions: Actions;
             </p>
             <Snippet
               code={
-                "./company -w " +
+                "./companyagents -w " +
                 key +
                 (active ? " model-stop" : " model-session --provider local --model NAME")
               }
@@ -81,7 +81,7 @@ export function AgentButton({ actions: a, section = false }: { actions: Actions;
                   For DeepSeek Flash, enter your API key at the hidden terminal prompt. The default limit is
                   six paid calls.
                 </p>
-                <Snippet code={"./company -w " + key + " model-session --provider deepseek"} />
+                <Snippet code={"./companyagents -w " + key + " model-session --provider deepseek"} />
               </>
             )}
           </details>

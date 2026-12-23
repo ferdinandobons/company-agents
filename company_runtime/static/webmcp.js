@@ -23,6 +23,7 @@
     if (metadata.status === "awaiting_confirmation") {
       previews.set(metadata.confirmation, {
         context: message.contextId,
+        action: metadata.effect === "action",
         details: message.parts[0].text,
         id: crypto.randomUUID(),
       });
@@ -40,10 +41,11 @@
     });
   }
 
-  if (tools.some((tool) => !tool.readOnly)) {
+  for (const action of [false, true]) {
+    if (!tools.some((tool) => !tool.readOnly && (tool.connected === "action") === action)) continue;
     await context.registerTool({
-      name: "confirm_staff_request",
-      description:
+      name: action ? "confirm_operation" : "confirm_staff_request",
+      description: action ? "With the customer's express approval, submit the exact offer. This can change business records." :
         "After customer approval, submit the exact staff request preview from this page. A receipt means pending review.",
       inputSchema: {
         type: "object",
@@ -54,10 +56,11 @@
       annotations: { readOnlyHint: false },
       async execute({ confirmation }, client) {
         const preview = previews.get(confirmation);
-        if (!preview) throw new Error("Review the current request on this page first.");
+        if (!preview || preview.action !== action) throw new Error("Review the current request on this page first.");
+        if (action && !client?.requestUserInteraction) throw new Error("This action requires an interactive customer confirmation.");
         if (client?.requestUserInteraction) {
           const approved = await client.requestUserInteraction(() =>
-            window.confirm(preview.details + "\n\nSend this request to staff?"),
+            window.confirm(preview.details + (action ? "\n\nApprove this action with the business?" : "\n\nSend this request to staff?")),
           );
           if (!approved) throw new Error("The request was not sent.");
         }

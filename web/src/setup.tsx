@@ -39,10 +39,18 @@ type Report = {
 };
 type Job = Brief & {
   outdated: boolean;
-  dialogue: { role: "operator" | "assistant"; text: string; choices: string[] }[];
+  dialogue: {
+    role: "operator" | "assistant";
+    text: string;
+    choices: string[];
+  }[];
   prompt: string;
   proposal: null | {
-    plan: { summary: string; revision: number; changes: { capability: Capability }[] };
+    plan: {
+      summary: string;
+      revision: number;
+      changes: { capability: Capability }[];
+    };
     reports: Report[];
   };
 };
@@ -92,7 +100,7 @@ function Evidence({ job }: { job: Job }) {
             </div>
             <p>{report.effect}</p>
             {report.feed_version !== null && <small>Snapshot v{report.feed_version}</small>}
-            {cap.kind === "intake" && (
+            {(cap.kind === "intake" || cap.kind === "connected") && (
               <div className="quick-values">
                 {cap.fields.map((field) => (
                   <span className="sample" key={field.key}>
@@ -105,7 +113,7 @@ function Evidence({ job }: { job: Job }) {
               <div className="test-evidence" key={j}>
                 <div className="row">
                   <CircleCheck size={15} />
-                  <strong>Passed</strong>
+                  <strong>{cap.kind === "connected" ? "Fields checked" : "Passed"}</strong>
                   <span>{Object.values(t.inputs).join(" · ") || "No inputs"}</span>
                 </div>
                 <p>{t.output.text}</p>
@@ -113,7 +121,10 @@ function Evidence({ job }: { job: Job }) {
             ))}
             <JsonView
               title="Inspect exact changes"
-              value={{ previous: report.before, after: { ...cap, enabled: true } }}
+              value={{
+                previous: report.before,
+                after: { ...cap, enabled: true },
+              }}
             />
           </section>
         );
@@ -348,7 +359,11 @@ function RequestModal({
   );
 }
 
-type SetupProps = { actions: Actions; text: string; setText: (value: string) => void };
+type SetupProps = {
+  actions: Actions;
+  text: string;
+  setText: (value: string) => void;
+};
 export function Setup({ actions: a, text, setText }: SetupProps) {
   const [ready, setReady] = useState<Capability[]>([]);
   const [items, setItems] = useState<Brief[]>([]);

@@ -39,6 +39,13 @@ export const types = {
     help: "Ask for the details your team needs and save them in the inbox.",
     example: "Quotes or appointment requests",
   },
+  connected: {
+    icon: Database,
+    title: "Use a business system",
+    label: "Business connection",
+    help: "Ask your coding agent to prepare a live connection for review.",
+    example: "Current availability or an approved action",
+  },
   feed: {
     icon: Database,
     title: "Connect a synced list",

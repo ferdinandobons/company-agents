@@ -48,7 +48,7 @@ class Installation(unittest.TestCase):
             self.assertIn(phrase, instructions)
         for name in ("AGENTS.md", "CLAUDE.md"):
             rules = (HOME / name).read_text()
-            self.assertIn("`./company`", rules)
+            self.assertIn("`./companyagents`", rules)
             self.assertIn("SETUP.md", rules)
             self.assertNotIn("proposal-schema", rules)
         self.assertIn("AGENTS.md", (HOME / "CLAUDE.md").read_text())
@@ -142,7 +142,7 @@ class Installation(unittest.TestCase):
             self.assertNotIn("Other rules", json.dumps(plan))
             self.assertNotIn(str(self.root), json.dumps(plan))
             self.assertIn("studio.example", plan["instruction"])
-            self.assertIn("./company -w studio`", plan["instruction"])
+            self.assertIn("./companyagents -w studio`", plan["instruction"])
             self.assertIn("docs/maintenance.md", plan["instruction"])
             with self.assertRaises(Problem):
                 handoff(self.store, client, **args, approval="not reviewed")
@@ -157,6 +157,30 @@ class Installation(unittest.TestCase):
             self.assertEqual(path.read_text().count("### Company Agents"), 1)
             with self.assertRaises(Problem):
                 handoff(self.store, client, project=self.project, location="different")
+
+    def test_refresh_previous_launcher_only_after_exact_review(self):
+        path = self.project / "CLAUDE.md"
+        args = {"project": self.project, "location": "production"}
+        body = handoff(self.store, "claude", **args)["instruction"].replace("\n", "\r\n").encode()
+        previous = body.replace(b"./companyagents -w ", b"./company -w ")
+        left, right = b"# Other guidance\r\n\r\n", b"\r\n\r\nKeep this.\r\n"
+        path.write_bytes(left + previous + right)
+        path.chmod(0o640)
+        plan = handoff(self.store, "claude", **args)
+        self.assertEqual(plan["change"], "refresh_launcher")
+        self.assertEqual(path.read_bytes(), left + previous + right)
+        path.write_bytes(left + previous + right + b"Changed.\r\n")
+        with self.assertRaises(Problem):
+            handoff(self.store, "claude", **args, approval=plan["review_id"])
+        for unsafe in (previous + right + previous, previous.replace(b"hours", b"custom")):
+            path.write_bytes(left + unsafe + right)
+            with self.assertRaises(Problem):
+                handoff(self.store, "claude", **args)
+        path.write_bytes(left + previous + right)
+        handoff(self.store, "claude", **args, approval=plan["review_id"])
+        self.assertEqual(path.read_bytes(), left + body + right)
+        self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o640)
+        self.assertEqual(handoff(self.store, "claude", **args)["status"], "already_present")
 
     def test_existing_installations_survive_the_project_rename(self):
         path = self.project / "AGENTS.md"

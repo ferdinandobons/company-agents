@@ -14,7 +14,7 @@ from starlette.testclient import TestClient
 from . import onboarding, preparation, runtime
 from .exchange import Exposure
 from .gateway import Endpoint, build
-from .models import Decision, Feed, Intake, Json, Problem, Snapshot
+from .models import Connected, Decision, Feed, Intake, Json, Problem, Snapshot
 from .protocols import AGENT, CARD, MANIFEST, SEND
 from .storage import HOME, STATE, private_dir
 from .store import Store, latest, source_version
@@ -46,19 +46,23 @@ def copy_settings(source: Store, root: Path) -> tuple[Store, int]:
 
 async def check_stdio(store: Store, current: Snapshot) -> list[str]:
     params = StdioServerParameters(
-        command=str(HOME / "company"),
+        command=str(HOME / "companyagents"),
         args=["-w", store.key, "mcp"],
         env={
             "COMPANY_AGENT_HOME": str(store.folder.parent.parent),
             "PATH": os.environ.get("PATH", os.defpath),
         },
     )
-    expected = sorted(row["name"] for row in runtime.tools(current.config.capabilities))
+    expected = sorted(
+        row["name"]
+        for row in runtime.tools(current.config.capabilities)
+        if row.get("connected") != "action"
+    )
     async with asyncio.timeout(45), Client(params, read_timeout_seconds=15) as client:
         listing = await client.list_tools()
         expect(sorted(t.name for t in listing.tools) == expected, "MCP discovery")
         for cap in current.config.capabilities:
-            if cap.id not in expected:
+            if cap.id not in expected or isinstance(cap, Connected):
                 continue
             fields = runtime.example(cap)
             if isinstance(cap, Intake):
@@ -85,7 +89,9 @@ async def check_stdio(store: Store, current: Snapshot) -> list[str]:
 
 
 def check_http(store: Store, current: Snapshot) -> tuple[list[str], list[str]]:
-    scope = Exposure.select(current, [], True)
+    scope = Exposure.select(
+        current, [c.id for c in current.config.capabilities if c.enabled], True, actions=True
+    )
     base = "http://127.0.0.1:8124"
     api = Endpoint(store, scope, current.config.business, base)
     checked: list[str] = []
@@ -119,6 +125,9 @@ def check_http(store: Store, current: Snapshot) -> tuple[list[str], list[str]]:
             if cap.id not in listed:
                 continue
             example = runtime.example(cap)
+            if isinstance(cap, Connected):
+                runtime.normalized(cap, example)
+                continue
             reply = send({"data": {"tool": cap.id, "inputs": example}})
             result = reply["metadata"]
             if isinstance(cap, Intake):
@@ -178,7 +187,7 @@ def verify(source: Store | None) -> Json:
         current = store.read()
         if not runtime.tools(current.config.capabilities):
             raise Problem(
-                "Enable at least one capability before verification. Review ./company -w "
+                "Enable at least one capability before verification. Review ./companyagents -w "
                 + store.key
                 + " status."
             )
@@ -201,6 +210,9 @@ def verify(source: Store | None) -> Json:
             "status": "passed",
             "example": source is None,
             "mcp_stdio": available,
+            "connected_schema_only": [
+                c.id for c in current.config.capabilities if c.enabled and isinstance(c, Connected)
+            ],
             "a2a_examples": tested,
             "a2a_confirmations_and_replies": confirmed,
             "http": "in_process",
@@ -209,5 +221,5 @@ def verify(source: Store | None) -> Json:
             "business_inbox_changed": False,
             "model_calls": 0,
             "external_access": "unverified",
-            "next": "./company templates" if not source else None,
+            "next": "./companyagents templates" if not source else None,
         }

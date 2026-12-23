@@ -38,13 +38,13 @@ def start(workspace: str | None) -> Json:
                 "business_created": False,
                 "phases": [s["name"] for s in STAGES],
                 "instruction": "Follow SETUP.md. Confirm the business and host. Suggest services from authorized context. Never create a replacement if the owner expected an existing business.",
-                "next": "./company templates",
+                "next": "./companyagents templates",
             }
         if len(entries) > 1:
             return {
                 "mode": "choose_business",
                 "workspaces": [{"workspace": x["workspace"], "domain": x["domain"]} for x in entries],
-                "next": "./company -w ID",
+                "next": "./companyagents -w ID",
                 "instruction": "Match the business and exact domain. Ask if the choice is unclear.",
             }
         workspace = entries[0]["workspace"]
@@ -60,12 +60,12 @@ def start(workspace: str | None) -> Json:
         **state,
         "admin_account": owner.plan(store)["owner_set"],
         "model_process": language.connected(store),
-        "next": f"./company -w {store.key} context" if managing else state["next"],
+        "next": f"./companyagents -w {store.key} context" if managing else state["next"],
     }
 
 
 def guide(store: Store | None, phase: int | None = None) -> Json:
-    prefix = f"./company -w {store.key if store else 'ID'} "
+    prefix = f"./companyagents -w {store.key if store else 'ID'} "
     steps = []
     for n, stage in enumerate(STAGES, start=1):
         if phase and n != phase:
@@ -111,8 +111,8 @@ def guide(store: Store | None, phase: int | None = None) -> Json:
             local["private_registration"] = prefix + "admin setup"
         for step in steps:
             step["commands"] = [
-                cmd.replace("./company setup ", prefix + "setup ")
-                if cmd.startswith("./company setup ")
+                cmd.replace("./companyagents setup ", prefix + "setup ")
+                if cmd.startswith("./companyagents setup ")
                 else cmd
                 for cmd in step["commands"]
                 if not (profile["owner_set"] and cmd.endswith(" admin setup"))

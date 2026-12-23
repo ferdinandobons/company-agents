@@ -216,7 +216,7 @@ class ModelFlow(unittest.TestCase):
         threading.Thread(target=service.serve_forever, daemon=True).start()
         self.addCleanup(service.shutdown)
         command = [
-            str(HOME / "company"),
+            str(HOME / "companyagents"),
             "-w",
             self.store.key,
             "model-session",

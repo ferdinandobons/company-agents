@@ -249,7 +249,7 @@ export function Settings({ actions: a }: { actions: Actions }) {
   const [error, setError] = useState<unknown>();
   const [busy, setBusy] = useState(false);
   const changed = JSON.stringify(business) !== JSON.stringify(d.config.business);
-  const base = "./company -w " + d.workspace;
+  const base = "./companyagents -w " + d.workspace;
   return (
     <>
       <Header title="Settings" subtitle="Domain and local preferences">

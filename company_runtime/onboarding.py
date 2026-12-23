@@ -139,7 +139,7 @@ def workspace(store: Store) -> Json:
             "workspace": store.key,
             "status": "new",
             "guidance": GUIDANCE["understand"],
-            "next": f"Use ./company -w {store.key} setup - or prepare_workspace with the exact domain.",
+            "next": f"Use ./companyagents -w {store.key} setup - or prepare_workspace with the exact domain.",
         }
     return {**preparation.context(store), "progress": status(store)}
 
@@ -147,7 +147,7 @@ def workspace(store: Store) -> Json:
 def status(store: Store) -> Json:
     """Report observable progress without inferring DNS or remote availability."""
     data = store.details()
-    prefix = f"./company -w {store.key} "
+    prefix = f"./companyagents -w {store.key} "
     tools = [t["name"] for t in data["tools"]]
     enabled = [t["id"] for t in data["config"]["capabilities"] if t["enabled"]]
     missing = [name for name in enabled if name not in data["tested"]]
@@ -196,7 +196,7 @@ def status(store: Store) -> Json:
 def review(store: Store, request: str) -> Json:
     job = preparation.details(store, request)
     current = store.read()
-    prefix = f"./company -w {store.key} "
+    prefix = f"./companyagents -w {store.key} "
     steps: Json = {}
     if job["status"] == "review":
         version = job["version"]
@@ -330,7 +330,7 @@ def setup(store: Store, form: Setup) -> Json:
             "next": (
                 f"The tools already match. Show the current result and ask whether to dismiss request {form.request}."
                 if form.request
-                else f"./company -w {store.key} " + ("tools" if active else "templates")
+                else f"./companyagents -w {store.key} " + ("tools" if active else "templates")
             ),
         }
     if form.request is not None and form.request_version is not None:
@@ -357,6 +357,6 @@ def setup(store: Store, form: Setup) -> Json:
         "outdated": evidence["outdated"],
         "reports": package["reports"] if package else [],
         "proposed": [change["capability"] for change in package["plan"]["changes"]] if package else [],
-        "next": evidence.get("next", f"./company -w {store.key} review {key}"),
+        "next": evidence.get("next", f"./companyagents -w {store.key} review {key}"),
         **({"after_approval": evidence["after_approval"]} if "after_approval" in evidence else {}),
     }

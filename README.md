@@ -16,7 +16,7 @@ Here’s a [simulated example](https://companyagents.org/#examples) for a busine
 2. **The customer changes the dates** to May 9–11. Your company agent checks again. Both projectors are available for €90 in total.
 3. **The customer says yes.** In this example, a [custom connection](docs/connections.md) lets your rental system reserve both projectors. The customer gets order #1042 and a noon pickup time in the same chat.
 
-By default, confirmed requests go to your team for review. Automatic orders require a connection to your own system.
+By default, your team reviews requests. To let your company agent act directly, ask your coding agent to [connect an approved part of your system](docs/adapter.md). You choose which actions customers can take. Your company agent checks the result with your system before it reports success.
 
 ## Set up your business
 
@@ -26,10 +26,12 @@ Paste this prompt into Codex, Claude Code or another coding agent that can downl
 Install and configure Company Agents for my business.
 https://github.com/ferdinandobons/company-agents
 
-Get or reuse the project. Follow AGENTS.md and run ./company.
-Guide me in my language. Use my project and relevant
-business memories to suggest services and connections.
-Recommend a server and a model.
+Get or reuse the project. Read AGENTS.md.
+Guide me in my language, one step at a time.
+Use my project and relevant business memories
+to suggest useful services and connections.
+Recommend a server and a model if needed.
+On the chosen server, run ./companyagents.
 
 Let me enter secrets privately. Ask for my approval
 before enabling services, spending money or publishing.
@@ -43,7 +45,7 @@ Verify the result and prepare my project for future changes.
 ## What do I need?
 
 - **For a test**, your coding agent can download the [public repository](https://github.com/ferdinandobons/company-agents) without a GitHub account. You can use macOS, Linux or Windows with the Windows Subsystem for Linux (WSL).
-- **For customers to reach you**, your company agent needs a server that stays online and a connection to your website. Your coding agent can help you choose a server and explain the cost.
+- **For customers to reach you**, use an always-on server at your business or in the cloud. Your coding agent uses your [existing deployment access](docs/server.md#what-runs-where) to set it up and connect your website. Your current business software can stay where it runs.
 - **For questions in everyday language**, you can run an AI model on your server or pay to use DeepSeek. Requests that already include the right fields can work without a model.
 
 ## What can my company agent do?
@@ -51,7 +53,7 @@ Verify the result and prepare my project for future changes.
 - Answer questions using details you approve, like opening hours and locations.
 - Check a stock list you choose to share. You decide how long the information stays valid.
 - Collect requests for quotes, rentals or appointments. Your team decides whether to accept.
-- Use a [custom connection](docs/connections.md) to carry out actions you approve in your existing systems.
+- [Connect your existing systems](docs/connections.md) for live answers or actions. Your coding agent builds the connection in your business project. It can reuse the same connection for several services without changing Company Agents.
 
 ## Change something later
 

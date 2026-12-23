@@ -154,6 +154,8 @@ class BaseCapability(Model):
             "request_status",
             "request_id",
             "confirm_staff_request",
+            "confirm_operation",
+            "operation_status",
             "constructor",
             "prototype",
         }:
@@ -227,7 +229,42 @@ class FeedData(Model):
         return self
 
 
-Capability = Annotated[Answer | Lookup | Intake | Feed, Field(discriminator="kind")]
+class ConnectedField(Question):
+    format: Literal["text", "quantity", "date", "time"] = "text"
+    choices: list[Short] = Field(default_factory=list, max_length=32)
+
+    @model_validator(mode="after")
+    def valid_choices(self) -> Self:
+        if self.choices and (
+            self.example not in self.choices or len(self.choices) != len(set(self.choices))
+        ):
+            raise ValueError("Choose distinct values and use one of them as the example.")
+        return self
+
+
+class Connected(BaseCapability):
+    """Only a reviewed, named operation on a private adapter. No user-defined URLs or code."""
+
+    kind: Literal["connected"]
+    connector: Handle
+    build: Annotated[str, StringConstraints(pattern=r"^[a-f0-9]{64}$")]
+    mode: Literal["read", "action"]
+    fields: list[ConnectedField] = Field(max_length=16)
+    outputs: list[Handle] = Field(max_length=24)
+
+    @model_validator(mode="after")
+    def contract(self) -> Self:
+        if len({f.key for f in self.fields}) != len(self.fields):
+            raise ValueError("Use a different identifier for each field.")
+        private = {"offer_id", "operation_id", "confirmation", "reference", "constructor", "prototype"}
+        if len(set(self.outputs)) != len(self.outputs) or private.intersection(self.outputs):
+            raise ValueError("Use distinct public output identifiers. Keep internal references private.")
+        if self.mode == "action" and (not self.fields or not self.outputs):
+            raise ValueError("An action requires inputs and public terms for the customer to approve.")
+        return self
+
+
+Capability = Annotated[Answer | Lookup | Intake | Feed | Connected, Field(discriminator="kind")]
 CapabilityAdapter = TypeAdapter(Capability)
 SourceID = Annotated[str, AfterValidator(planner.label), AfterValidator(line)]
 

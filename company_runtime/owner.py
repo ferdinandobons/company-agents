@@ -254,7 +254,7 @@ def plan(store: Store) -> Json:
     host = hostname(business)
     owner = read(store)
     configured = owner is not None and owner.domain == business.domain
-    command = f"./company -w {store.key} admin "
+    command = f"./companyagents -w {store.key} admin "
     return {
         "workspace": store.key,
         "origin": "https://" + host,

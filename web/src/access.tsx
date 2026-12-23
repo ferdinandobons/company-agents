@@ -296,7 +296,7 @@ function CreateAdmin({ a, close }: { a: Actions; close: () => void }) {
   useEffect(() => {
     void api<Plan>(route).then(setData).catch(setError);
   }, [route]);
-  const command = "./company -w " + key + " admin ";
+  const command = "./companyagents -w " + key + " admin ";
   async function create(form: HTMLFormElement) {
     if (busy) return;
     setError(undefined);

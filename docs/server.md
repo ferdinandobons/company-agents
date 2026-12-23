@@ -4,6 +4,16 @@
 
 This guide uses one Linux host with local storage, [systemd services](https://www.freedesktop.org/software/systemd/man/latest/systemd.service.html) and an existing HTTPS reverse proxy. The business owner authorizes access, costs and publication. The coding agent can do the technical steps. Creating a bundle only writes files for review. It does not rent a server, change DNS or start services.
 
+## What runs where
+
+Use the same commands on an office server and a cloud VM. Your coding agent can work on your computer. Have it use the existing, authorized deployment channel to run `./companyagents` on the intended server. A local checkout alone cannot change a remote host. For routine changes, prefer a restricted deployment job over unrestricted administrator access.
+
+- The server keeps Company Agents and a private data directory. Start with one host. The owner can close their laptop after setup.
+- A business that needs live information can run an [adapter](adapter.md) beside the agent. Define the services there once. Register them from the command line.
+- The existing business system can stay wherever it runs. The adapter calls a narrow business API. A new endpoint may be necessary if the system has no safe way to perform the requested action.
+
+Keep the application, business data and adapter in separate locations. Use the same `COMPANY_AGENT_HOME` and account on each visit. An update to Company Agents should leave the business files intact. After a launcher change, regenerate supervisor files and MCP client settings and review existing project notes before restarting.
+
 ## Choose a host
 
 | Existing environment | Recommendation |
@@ -24,19 +34,19 @@ Use a single running instance of each service for a workspace. The current stora
 ```sh
 cd /srv/company-agents
 export COMPANY_AGENT_HOME=/var/lib/company-agents
-./company
+./companyagents
 ```
 
 Finish the [business setup](../SETUP.md) on this host. If moving an existing installation, use a protected, tested [backup](development.md#storage-updates-and-removal) with all writers stopped and preserve the original permissions. Never copy a virtual environment from another machine. Verify the selected business and its approved exports. If the owner wants web admin, enroll them privately on the host first. An existing account should stay in place.
 
 ## Prepare the services
 
-For the fictional studio, run the plan on the intended server in a fresh directory. Confirm `studio-example` is the actual workspace. Choose the exact approved tools. Omit `--include-admin` for a customer-only service. Omit `--accept-requests` and the intake tools for a read-only deployment.
+For the fictional studio, run the plan on the intended server in a fresh directory. Confirm `studio-example` is the actual workspace. Choose the exact approved tools. Omit `--include-admin` for a customer-only service. For a read-only deployment omit `--accept-requests`, `--allow-actions`, intake tools and connected actions. A private [adapter](adapter.md) runs separately. The service bundle never starts its code or stores its credentials. Keep its socket inside the workspace for a supervised deployment.
 
 ```sh
-./company -w studio-example verify
-./company -w studio-example hosting --expose opening_hours --expose leave_message --accept-requests
-./company -w studio-example hosting --expose opening_hours --expose leave_message --accept-requests \
+./companyagents -w studio-example verify
+./companyagents -w studio-example hosting --expose opening_hours --expose leave_message --accept-requests
+./companyagents -w studio-example hosting --expose opening_hours --expose leave_message --accept-requests \
   --bundle .company-hosting --service-user company-agents --include-admin
 ```
 
@@ -44,6 +54,7 @@ Expect `prepared` and `published: false`. Check the workspace, revision, account
 
 | Optional selection | Add to the bundle command | Before starting |
 | --- | --- | --- |
+| Business action | `--expose ACTION_ID --allow-actions` | Explicitly name every approved tool. Test the [private adapter](adapter.md) and check what happens if the price changes or the reply is lost. |
 | Local questions | `--questions local --model NAME --model-port 11434 --limit 1000` | Test the installed loopback model separately. The service runs the adapter, not the inference engine |
 | Paid questions | `--questions deepseek --key-source credential --limit 20` | Agree on provider data, public access and spending. Install the encrypted credential below |
 | Signed Poppy sessions | `--poppy` and optionally repeated `--poppy-client URL` | Agree on permitted identity lookups and signed clients. A2A still serves the public selection |
@@ -65,7 +76,7 @@ systemd-ask-password "Dedicated DeepSeek key" |
 
 Confirm the credential was created without printing or decrypting it in chat. The model service reads `deepseek` from the service credential directory. For rotation, stage a new credential privately, replace the previous one with approval, restart and verify. Revoke the old key with the provider.
 
-If this is unavailable and the owner accepts the risk, use `./company -w studio-example model-key save` privately as the service account. Confirm the warning and enter the key at the hidden prompt. Choose `--key-source saved` in the bundle. This is a usable **unencrypted file** in the private workspace. Anyone with sufficient host, account or backup access can read it. Stop the model service before changing it. `model-key status` reveals only storage status. `model-key remove` removes the local copy. Revoke or rotate at the provider separately.
+If this is unavailable and the owner accepts the risk, use `./companyagents -w studio-example model-key save` privately as the service account. Confirm the warning and enter the key at the hidden prompt. Choose `--key-source saved` in the bundle. This is a usable **unencrypted file** in the private workspace. Anyone with sufficient host, account or backup access can read it. Stop the model service before changing it. `model-key status` reveals only storage status. `model-key remove` removes the local copy. Revoke or rotate at the provider separately.
 
 ## Install after approval
 
@@ -91,7 +102,7 @@ Keep the private directory that matches the installed services. Its `selection.j
 For an hours change, first confirm the current selection and check that a replacement can run. Check access, service limits, available storage and rollback before approving the new settings. After the owner approves the local change, generate a fresh directory for the new revision.
 
 ```sh
-./company -w studio-example hosting --reuse .company-hosting --bundle .company-hosting-next
+./companyagents -w studio-example hosting --reuse .company-hosting --bundle .company-hosting-next
 ```
 
 Check `reused_revision`, `revision` and `changed_service_files`. These differences are relative to the previous bundle. For an hours change on the same host, expect only the customer service to change. Check the actual installed files as well. After approval install only the changed definitions, reload systemd and restart the affected services. Run `hosting --reuse .company-hosting-next --check` and try the updated answer. Keep the new directory as the reference for the next update.

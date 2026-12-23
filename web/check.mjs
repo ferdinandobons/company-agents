@@ -13,7 +13,7 @@ import { chromium } from "playwright-core";
 const root = fileURLToPath(new URL("../", import.meta.url));
 const dir = realpathSync(mkdtempSync(join(tmpdir(), "company-browser-")));
 const env = { PATH: process.env.PATH, HOME: dir, TMPDIR: dir, COMPANY_AGENT_HOME: dir, LANG: "en_US.UTF-8" };
-const cmd = join(root, "company");
+const cmd = join(root, "companyagents");
 const run = (args, data) =>
   JSON.parse(
     execFileSync(cmd, args, {
@@ -158,7 +158,7 @@ async function setup() {
   const w = ["-w", "workshop"];
   const pending = run([...w, "briefs"]);
   assert.equal(pending.length, 1);
-  assert(instructions.includes("./company -w workshop brief " + pending[0].id));
+  assert(instructions.includes("./companyagents -w workshop brief " + pending[0].id));
   const context = run([...w, "brief", pending[0].id]);
   const proposal = run([...w, "setup", "-"], {
     domain: context.business.domain,
@@ -220,7 +220,7 @@ async function privateAdminSetup() {
     workspace: "second",
     owner_set: true,
     created: false,
-    open: "./company -w second admin open",
+    open: "./companyagents -w second admin open",
   });
   await check(p, "private-admin-done", { all: false });
   await p.context().close();

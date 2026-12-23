@@ -71,7 +71,9 @@ def customer(store: Store, flags: Namespace) -> Json:
     plan = hosting.plan(store, flags)
     args = hosting.SavedSelection.model_validate(plan["selection_record"]).selection
     snapshot = store.read()
-    scope = Exposure.select(snapshot, args.expose, args.accept_requests, args.questions)
+    scope = Exposure.select(
+        snapshot, args.expose, args.accept_requests, args.questions, args.allow_actions
+    )
     business = snapshot.config.business
     host = business.runtime_host
     endpoint = Endpoint(store, scope, business, "https://" + host, True, args.poppy)

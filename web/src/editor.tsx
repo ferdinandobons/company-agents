@@ -71,7 +71,12 @@ function Questions({
               label={"Field " + (i + 1)}
               value={item.label}
               placeholder="Preferred date"
-              set={(label) => change({ label, key: item.key === slug(item.label) ? slug(label) : item.key })}
+              set={(label) =>
+                change({
+                  label,
+                  key: item.key === slug(item.label) ? slug(label) : item.key,
+                })
+              }
             />
             <Field
               label="Field ID"
@@ -114,7 +119,12 @@ function Questions({
   );
 }
 
-type EditorProps = { actions: Actions; original?: Capability; close: () => void; done: (id: string) => void };
+type EditorProps = {
+  actions: Actions;
+  original?: Capability;
+  close: () => void;
+  done: (id: string) => void;
+};
 export function Editor({ actions, original, close, done }: EditorProps) {
   const [cap, setCap] = useState<Capability | undefined>(original);
   const [step, setStep] = useState<"kind" | "config" | "test">(original ? "config" : "kind");
@@ -173,6 +183,7 @@ export function Editor({ actions, original, close, done }: EditorProps) {
       <Modal title="Add a capability" close={close}>
         <div className="choices">
           {(Object.keys(types) as Capability["kind"][]).map((kind) => {
+            if (kind === "connected") return null;
             if (kind === "feed" && !actions.details.feeds.length) return null;
             const item = types[kind];
             return (
@@ -259,7 +270,11 @@ export function Editor({ actions, original, close, done }: EditorProps) {
               focus
               placeholder="Delivery area"
               set={(name) =>
-                setCap({ ...cap, name, id: !original && cap.id === slug(cap.name) ? slug(name) : cap.id })
+                setCap({
+                  ...cap,
+                  name,
+                  id: !original && cap.id === slug(cap.name) ? slug(name) : cap.id,
+                })
               }
             />
             <Field
@@ -306,7 +321,11 @@ export function Editor({ actions, original, close, done }: EditorProps) {
                   value={cap.feed}
                   onChange={(event) => {
                     const feed = actions.details.feeds.find((row) => row.id === event.target.value);
-                    setCap({ ...cap, feed: feed?.id ?? "", example_key: feed?.example_key ?? "" });
+                    setCap({
+                      ...cap,
+                      feed: feed?.id ?? "",
+                      example_key: feed?.example_key ?? "",
+                    });
                   }}
                 >
                   <option value="">Choose a source</option>

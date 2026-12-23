@@ -146,7 +146,7 @@ export function Connections({ actions: a }: { actions: Actions }) {
             </p>
             {d.tools.length ? (
               <>
-                <Snippet code={"./company -w " + d.workspace + " verify"} />
+                <Snippet code={"./companyagents -w " + d.workspace + " verify"} />
                 <details className="json">
                   <summary>
                     Prepare website access <ChevronDown size={16} />
@@ -157,7 +157,7 @@ export function Connections({ actions: a }: { actions: Actions }) {
                   </p>
                   <Snippet
                     code={
-                      "Read AGENTS.md. Use ./company -w " +
+                      "Read AGENTS.md. Use ./companyagents -w " +
                       d.workspace +
                       " hosting to plan HTTPS access for " +
                       config.business.runtime_host +
@@ -233,7 +233,7 @@ export function Connections({ actions: a }: { actions: Actions }) {
                 Preview a CSV, JSON or SQLite export. Check the affected tools, then use the approval command
                 in the result.
               </p>
-              <Snippet code={"./company -w " + d.workspace + " sync catalog approved.json"} />
+              <Snippet code={"./companyagents -w " + d.workspace + " sync catalog approved.json"} />
               <p>
                 Ask your coding agent to set a time limit for answers. After each export, update only the keys
                 you approved.

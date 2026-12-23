@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shutil
@@ -13,11 +14,62 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def check_external_project(root: Path, env: dict[str, str]) -> None:
+    """An installed product can remain read-only while a coding agent configures a business."""
+    # The test owns a new data folder and adapter project, both outside this installation.
+    sample = root / "test_adapters.py"
+    shutil.copy2(ROOT / "runtime_tests" / sample.name, sample)
+    sources = [
+        root,
+        root / "companyagents",
+        root / "company_agent.py",
+        root / "requirements.lock",
+        sample,
+    ]
+    for folder in (root / "company_runtime", root / "docs"):
+        sources.extend((folder, *folder.rglob("*")))
+    modes = {path: path.stat().st_mode & 0o777 for path in sources}
+
+    def fingerprint():
+        return {
+            p.relative_to(root): hashlib.sha256(p.read_bytes()).digest() for p in sources if p.is_file()
+        }
+
+    before = fingerprint()
+    with tempfile.TemporaryDirectory(prefix="Business data ") as data:
+        try:
+            for path, mode in modes.items():
+                path.chmod(mode & ~0o222)
+            subprocess.run(
+                [
+                    str(root / ".venv/bin/python"),
+                    "-B",
+                    "-m",
+                    "unittest",
+                    "test_adapters.Adapters.test_business_project_and_real_setup_client",
+                ],
+                env={
+                    **env,
+                    "COMPANY_AGENT_HOME": str(Path(data).resolve() / "state"),
+                    "COMPANY_AGENT_SERVICE_MODE": "1",
+                    "UV_OFFLINE": "1",
+                },
+                cwd=root,
+                check=True,
+                timeout=120,
+            )
+            assert before == fingerprint()
+        finally:
+            for path, mode in modes.items():
+                path.chmod(mode)
+    print("Configured an external business adapter with the installed product sources read-only.")
+
+
 def main():
     with tempfile.TemporaryDirectory(prefix="Company Agents ") as folder:
         root = Path(folder).resolve()
         for name in (
-            "company",
+            "companyagents",
             "company_agent.py",
             "PROMPT.txt",
             "scripts/bootstrap-uv",
@@ -72,7 +124,7 @@ def main():
 
         def run(*args, body=None):
             p = subprocess.run(
-                [str(root / "company"), *args],
+                [str(root / "companyagents"), *args],
                 cwd=root,
                 text=True,
                 capture_output=True,
@@ -81,15 +133,15 @@ def main():
                 timeout=180,
             )
             if p.returncode:
-                raise RuntimeError(f"Failed ./company {' '.join(args)}: {p.stderr[-450:]}")
+                raise RuntimeError(f"Failed ./companyagents {' '.join(args)}: {p.stderr[-450:]}")
             return json.loads(p.stdout)
 
         prompt = subprocess.check_output(
-            [str(root / "company"), "prompt"], cwd=root, env=env, text=True, timeout=30
+            [str(root / "companyagents"), "prompt"], cwd=root, env=env, text=True, timeout=30
         ).strip()
         assert "business memories" in prompt and not (root / ".venv").exists()
         short_help = subprocess.check_output(
-            [str(root / "company"), "--help"], cwd=root, env=env, text=True, timeout=10
+            [str(root / "companyagents"), "--help"], cwd=root, env=env, text=True, timeout=10
         )
         assert "Install if needed" in short_help and "setup-mcp" not in short_help
         assert not (root / ".venv").exists()
@@ -140,8 +192,8 @@ def main():
         assert w(*handoff, "--approve", note["review_id"])["status"] == "saved"
         assert w(*handoff)["status"] == "already_present"
         assert instructions.read_text().startswith("# Existing business\n")
-        assert f"./company -w {key}`" in instructions.read_text()
-        assert w()["mode"] == "manage" and w()["next"] == f"./company -w {key} context"
+        assert f"./companyagents -w {key}`" in instructions.read_text()
+        assert w()["mode"] == "manage" and w()["next"] == f"./companyagents -w {key} context"
         context = w("context")
         previous = w("inspect", "opening_hours")
         assert previous["domain"] == "studio.example" and previous["revision"] == context["revision"]
@@ -212,6 +264,7 @@ def main():
         )
         assert w()["mode"] == "manage"
         print("Imported a second business from an offline plan with no active tools.")
+        check_external_project(root, env)
 
 
 if __name__ == "__main__":

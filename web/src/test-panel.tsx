@@ -73,7 +73,11 @@ export function TestForm({ cap, actions, editor = false, onPass, onStart }: Form
         onStart?.();
         setResult(undefined);
         setAck(false);
-        reply = await api<Result>(base + "test", { revision: d.revision, capability: cap, inputs: values });
+        reply = await api<Result>(base + "test", {
+          revision: d.revision,
+          capability: cap,
+          inputs: values,
+        });
       }
       if (!alive.current) return;
       setResult(reply);
@@ -128,7 +132,7 @@ export function TestForm({ cap, actions, editor = false, onPass, onStart }: Form
               </div>
             </>
           )}
-          {cap.kind === "intake" &&
+          {(cap.kind === "intake" || cap.kind === "connected") &&
             cap.fields.map((field) => (
               <Field
                 key={field.key}
@@ -147,7 +151,11 @@ export function TestForm({ cap, actions, editor = false, onPass, onStart }: Form
       <Alert error={error} />
       {!result && !error && (
         <p className="test-hint">
-          {cap.kind === "intake" ? "Testing does not send a request." : "This test uses local data."}
+          {cap.kind === "connected"
+            ? "This checks the fields only. Ask your coding agent to test the connection."
+            : cap.kind === "intake"
+              ? "Testing does not send a request."
+              : "This test uses local data."}
         </p>
       )}
       {result && <Reply result={result} />}
@@ -205,13 +213,23 @@ export function TestPanel({
       <div className="test-body">
         <div className="row spread aligned">
           <h2>{cap.name}</h2>
-          <button className="link" onClick={edit}>
-            Edit
-          </button>
+          {cap.kind !== "connected" && (
+            <button className="link" onClick={edit}>
+              Edit
+            </button>
+          )}
         </div>
         <p className="subtle">
           {types[cap.kind].label} <span>·</span> {cap.enabled ? "Enabled" : "Draft preview"}
         </p>
+        {cap.kind === "connected" && (
+          <p className="subtle">
+            {cap.mode === "action"
+              ? "Can change business records after customer confirmation."
+              : "Reads current information."}{" "}
+            Managed by your coding agent through <code>{cap.connector}</code>.
+          </p>
+        )}
         <TestForm cap={cap} actions={actions} onPass={() => setReady(true)} onStart={() => setReady(false)} />
         {!cap.enabled && ready && (
           <button className="full" onClick={enable}>

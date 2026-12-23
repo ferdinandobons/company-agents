@@ -25,6 +25,7 @@ class Selection(Model):
 
     expose: list[Handle] = Field(default_factory=list)
     accept_requests: bool = False
+    allow_actions: bool = False
     questions: Literal["off", "local", "deepseek"] = "off"
     poppy: bool = False
     poppy_client: list[str] = Field(default_factory=list)
@@ -86,7 +87,7 @@ def selection_marker(data: bytes) -> str:
 
 
 def select(snapshot: Snapshot, args: Namespace) -> tuple[Selection, int | None]:
-    explicit = {k: v for k in Selection.model_fields if (v := getattr(args, k)) is not None}
+    explicit = {k: v for k in Selection.model_fields if (v := getattr(args, k, None)) is not None}
     if args.reuse is None:
         return Selection.model_validate(explicit), None
     if explicit:
@@ -128,12 +129,16 @@ def plan(store: Store, flags: Namespace) -> Json:
     if args.port == args.admin_port or not all(1 <= n <= 65535 for n in (args.port, args.admin_port)):
         raise Problem("Choose separate ports from 1 to 65535 for the customer and admin services.")
     validate_clients(args.poppy, args.poppy_client)
-    scope = Exposure.select(snapshot, args.expose, args.accept_requests, args.questions)
+    scope = Exposure.select(
+        snapshot, args.expose, args.accept_requests, args.questions, args.allow_actions
+    )
     tools = scope.catalog(snapshot.config)
-    prefix = ["./company", "-w", store.key]
+    prefix = ["./companyagents", "-w", store.key]
     cmd = [*prefix, "gateway", "--proxy", "--port", str(args.port), "--revision", str(snapshot.revision)]
     for name in sorted(scope.allowed):
         cmd.extend(["--expose", name])
+    if args.allow_actions:
+        cmd.append("--allow-actions")
     if args.accept_requests:
         cmd.append("--accept-requests")
     if args.questions != "off":
@@ -162,7 +167,13 @@ def plan(store: Store, flags: Namespace) -> Json:
             {
                 "id": t["name"],
                 "fields": t["inputSchema"]["required"],
-                "effect": "read" if t["readOnly"] else "preview then staff review",
+                "effect": "read"
+                if t["readOnly"]
+                else (
+                    "customer confirmation then business action"
+                    if t.get("connected") == "action"
+                    else "preview then staff review"
+                ),
             }
             for t in tools
         ],

@@ -7,42 +7,42 @@ Use [the server guide](server.md) to prepare persistent services and optional mo
 > Open admin access for studio-example. Tell me the sign-in address. Let me enter my password directly in the browser.
 
 ```sh
-./company -w studio-example admin plan
-./company -w studio-example admin open
+./companyagents -w studio-example admin plan
+./companyagents -w studio-example admin open
 ```
 
-`admin plan` returns `local_url` for a running local sign-in page with an owner. `origin` is the proposed public URL. For a single workspace, `./company admin open` is enough. Keep the process running while using the page.
+`admin plan` returns `local_url` for a running local sign-in page with an owner. `origin` is the proposed public URL. For a single workspace, `./companyagents admin open` is enough. Keep the process running while using the page.
 
-If you already host the dashboard, ask “Check the public sign-in page and give me its address.” Run `./company -w ID admin check` for that business. It reads the public page and signed-out status over HTTPS. A matching installation returns `sign_in_url`. It never tries a password. If this fails, check the domain, HTTPS and proxy settings before entering credentials.
+If you already host the dashboard, ask “Check the public sign-in page and give me its address.” Run `./companyagents -w ID admin check` for that business. It reads the public page and signed-out status over HTTPS. A matching installation returns `sign_in_url`. It never tries a password. If this fails, check the domain, HTTPS and proxy settings before entering credentials.
 
-For enrollment only, `./company -w studio-example admin setup` returns control to your coding agent once the owner finishes. If an account already exists, it leaves it unchanged. On the first visit a one-use link opens on this computer and expires after ten minutes. Enter your email, then save a unique password of 15 to 128 characters with your password manager. Company Agents uses this email as your local login ID. It sends no verification or recovery mail. A password works without a passkey.
+For enrollment only, `./companyagents -w studio-example admin setup` returns control to your coding agent once the owner finishes. If an account already exists, it leaves it unchanged. On the first visit a one-use link opens on this computer and expires after ten minutes. Enter your email, then save a unique password of 15 to 128 characters with your password manager. Company Agents uses this email as your local login ID. It sends no verification or recovery mail. A password works without a passkey.
 
 Use **Admin access → Add passkey** while signed in. Your device will ask you to confirm. Register a passkey again at the actual HTTPS address if you used localhost first. Accounts and sessions belong to one business. Each workspace currently supports one admin and up to eight passkeys per site.
 
 | Problem | Recovery |
 | --- | --- |
 | The link expired | Stop the local process and run `admin open` again. |
-| No browser on the server | In your own private terminal run `./company -w studio-example admin create`. Enter the email and password at its prompts. Use HTTPS for mobile access. |
-| Password lost | On the host use `./company -w studio-example admin reset`. Confirm the workspace ID. This replaces the account, signs out sessions and removes its passkeys. |
-| Several businesses | Run `./company list` and use the exact `-w ID`. |
+| No browser on the server | In your own private terminal run `./companyagents -w studio-example admin create`. Enter the email and password at its prompts. Use HTTPS for mobile access. |
+| Password lost | On the host use `./companyagents -w studio-example admin reset`. Confirm the workspace ID. This replaces the account, signs out sessions and removes its passkeys. |
+| Several businesses | Run `./companyagents list` and use the exact `-w ID`. |
 
-**Local operator access.** `./company serve` is a separate, optional setup console. Its private link gives the holder local operator access across workspaces. Keep it on this machine. Never proxy it, forward its port or share a link containing `#session` or `#enroll`. A person with shell access to this installation already has operator rights.
+**Local operator access.** `./companyagents serve` is a separate, optional setup console. Its private link gives the holder local operator access across workspaces. Keep it on this machine. Never proxy it, forward its port or share a link containing `#session` or `#enroll`. A person with shell access to this installation already has operator rights.
 
 ## Try customer access on this computer
 
 ```sh
-./company -w studio-example verify
-./company -w studio-example gateway --port 0 --expose opening_hours
+./companyagents -w studio-example verify
+./companyagents -w studio-example gateway --port 0 --expose opening_hours
 ```
 
-Open the `guide` address printed by the server. It lists only the selected tools and includes an A2A example. Port 0 chooses a free local port. Stop with Ctrl+C. To use the staff inbox, explicitly select a request tool and include `--accept-requests`. Confirmed messages to this listener reach that workspace. Use `verify` for a disposable check.
+Open the `guide` address printed by the server. It lists only the selected tools and includes an A2A example. Port 0 chooses a free local port. Stop with Ctrl+C. To use the staff inbox, explicitly select a request tool and include `--accept-requests`. Confirmed messages to this listener reach that workspace. Use `verify` for a disposable check. A [connected action](adapter.md) needs both `--allow-actions` and `--expose OPERATION`. Confirm that anonymous visitors may perform it. `--accept-requests` alone only permits staff intake.
 
 ## Prepare a website change
 
 > For studio-example, prepare a hosting plan for opening hours and messages. Keep the existing website. Show me the public fields, exact URLs, HTTPS routes and startup commands. Keep AI off. Wait for approval before you publish.
 
 ```sh
-./company -w studio-example hosting --expose opening_hours --expose leave_message --accept-requests
+./companyagents -w studio-example hosting --expose opening_hours --expose leave_message --accept-requests
 ```
 
 The result includes the pinned settings revision, customer fields, a link for the website and separate commands under `after_approval`. This command has no network effect. For a different business replace the workspace ID and use the addresses it returns.

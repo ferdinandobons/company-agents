@@ -1,4 +1,4 @@
-"""Customer messages. Only an exact second turn can send a request to staff."""
+"""Customer messages. Only an exact second turn can authorize a side effect."""
 
 from __future__ import annotations
 
@@ -11,15 +11,15 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
-from . import language, runtime
+from . import actions, connectors, language, runtime
 from .catalog import TEMPLATES
 from .identity import digest
-from .models import Answer, Capability, Config, Intake, Json, Problem, Snapshot
+from .models import Answer, Capability, Config, Connected, Intake, Json, Problem, Snapshot
 from .store import Store, latest
 
 CONTEXT = re.compile(r"cnv_[a-f0-9]{48}")
 ACCEPT = re.compile(r"(?i)(?:confirm|confermo) (OK-[A-F0-9]{16})[.!]?")
-RECEIPT = re.compile(r"(?i)status (req_[0-9a-f]{40})")
+RECEIPT = re.compile(r"(?i)status ((?:req|op)_[0-9a-f]{40})")
 TTL = 3600
 MAX_MESSAGES = 24
 
@@ -33,15 +33,25 @@ class Exposure:
     allowed: frozenset[str]
     accept: bool
     questions: str = "off"
+    actions: bool = False
 
     @classmethod
     def select(
-        cls, snapshot: Snapshot, names: list[str], accept: bool, questions: str = "off"
+        cls,
+        snapshot: Snapshot,
+        names: list[str],
+        accept: bool,
+        questions: str = "off",
+        actions: bool = False,
     ) -> Exposure:
+        if actions and not names:
+            raise Problem("Name each published tool with --expose when allowing business actions.")
         caps = {
             c.id
             for c in snapshot.config.capabilities
-            if c.enabled and (accept or not isinstance(c, Intake))
+            if c.enabled
+            and (accept or not isinstance(c, Intake))
+            and (actions or not isinstance(c, Connected) or c.mode == "read")
         }
         public = frozenset(names or caps)
         if not public:
@@ -49,26 +59,33 @@ class Exposure:
                 "Select an enabled read tool or explicitly allow staff requests with --accept-requests."
             )
         if not public <= caps:
-            raise Problem("Only expose enabled tools. For inbox tools also use --accept-requests.")
-        return cls(snapshot.workspace, snapshot.revision, public, accept, questions)
+            raise Problem(
+                "Only expose enabled tools. Inbox tools need --accept-requests. Connected actions need --allow-actions."
+            )
+        return cls(snapshot.workspace, snapshot.revision, public, accept, questions, actions)
 
     def tools(self, config: Config) -> list[Capability]:
         return [
             c
             for c in config.capabilities
-            if c.enabled and c.id in self.allowed and (self.accept or not isinstance(c, Intake))
+            if c.enabled
+            and c.id in self.allowed
+            and (self.accept or not isinstance(c, Intake))
+            and (self.actions or not isinstance(c, Connected) or c.mode == "read")
         ]
 
     def catalog(self, config: Config) -> list[Json]:
         rows = runtime.tools(self.tools(config))
         for tool in rows:
-            if not tool["readOnly"]:
+            if not tool["readOnly"] and not tool.get("connected"):
                 schema = tool["inputSchema"]
                 schema["properties"].pop("request_id")
                 schema["required"].remove("request_id")
                 tool["description"] = (
                     "Prepare a staff request. Review the fields before sending the separate confirmation."
                 )
+        if any(t.get("connected") == "action" for t in rows):
+            rows.append(actions.STATUS)
         return rows
 
 
@@ -134,6 +151,9 @@ def page(cid: str, doc: Json, cursor: str | None = None) -> Json:
 
 
 def prune(db: sqlite3.Connection, now: int) -> None:
+    db.execute(
+        "DELETE FROM operations WHERE outcome IS NOT NULL AND created<=?", (now - actions.RETENTION,)
+    )
     for table in ("exchanges", "turns", "sessions"):
         db.execute(f"DELETE FROM {table} WHERE expires<=?", (now,))
 
@@ -166,7 +186,10 @@ def select_request(store: Store, scope: Exposure, config: Config, turn: Turn) ->
     if match := ACCEPT.fullmatch(text):
         return {"confirm": match[1].upper()}
     if receipt := RECEIPT.fullmatch(text):
-        return {"tool": "request_status", "inputs": {"reference": receipt[1]}}
+        return {
+            "tool": "operation_status" if receipt[1].startswith("op_") else "request_status",
+            "inputs": {"reference": receipt[1]},
+        }
     choices = []
     for cap in scope.tools(config):
         if isinstance(cap, Intake) and cap.paused:
@@ -201,6 +224,69 @@ def select_request(store: Store, scope: Exposure, config: Config, turn: Turn) ->
     return {}
 
 
+def prepare_connected(
+    store: Store, scope: Exposure, config: Config, choice: Json, previous: Json
+) -> Json | None:
+    """Contact an approved adapter without a SQLite write lock. No effects in this phase."""
+    name = choice.get("tool")
+    if not isinstance(name, str) or name not in scope.allowed or set(choice) - {"tool", "inputs"}:
+        return None
+    cap = config.find(name, enabled=True)
+    if not isinstance(cap, Connected):
+        return None
+    if cap.mode == "action" and not scope.actions:
+        raise Problem("This action is unavailable.", 404)
+    inputs = choice.get("inputs", {})
+    if not isinstance(inputs, dict):
+        raise Problem("Use only the requested fields.")
+    draft = previous.get("draft", {})
+    if draft.get("tool") == name:
+        inputs = {**draft["inputs"], **inputs}
+    clean = runtime.connected_inputs(cap, inputs)
+    missing = [field for field in cap.fields if field.key not in clean]
+    if missing:
+        return {
+            "status": "needs_details",
+            "tool": name,
+            "inputs": clean,
+            "missing": [field.key for field in missing],
+            "text": "Please provide " + ", ".join(runtime.field_hint(field) for field in missing) + ".",
+        }
+    return {**connectors.preview(store, cap, clean), "tool": name, "inputs": clean}
+
+
+def connected_reply(doc: Json, prepared: Json, revision: int, now: int) -> Json:
+    if prepared["status"] in {"offered", "unavailable", "needs_details"}:
+        doc["draft"] = {"tool": prepared["tool"], "inputs": prepared["inputs"]}
+    if prepared["status"] != "offered":
+        return prepared
+    ttl = min(900, prepared["expires_at"] - now)
+    if ttl <= 0:
+        raise Problem("This offer expired. Ask for a new offer.", 409)
+    code = "OK-" + secrets.token_hex(8).upper()
+    doc["pending"] = {
+        "id": secrets.token_hex(24),
+        "tool": prepared["tool"],
+        "inputs": prepared["inputs"],
+        "offer_id": prepared["offer_id"],
+        "values": prepared["values"],
+        "until": now + ttl,
+        "revision": revision,
+        "code": code,
+    }
+    details = json.dumps({"inputs": prepared["inputs"], "terms": prepared["values"]}, ensure_ascii=False)
+    return {
+        "tool": prepared["tool"],
+        "status": "awaiting_confirmation",
+        "effect": "action",
+        "inputs": prepared["inputs"],
+        "values": prepared["values"],
+        "confirmation": code,
+        "expires_in_seconds": ttl,
+        "text": f"{prepared['text']} {details}. Nothing submitted yet. Only with customer approval, reply Confirm {code} in this conversation within {ttl} seconds. This changes business records.",
+    }
+
+
 def process(
     db: sqlite3.Connection,
     scope: Exposure,
@@ -209,6 +295,8 @@ def process(
     doc: Json,
     selection: Json,
     now: int,
+    prepared: Json | None,
+    jobs: list[actions.Job],
 ) -> Json:
     if turn.action == "close":
         doc.update(closed=True, pending=None)
@@ -219,7 +307,6 @@ def process(
         code = selection["confirm"]
         if (
             set(selection) != {"confirm"}
-            or not scope.accept
             or not check
             or not isinstance(code, str)
             or not secrets.compare_digest(check["code"].encode(), code.encode())
@@ -228,6 +315,21 @@ def process(
             raise Problem("Confirm the exact current preview in the same conversation.", 409)
         if not check.get("reference") and check["until"] <= now:
             raise Problem("This preview expired. Ask for a new preview.", 409)
+        doc.pop("draft", None)
+        if "offer_id" in check:
+            cap = config.find(check["tool"], enabled=True)
+            if (
+                not scope.actions
+                or not isinstance(cap, Connected)
+                or cap.mode != "action"
+                or cap.id not in scope.allowed
+            ):
+                raise Problem("This action is unavailable.", 404)
+            if check.get("reference"):
+                return actions.lookup(db, config, scope.allowed, {"reference": check["reference"]}, jobs)
+            return actions.claim(db, cap, check, jobs)
+        if not scope.accept:
+            raise Problem("This staff request is unavailable.", 404)
         result = Store.invoke_in(
             db,
             config,
@@ -239,6 +341,9 @@ def process(
         check["reference"] = result["reference"]
         return {**result, "tool": check["tool"]}
     doc["pending"] = None
+    doc.pop("draft", None)
+    if prepared is not None:
+        return connected_reply(doc, prepared, scope.revision, now)
     tools = {t["name"]: t for t in scope.catalog(config)}
     if not selection:
         return {
@@ -266,6 +371,8 @@ def process(
             "missing": missing,
             "text": "Send all fields together. Missing: " + ", ".join(missing) + ".",
         }
+    if name == "operation_status":
+        return actions.lookup(db, config, scope.allowed, inputs, jobs)
     if tools[name]["readOnly"]:
         return {
             **Store.invoke_in(db, config, name, inputs, channel=turn.channel, allowed=scope.allowed),
@@ -301,14 +408,23 @@ def exchange(store: Store, scope: Exposure, turn: Turn) -> Json:
         snapshot = latest(db, scope.workspace, scope.revision)
         if prior := replay(db, turn, now):
             return prior
+        existing: Json = {}
         if turn.context:
             existing = load(db, turn.actor, turn.context, now)
             if existing["closed"]:
                 raise Problem("conversation_closed", 409)
             sequence = existing["count"]
+            if sequence >= MAX_MESSAGES and turn.action != "close":
+                raise Problem("rate_limited", 429)
         else:
+            if db.execute("SELECT COUNT(*) FROM exchanges WHERE expires>?", (now,)).fetchone()[0] >= 512:
+                raise Problem("rate_limited", 429)
             sequence = 0
     chosen = select_request(store, scope, snapshot.config, turn)
+    # Only explicit structured edits may carry fields forward. A model can miss a
+    # correction in free text. Never substitute terms from an older offer for it.
+    prepared = prepare_connected(store, scope, snapshot.config, chosen, existing if turn.data else {})
+    jobs: list[actions.Job] = []
     now = int(time.time())
     with store.connect(write=True) as db:
         prune(db, now)
@@ -335,7 +451,7 @@ def exchange(store: Store, scope: Exposure, turn: Turn) -> Json:
             if turn.as_of:
                 msg["as_of_cursor"] = turn.as_of
             doc["events"].append(event("message", message=msg))
-        result = process(db, scope, current.config, turn, doc, chosen, now)
+        result = process(db, scope, current.config, turn, doc, chosen, now, prepared, jobs)
         output = {"result": result, "context": cid, "message_id": "msg_" + secrets.token_hex(16)}
         if turn.channel == "Poppy" and turn.action == "message":
             doc["events"].append(
@@ -360,4 +476,25 @@ def exchange(store: Store, scope: Exposure, turn: Turn) -> Json:
             "INSERT INTO turns VALUES (?,?,?,?,?)",
             (turn.key, turn.fingerprint, cid, doc["expires"], json.dumps(output)),
         )
+    if not jobs:
         return output
+    # The receipt, confirmation and replay entry are durable before the one allowed dispatch.
+    job = jobs[0]
+    resolution = job.execute(store)
+    with store.connect(write=True) as db:
+        outcome = actions.save(db, job, resolution)
+        output["result"] = outcome
+        db.execute(
+            "UPDATE turns SET response=? WHERE id=? AND context=?", (json.dumps(output), turn.key, cid)
+        )
+        if turn.channel == "Poppy" and outcome["status"] != "verifying":
+            # Never overwrite concurrent messages with an older copy of the conversation.
+            current_doc = load(db, turn.actor, cid, int(time.time()))
+            for item in current_doc["events"]:
+                message = item.get("message", {})
+                if message.get("role") == "company" and message.get("id") == output["message_id"]:
+                    message.update(
+                        text=outcome["text"], data={k: v for k, v in outcome.items() if k != "text"}
+                    )
+            db.execute("UPDATE exchanges SET body=? WHERE id=?", (json.dumps(current_doc), cid))
+    return output

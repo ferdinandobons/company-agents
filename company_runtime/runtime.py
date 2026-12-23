@@ -18,6 +18,8 @@ from .catalog import field_format
 from .models import (
     Answer,
     Capability,
+    Connected,
+    ConnectedField,
     Feed,
     FieldValue,
     Intake,
@@ -57,7 +59,7 @@ def example(cap: Capability) -> Json:
         return {"key": cap.example_key}
     if isinstance(cap, Lookup):
         return {"key": cap.records[0].key}
-    if isinstance(cap, Intake):
+    if isinstance(cap, (Intake, Connected)):
         return {field.key: field.example for field in cap.fields}
     return {}
 
@@ -66,7 +68,7 @@ def schema(cap: Capability) -> Json:
     properties: Json = {}
     if isinstance(cap, (Lookup, Feed)):
         properties["key"] = {"type": "string", "description": cap.label, "minLength": 1, "maxLength": 80}
-    elif isinstance(cap, Intake):
+    elif isinstance(cap, (Intake, Connected)):
         for field in cap.fields:
             properties[field.key] = {
                 "type": "string",
@@ -74,9 +76,14 @@ def schema(cap: Capability) -> Json:
                 "minLength": 1,
                 "maxLength": 240,
             }
-            rule = FORMATS.get(field_format(cap.id, field.key))
+            if isinstance(field, ConnectedField) and field.choices:
+                properties[field.key]["enum"] = field.choices
+            rule = FORMATS.get(
+                field.format if isinstance(field, ConnectedField) else field_format(cap.id, field.key)
+            )
             if rule:
                 properties[field.key].update(pattern=rule[0], description=field.label + ". " + rule[1])
+    if isinstance(cap, Intake):
         properties["request_id"] = {
             "type": "string",
             "pattern": "^[a-zA-Z0-9_-]{16,96}$",
@@ -102,13 +109,17 @@ def tools(capabilities: list[Capability]) -> list[Json]:
             if item.paused:
                 continue
             description += " Saves a request in the local staff inbox. It makes no commitment."
+        action = isinstance(item, Connected) and item.mode == "action"
+        if action:
+            description += " Get terms first. Only the customer can authorize the separate confirmation."
         result.append(
             {
                 "name": item.id,
                 "title": item.name,
                 "description": description,
                 "inputSchema": schema(item),
-                "readOnly": not isinstance(item, Intake),
+                "readOnly": not isinstance(item, Intake) and not action,
+                **({"connected": item.mode} if isinstance(item, Connected) else {}),
             }
         )
     if intake:
@@ -134,12 +145,63 @@ def tools(capabilities: list[Capability]) -> list[Json]:
     return result
 
 
+def check_format(label: str, kind: str, value: str) -> None:
+    rule = FORMATS.get(kind)
+    if rule and not re.fullmatch(rule[0], value):
+        raise Problem(f"Check {label}. " + rule[1])
+    if kind == "date":
+        try:
+            date.fromisoformat(value)
+        except ValueError:
+            raise Problem(f"Check {label}. Enter a valid date.") from None
+
+
+def field_value(value: object) -> str:
+    try:
+        return FieldValue.validate_python(value, strict=True)
+    except ValidationError:
+        raise Problem("Fill each field with one short line. Leave out credentials.") from None
+
+
+def connected_inputs(cap: Connected, fields: Json, *, suggested: bool = False) -> Json:
+    """Validate a partial draft. Only free-text suggestions may drop an uncertain value."""
+    if not fields.keys() <= {field.key for field in cap.fields}:
+        raise Problem("Use only the requested fields.")
+    clean: Json = {}
+    for field in cap.fields:
+        if field.key not in fields:
+            continue
+        try:
+            value = field_value(fields[field.key])
+            if field.choices and value not in field.choices:
+                matches = [item for item in field.choices if item.casefold() == value.casefold()]
+                if not suggested or len(matches) != 1:
+                    raise Problem(f"Choose one of the listed values for {field.label}.")
+                value = matches[0]
+            check_format(field.label, field.format, value)
+        except Problem:
+            if suggested:
+                continue
+            raise
+        clean[field.key] = value
+    return clean
+
+
+def field_hint(field: ConnectedField) -> str:
+    if field.choices and len(", ".join(field.choices)) <= 100:
+        return field.label + " (" + ", ".join(field.choices) + ")"
+    formats = {"date": "YYYY-MM-DD", "time": "HH:MM", "quantity": "whole number"}
+    return field.label + (f" ({formats[field.format]})" if field.format in formats else "")
+
+
 def normalized(cap: Capability, fields: Json, *, sending: bool = False) -> Json:
     expected = set(example(cap))
     if sending and isinstance(cap, Intake):
         expected.add("request_id")
     if set(fields) != expected:
         raise Problem("Provide exactly the fields requested by this capability.")
+    if isinstance(cap, Connected):
+        return connected_inputs(cap, fields)
     clean: Json = {}
     for key, value in fields.items():
         if key == "request_id":
@@ -149,22 +211,10 @@ def normalized(cap: Capability, fields: Json, *, sending: bool = False) -> Json:
                 )
             clean[key] = value
         else:
-            try:
-                clean[key] = FieldValue.validate_python(value, strict=True)
-            except ValidationError:
-                raise Problem("Fill each field with one short line. Leave out credentials.") from None
+            clean[key] = field_value(value)
     if isinstance(cap, Intake):
         for field in cap.fields:
-            value = clean[field.key]
-            kind = field_format(cap.id, field.key)
-            rule = FORMATS.get(kind)
-            if rule and not re.fullmatch(rule[0], value):
-                raise Problem(f"Check {field.label}. " + rule[1])
-            if kind == "date":
-                try:
-                    date.fromisoformat(value)
-                except ValueError:
-                    raise Problem(f"Check {field.label}. Enter a valid date.") from None
+            check_format(field.label, field_format(cap.id, field.key), clean[field.key])
         if (
             cap.id == "request_rental"
             and "start_date" in clean
@@ -179,6 +229,11 @@ def normalized(cap: Capability, fields: Json, *, sending: bool = False) -> Json:
 
 def answer(cap: Capability, inputs: Json, db: sqlite3.Connection | None = None) -> Json:
     """Use normalized inputs only. Previewing a request cannot write to the inbox."""
+    if isinstance(cap, Connected):
+        return {
+            "status": "preview",
+            "text": "The fields are valid. This preview did not contact the business system.",
+        }
     if isinstance(cap, Answer):
         return {"status": "answered", "text": cap.answer}
     if isinstance(cap, Feed):

@@ -1,9 +1,9 @@
 # Company Agents
 
-**Run `./company` from the installed project.** It prepares missing dependencies and gives you one next step. Do the work in this conversation. The owner describes the outcome and makes business decisions. Do not send them to a dashboard or ask them to configure MCP.
+**Run `./companyagents` from the installed project.** It prepares missing dependencies and gives you one next step. Do the work in this conversation. The owner describes the outcome and makes business decisions. Do not send them to a dashboard or ask them to configure MCP.
 
 - `first_setup` means an isolated example passed and this data directory has no businesses. For a first installation follow [SETUP.md](SETUP.md). Name each phase in the owner's language. Recommend one choice, explain its effect and report what worked. Ask only for missing decisions. Use authorized project context and relevant business memories to suggest services and connections.
-- `choose_business` means several businesses exist. Match the exact domain and run `./company -w ID`. Ask if ambiguous.
+- `choose_business` means several businesses exist. Match the exact domain and run `./companyagents -w ID`. Ask if ambiguous.
 - `resume` means work is pending. Follow the returned `next`. Reuse an existing review or request.
 - `manage` means services are enabled locally. For changes, read `context` and follow the steps below. Verify internet access separately.
 
@@ -14,16 +14,17 @@
 Use the owner's language and one question their customers ask. Keep the same three names in English guides, prompts and screens.
 
 - **The customer’s AI agent** looks for a business, asks the question and checks for a reply.
-- **Your company agent** answers from information you approve or sends a request to your team.
+- **Your company agent** answers from information you approve, sends a request to your team or carries out an approved action in a connected system.
 - **Your coding agent** installs Company Agents and helps you change it.
 
 Show what the customer gets and what staff still decide. A customer can name a business or describe what they need. The customer’s AI agent must find the business and be able to contact it. A website link can help if the search fails. Adapt [the restaurant example](WHY_THIS_AGENT.md) to the owner's business. Explain technical terms only when they help the owner make a decision.
 
 ## Everyday changes
 
-Use `./company -w ID` before workspace commands. Do not repeat initial setup.
+Use `./companyagents -w ID` before workspace commands. Do not repeat initial setup.
 
 - For hours, locations or contacts use `inspect TOOL`. Keep unrelated details and confirm relevant dates, locations or time zones. For a new service check `templates` first.
+- For a live operation, agree on the exact business interface, fields and permissions first. Read [the adapter guide](docs/adapter.md). Use `connector init` in the business project. Inspect, probe with fictional data, then propose only the named operations. Never change the core to add a customer's integration. Keep unapproved services out of the adapter and its credentials.
 - Send only the requested changes to `setup -` with the domain and current revision. It prepares a tested proposal. For a saved request, read `brief REQUEST` and include `request` and `request_version`. Show the previous and proposed answers, fields, effects, tests and version.
 - After approval of that exact version use `decide REQUEST approve --version N` and `verify`. If stale, `retest REQUEST --version N` and review again. Agree on any live rollout **before activation**. The old gateway stops serving when settings advance. Reuse the approved public selection with `hosting --reuse DIR`. Restart the affected services and check the public result.
 - For sign-in use `admin plan`. Return the verified URL from `admin check` or open `admin open` locally. For data, hosting, rollback or software updates use [maintenance](docs/maintenance.md) and its linked guides. A business edit does not require a software upgrade.

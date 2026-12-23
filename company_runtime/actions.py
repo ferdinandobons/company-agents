@@ -1,0 +1,134 @@
+"""Record consent before dispatch. Only a separate, matching business record proves success."""
+
+from __future__ import annotations
+
+import json
+import re
+import secrets
+import sqlite3
+import time
+from dataclasses import dataclass
+
+from . import connectors
+from .connector_sdk import encode
+from .models import Config, Connected, Json, Problem
+from .store import Store
+
+REFERENCE = re.compile(r"op_[a-f0-9]{40}")
+RETENTION = 7 * 86400
+STATUS: Json = {
+    "name": "operation_status",
+    "title": "Check a confirmed action",
+    "description": "Check the outcome with a private reference. Never submit the action again.",
+    "readOnly": True,
+    "inputSchema": {
+        "type": "object",
+        "properties": {"reference": {"type": "string", "pattern": "^" + REFERENCE.pattern + "$"}},
+        "required": ["reference"],
+        "additionalProperties": False,
+    },
+}
+
+
+@dataclass(frozen=True)
+class Job:
+    cap: Connected
+    reference: str
+    operation_id: str
+    offer_id: str
+    terms: Json
+    # Only the transaction that creates the receipt gets inputs and can submit.
+    inputs: Json | None = None
+
+    def pending(self) -> Json:
+        return {
+            "status": "verifying",
+            "reference": self.reference,
+            "tool": self.cap.id,
+            "text": f"The outcome is not known yet. Do not send the action again. Check operation_status with {self.reference}.",
+        }
+
+    def execute(self, store: Store) -> Json:
+        ids = {"operation_id": self.operation_id, "offer_id": self.offer_id}
+        if self.inputs is not None:
+            try:
+                connectors.checked(store, self.cap)
+                connectors.call(store, self.cap, "commit", inputs=self.inputs, **ids)
+            except (ValueError, OSError):
+                # Submission may have succeeded. The only safe next step is to read.
+                pass
+        try:
+            connectors.checked(store, self.cap)
+            reply = connectors.call(store, self.cap, "status", **ids)
+        except (ValueError, OSError):
+            return self.pending()
+        if any(reply.get(k) != v for k, v in ids.items()):
+            return self.pending()
+        if reply["status"] == "confirmed" and encode(self.terms) != encode(reply["values"]):
+            return self.pending()
+        public = {key: value for key, value in reply.items() if key not in ids}
+        return {**public, "reference": self.reference, "tool": self.cap.id}
+
+
+def lookup(
+    db: sqlite3.Connection, config: Config, allowed: frozenset[str], inputs: Json, jobs: list[Job]
+) -> Json:
+    ref = inputs.get("reference")
+    if set(inputs) != {"reference"} or not isinstance(ref, str) or not REFERENCE.fullmatch(ref):
+        raise Problem("Use the private reference returned after confirmation.")
+    row = db.execute("SELECT * FROM operations WHERE reference=?", (ref,)).fetchone()
+    if (
+        not row
+        or row["tool"] not in allowed
+        or (row["outcome"] and row["created"] <= int(time.time()) - RETENTION)
+    ):
+        raise Problem("This operation is unavailable.", 404)
+    cap = config.find(row["tool"], enabled=True)
+    if (
+        not isinstance(cap, Connected)
+        or cap.mode != "action"
+        or row["connector"] != cap.connector
+        or row["build"] != cap.build
+    ):
+        raise Problem("This operation is unavailable. Check with the business.", 404)
+    if row["outcome"]:
+        return dict(json.loads(row["outcome"]))
+    job = Job(cap, ref, row["operation_id"], row["offer"], json.loads(row["terms"]))
+    jobs.append(job)
+    return job.pending()
+
+
+def claim(db: sqlite3.Connection, cap: Connected, check: Json, jobs: list[Job]) -> Json:
+    now = int(time.time())
+    if db.execute("SELECT COUNT(*) FROM operations").fetchone()[0] >= 10000:
+        raise Problem("The action queue is full. Contact the business.", 503)
+    ref = "op_" + secrets.token_hex(20)
+    job = Job(cap, ref, check["id"], check["offer_id"], check["values"], check["inputs"])
+    db.execute(
+        "INSERT INTO operations VALUES (?,?,?,?,?,?,?,?,NULL)",
+        (
+            ref,
+            job.operation_id,
+            cap.id,
+            cap.connector,
+            cap.build,
+            job.offer_id,
+            json.dumps(job.terms),
+            now,
+        ),
+    )
+    check["reference"] = ref
+    jobs.append(job)
+    return job.pending()
+
+
+def save(db: sqlite3.Connection, job: Job, outcome: Json) -> Json:
+    if outcome["status"] in {"confirmed", "declined"}:
+        db.execute(
+            "UPDATE operations SET outcome=? WHERE reference=? AND outcome IS NULL",
+            (json.dumps(outcome), job.reference),
+        )
+    row = db.execute("SELECT outcome FROM operations WHERE reference=?", (job.reference,)).fetchone()
+    if row and row["outcome"]:
+        return dict(json.loads(row["outcome"]))
+    return job.pending()
