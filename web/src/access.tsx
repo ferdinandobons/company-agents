@@ -147,7 +147,7 @@ function SignIn({
       <div className="login-wrap">
         <ThemeButton />
         <div className="login-brand">
-          <img src="/assets/mark.svg?v=7" alt="" width="34" height="34" />
+          <img src="/assets/mark.svg?v=8" alt="" width="34" height="34" />
           Company Agents
         </div>
         <div className="login-card">

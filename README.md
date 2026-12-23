@@ -1,6 +1,6 @@
 [![Company Agents — Run an AI agent for your business. It answers questions and takes requests from your customers’ AI agents.](docs/brand/banner.png)](https://companyagents.org/)
 
-[Website](https://companyagents.org/) · [Setup prompt](#set-up-your-business) · [Examples](https://companyagents.org/#examples) · [Guides](docs/README.md)
+[Website](https://companyagents.org/) · [Setup prompt](#set-up-your-business) · [Watch the demo](https://companyagents.org/#examples) · [Guides](docs/README.md)
 
 A customer might ask for your shop by name or simply ask, “Where can I rent two projectors this weekend?”
 
