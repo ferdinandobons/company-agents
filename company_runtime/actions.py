@@ -41,6 +41,11 @@ class Job:
     # Only the transaction that creates the receipt gets inputs and can submit.
     inputs: Json | None = None
 
+    @classmethod
+    def receipt(cls, cap: Connected, row: sqlite3.Row) -> Job:
+        """Recover the original identifiers, never the inputs needed for a write."""
+        return cls(cap, row["reference"], row["operation_id"], row["offer"], json.loads(row["terms"]))
+
     def pending(self) -> Json:
         return {
             "status": "verifying",
@@ -50,20 +55,32 @@ class Job:
         }
 
     def execute(self, store: Store, customer: Customer | None = None) -> Json:
-        ids = {"operation_id": self.operation_id, "offer_id": self.offer_id}
         if self.inputs is not None:
             try:
                 # The adapter was checked before claiming the receipt. The SDK
                 # checks this request's build and permissions again at dispatch.
-                connectors.call(store, self.cap, "commit", inputs=self.inputs, customer=customer, **ids)
+                connectors.call(
+                    store,
+                    self.cap,
+                    "commit",
+                    inputs=self.inputs,
+                    customer=customer,
+                    operation_id=self.operation_id,
+                    offer_id=self.offer_id,
+                )
             except (ValueError, OSError):
                 # Submission may have succeeded. The only safe next step is to read.
                 pass
         try:
-            connectors.checked(store, self.cap)
-            reply = connectors.call(store, self.cap, "status", customer=customer, **ids)
+            return self.status(store, customer)
         except (ValueError, OSError):
             return self.pending()
+
+    def status(self, store: Store, customer: Customer | None = None) -> Json:
+        """Check evidence on the original adapter. An absent record proves neither outcome."""
+        ids = {"operation_id": self.operation_id, "offer_id": self.offer_id}
+        connectors.checked(store, self.cap)
+        reply = connectors.call(store, self.cap, "status", customer=customer, **ids)
         if any(reply.get(k) != v for k, v in ids.items()):
             return self.pending()
         if reply["status"] == "confirmed" and encode(self.terms) != encode(reply["values"]):
@@ -88,7 +105,7 @@ def lookup(
         not row
         or row["tool"] not in allowed
         or row["customer"] != (customer.key if customer else None)
-        or (row["outcome"] and row["created"] <= int(time.time()) - RETENTION)
+        or (row["outcome"] and row["resolved_at"] <= int(time.time()) - RETENTION)
     ):
         raise Problem("This operation is unavailable.", 404)
     cap = config.find(row["tool"], enabled=True)
@@ -102,7 +119,7 @@ def lookup(
     credentials(cap, customer)
     if row["outcome"] and not customer:
         return dict(json.loads(row["outcome"]))
-    job = Job(cap, ref, row["operation_id"], row["offer"], json.loads(row["terms"]))
+    job = Job.receipt(cap, row)
     jobs.append(job)
     return job.pending()
 
@@ -121,7 +138,8 @@ def claim(
     ref = "op_" + secrets.token_hex(20)
     job = Job(cap, ref, check["id"], check["offer_id"], check["values"], check["inputs"])
     db.execute(
-        "INSERT INTO operations VALUES (?,?,?,?,?,?,?,?,NULL,?)",
+        "INSERT INTO operations(reference,operation_id,tool,connector,build,offer,terms,created,customer)"
+        " VALUES (?,?,?,?,?,?,?,?,?)",
         (
             ref,
             job.operation_id,
@@ -144,8 +162,8 @@ def save(db: sqlite3.Connection, job: Job, outcome: Json) -> Json:
         return job.pending()
     if outcome["status"] in {"confirmed", "declined"}:
         db.execute(
-            "UPDATE operations SET outcome=? WHERE reference=? AND outcome IS NULL",
-            (json.dumps(outcome), job.reference),
+            "UPDATE operations SET outcome=?, resolved_at=? WHERE reference=? AND outcome IS NULL",
+            (json.dumps(outcome), int(time.time()), job.reference),
         )
     if job.cap.access != "guest":
         return outcome

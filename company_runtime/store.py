@@ -18,9 +18,10 @@ from typing import Literal
 
 from pydantic import TypeAdapter
 
-from . import runtime
+from . import runtime, updates
 from .migrations import migrate
 from .models import (
+    Answer,
     Capability,
     Config,
     Connected,
@@ -30,6 +31,7 @@ from .models import (
     Handle,
     Intake,
     Json,
+    Lookup,
     MemoryPolicy,
     Problem,
     Slug,
@@ -43,7 +45,7 @@ ROOT = STATE / "workspaces"
 SCHEMA = """
 CREATE TABLE versions (
     id INTEGER PRIMARY KEY, created TEXT NOT NULL, summary TEXT NOT NULL,
-    channel TEXT NOT NULL, config TEXT NOT NULL
+    channel TEXT NOT NULL, config TEXT NOT NULL, service_revision INTEGER NOT NULL DEFAULT 1
 );
 CREATE TABLE passed (fingerprint TEXT PRIMARY KEY, tested INTEGER NOT NULL);
 CREATE TABLE requests (
@@ -105,14 +107,71 @@ def summary(before: Config, after: Config) -> str:
     return changes[0] if len(changes) == 1 else f"{changes[0]} and {len(changes) - 1} other changes"
 
 
-def latest(db: sqlite3.Connection, key: str, expected: int | None = None) -> Snapshot:
-    row = db.execute("SELECT id,config FROM versions ORDER BY id DESC LIMIT 1").fetchone()
+def _contract(cap: Capability) -> Json:
+    """Keep every field by default, including permissions, pause state and the adapter build."""
+    data = cap.model_dump()
+    if isinstance(cap, Answer):
+        del data["answer"]
+    if isinstance(cap, Lookup):
+        data["records"] = sorted(row.key for row in cap.records)
+    return data
+
+
+def check_connector_builds(before: Config, after: Config) -> None:
+    """One running adapter serves one build. Never activate extra tools to match it."""
+    previous = {c.id: c for c in before.capabilities if c.enabled and isinstance(c, Connected)}
+    active = [c for c in after.capabilities if c.enabled and isinstance(c, Connected)]
+    for changed in active:
+        if previous.get(changed.id) == changed:
+            continue  # Keep older workspaces readable and allow individual revocations.
+        conflicts = [
+            other.id
+            for other in active
+            if other.connector == changed.connector and other.build != changed.build
+        ]
+        if conflicts:
+            raise Problem(
+                f"All active tools on {changed.connector} must use one build. "
+                f"Also review {', '.join(conflicts)}. Check pending actions before switching. "
+                "Propose the affected tools together or get approval to disable them first.",
+                409,
+            )
+
+
+def service_effect(before: Config, after: Config) -> Literal["private", "live", "restart"]:
+    """Only verified answer content can change live. All changes still need owner approval."""
+    if before.business != after.business:
+        return "restart"
+    old = {cap.id: cap for cap in before.capabilities if cap.enabled}
+    new = {cap.id: cap for cap in after.capabilities if cap.enabled}
+    # Tool order can change which matching name is selected first.
+    if list(old) != list(new):
+        return "restart"
+    if old == new:
+        return "private"
+    if any(_contract(old[k]) != _contract(new[k]) for k in old):
+        return "restart"
+    return "live"
+
+
+def latest(
+    db: sqlite3.Connection, key: str, expected: int | None = None, *, service_revision: int | None = None
+) -> Snapshot:
+    row = db.execute(
+        "SELECT id,config,service_revision FROM versions ORDER BY id DESC LIMIT 1"
+    ).fetchone()
     if not row:
         raise Problem("The workspace has no settings. Check the local database.", 500)
     if expected is not None and row["id"] != expected:
         raise Problem("Another edit was saved. Reload the workspace before making changes.", 409)
+    if not 1 <= row["service_revision"] <= row["id"]:
+        raise Problem("Invalid service revision. Check the workspace backup.", 500)
+    if service_revision is not None and row["service_revision"] != service_revision:
+        raise Problem("Business settings changed. Restart the customer service after review.", 409)
     config = Config.model_validate_json(row["config"])
-    return Snapshot(workspace=key, revision=row["id"], config=config)
+    snapshot = Snapshot(workspace=key, revision=row["id"], config=config)
+    snapshot._service_revision = row["service_revision"]
+    return snapshot
 
 
 def private_path(root: Path, key: str) -> Path:
@@ -159,6 +218,15 @@ def checked(db: sqlite3.Connection) -> set[str]:
     return {r[0] for r in db.execute("SELECT fingerprint FROM passed")}
 
 
+def unresolved(db: sqlite3.Connection, *, connector: str | None = None) -> int:
+    return int(
+        db.execute(
+            "SELECT COUNT(*) FROM operations WHERE outcome IS NULL AND (? IS NULL OR connector=?)",
+            (connector, connector),
+        ).fetchone()[0]
+    )
+
+
 class Store:
     def __init__(self, key: str, root: Path = ROOT):
         self.key = key
@@ -166,11 +234,11 @@ class Store:
         self.file = self.folder / "data.sqlite"
 
     @contextmanager
-    def connect(self, *, write: bool = False) -> Iterator[sqlite3.Connection]:
+    def connect(self, *, write: bool = False, timeout: float = 4) -> Iterator[sqlite3.Connection]:
         check_storage(self.folder)
         if not self.file.is_file():
             raise Problem("The local workspace is incomplete.", 404)
-        with closing(sqlite3.connect(self.file.as_uri() + "?mode=rw", uri=True, timeout=4)) as db:
+        with closing(sqlite3.connect(self.file.as_uri() + "?mode=rw", uri=True, timeout=timeout)) as db:
             db.row_factory = sqlite3.Row
             db.execute("PRAGMA trusted_schema = OFF")
             db.execute("PRAGMA secure_delete = ON")
@@ -205,14 +273,14 @@ class Store:
                 if statement.strip():
                     db.execute(statement)
             db.execute(
-                "INSERT INTO versions VALUES (1,?,?,?,?)",
+                "INSERT INTO versions(id,created,summary,channel,config) VALUES (1,?,?,?,?)",
                 (timestamp(), "Created workspace", "Setup", config.model_dump_json()),
             )
             return latest(db, self.key)
 
-    def read(self) -> Snapshot:
+    def read(self, *, service_revision: int | None = None) -> Snapshot:
         with self.connect() as db:
-            return latest(db, self.key)
+            return latest(db, self.key, service_revision=service_revision)
 
     def status(self) -> Json:
         with self.connect() as db:
@@ -231,6 +299,8 @@ class Store:
                 ],
                 "source_version": source_version(db),
                 "pending": row[1],
+                "updates": updates.cached(db),
+                "unresolved_actions": unresolved(db),
                 "review": db.execute(
                     "SELECT COUNT(*) FROM briefs WHERE status IN ('review','question')"
                 ).fetchone()[0],
@@ -250,6 +320,9 @@ class Store:
             pending = db.execute("SELECT COUNT(*) FROM requests WHERE status='pending'").fetchone()[0]
             return {
                 **snapshot.model_dump(),
+                "updates": updates.cached(db),
+                "service_revision": snapshot.service_revision,
+                "unresolved_actions": unresolved(db),
                 "source_version": source_version(db),
                 "history": history,
                 "pending": pending,
@@ -286,6 +359,13 @@ class Store:
             )
         if data == current.config:
             return {"changed": False, "revision": current.revision, "summary": "No changes"}
+        check_connector_builds(current.config, data)
+        if channel != "Approved proposal":
+            # Proposals already bind the exact set of affected receipts to their
+            # approval. Recheck direct changes inside this same write transaction.
+            from .operations import check_replacement
+
+            check_replacement(db, current.config, data, restore=channel == "Restore")
         verified = checked(db)
         existing = {c.id: c for c in current.config.capabilities}
         for cap in data.capabilities:
@@ -299,26 +379,33 @@ class Store:
             if cap.enabled and cap != existing.get(cap.id) and fingerprint(db, cap) not in verified:
                 raise Problem(f"Test {cap.name} before enabling this version.", 409)
         message = summary(current.config, data)
+        effect = service_effect(current.config, data)
+        # Advance on every incompatible edit, even a restore to identical settings.
+        # Holding just the current generation survives rotation of the last 50 edits.
+        generation = current.revision + 1 if effect == "restart" else current.service_revision
         if not dry_run:
             db.execute(
-                "INSERT INTO versions(created,summary,channel,config) VALUES (?,?,?,?)",
-                (timestamp(), message, channel, data.model_dump_json()),
+                "INSERT INTO versions(created,summary,channel,config,service_revision) VALUES (?,?,?,?,?)",
+                (timestamp(), message, channel, data.model_dump_json(), generation),
             )
             db.execute("DELETE FROM versions WHERE id <= ?", (current.revision - 49,))
         return {
             "changed": True,
             "summary": message,
+            "service_effect": effect,
             "revision": current.revision + (0 if dry_run else 1),
         }
 
-    def restore(self, revision: int, target: int) -> Json:
-        with self.connect() as db:
+    def restore(self, revision: int, target: int, *, preview: bool = False) -> Json:
+        with self.connect(write=not preview) as db:
             latest(db, self.key, revision)
             row = db.execute("SELECT config FROM versions WHERE id=?", (target,)).fetchone()
             if not row:
                 raise Problem("This version is no longer available.", 404)
             config = Config.model_validate_json(row[0])
-        return self.save(Snapshot(workspace=self.key, revision=revision, config=config), "Restore")
+            snapshot = Snapshot(workspace=self.key, revision=revision, config=config)
+            result = self.write_version(db, snapshot, "Restore", dry_run=preview)
+            return {**result, "preview": preview, "unresolved_actions": unresolved(db)}
 
     def test(self, request: TestRequest) -> Json:
         cap = request.capability
@@ -332,11 +419,17 @@ class Store:
             return {**result, "passed": ok}
 
     def invoke(
-        self, tool: str, inputs: Json, *, revision: int | None = None, channel: str = "MCP"
+        self,
+        tool: str,
+        inputs: Json,
+        *,
+        revision: int | None = None,
+        service_revision: int | None = None,
+        channel: str = "MCP",
     ) -> Json:
         """Check the current allowlist and insert a request in one transaction."""
         with self.connect(write=True) as db:
-            config = latest(db, self.key, revision).config
+            config = latest(db, self.key, revision, service_revision=service_revision).config
             return self.invoke_in(db, config, tool, inputs, channel=channel)
 
     @staticmethod

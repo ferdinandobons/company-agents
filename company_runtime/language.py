@@ -121,6 +121,7 @@ class Question(Model):
         default=False, description="Set true only after explicit consent to one paid call to DeepSeek."
     )
     revision: int | None = Field(default=None, ge=1)
+    service_revision: int | None = Field(default=None, ge=1)
 
 
 class RouteOnly(Question):
@@ -170,6 +171,7 @@ def _preview(
     allowed: list[str] | None = None,
     *,
     route_only: bool = False,
+    service_revision: int | None = None,
     continuations: tuple[str, ...] = (),
 ) -> Json:
     if not isinstance(raw, str) or len(raw) > 2500:
@@ -192,7 +194,12 @@ def _preview(
     ):
         return _clarify()
     with store.connect() as db:
-        current = latest(db, store.key, revision)
+        current = latest(
+            db,
+            store.key,
+            revision if service_revision is None else None,
+            service_revision=service_revision,
+        )
         cap = next(
             (c for c in current.config.capabilities if c.id == decision["tool"] and c.enabled), None
         )
@@ -219,7 +226,7 @@ def _preview(
             "title": cap.name,
             "inputs": verified,
             "fields": fields,
-            "revision": revision,
+            "revision": current.revision,
         }
         if missing:
             return {
@@ -281,7 +288,7 @@ class Agent:
             # The broker can change between a status request and this call.
             form.expected_service.check(self._session())
         self._authorize(form.confirm_paid)
-        snapshot = self.store.read()
+        snapshot = self.store.read(service_revision=form.service_revision)
         if form.revision is not None and form.revision != snapshot.revision:
             raise Problem("The workspace has changed. Check the latest settings.", 409)
         tools = manifest(
@@ -341,6 +348,7 @@ class Agent:
             raw,
             form.allowed_tools,
             route_only=isinstance(form, RouteOnly),
+            service_revision=form.service_revision if form.revision is None else None,
             continuations=tuple(eligible),
         )
         return {**result, **self.status(), "usage": client.usage[-1]}
@@ -414,7 +422,7 @@ def query(store: Store, form: Question | None = None) -> Json:
 
 def guest_preview(store: Store, form: Question, *, actions: bool = False) -> Json:
     """Limit model metadata and routing to guest tools available on the calling surface."""
-    snapshot = store.read()
+    snapshot = store.read(service_revision=form.service_revision)
     if form.revision is not None and form.revision != snapshot.revision:
         raise Problem("The workspace has changed. Check the latest settings.", 409)
     eligible = [
@@ -429,9 +437,13 @@ def guest_preview(store: Store, form: Question, *, actions: bool = False) -> Jso
     ]
     if not allowed:
         raise Problem("Enable a guest service before trying a question.")
-    # Pin this selection to the same revision when the model process reads it again.
+    # Keep an explicit editor revision strict. MCP calls without one can safely
+    # follow content edits, but never a change to the authorized tools.
     return query(
-        store, form.model_copy(update={"allowed_tools": allowed, "revision": snapshot.revision})
+        store,
+        form.model_copy(
+            update={"allowed_tools": allowed, "service_revision": snapshot.service_revision}
+        ),
     )
 
 

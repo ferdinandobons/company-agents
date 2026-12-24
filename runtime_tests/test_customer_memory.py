@@ -584,6 +584,20 @@ class CustomerMemory(unittest.TestCase):
             self.send({"confirm": first["confirmation"]}, first["context"], expected=409)
         self.assertFalse(self.orders)
 
+    def test_private_edits_and_restart_preserve_a_saved_request_and_approved_preferences(self):
+        saved = self.send(SAVE, self.send(request(**FIELDS))["context"])
+        self.send(PREFER, who="alice")
+        preferences = self.send(SHOW, who="alice")["preferences"]
+        self.assertTrue(preferences)
+        settings = self.store.read()
+        settings.config.local_model = "another-local-model"
+        self.assertEqual(self.store.save(settings)["service_effect"], "private")
+        self.start()
+        self.assertEqual(self.send(SHOW, who="alice")["preferences"], preferences)
+        self.assertEqual(self.send(SHOW, who="bob")["preferences"], {})
+        self.assertTrue(self.send(resume(saved))["resumed"])
+        self.assertFalse(self.orders)
+
     def test_revocation_before_new_preview_and_changed_revision_block_resume(self):
         saved = self.send(SAVE, self.send(request(**FIELDS))["context"])
         with self.pending_preview(resume(saved), expected=404):

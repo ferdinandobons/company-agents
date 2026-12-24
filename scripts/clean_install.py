@@ -138,12 +138,20 @@ def main():
             [str(root / "companyagents"), "prompt"], cwd=root, env=env, text=True, timeout=30
         ).strip()
         assert "business memories" in prompt and not (root / ".venv").exists()
+        version = (root / "company_runtime/version.txt").read_text().strip()
+        assert (
+            subprocess.check_output(
+                [str(root / "companyagents"), "--version"], cwd=root, env=env, text=True, timeout=10
+            ).strip()
+            == "Company Agents " + version
+        )
         short_help = subprocess.check_output(
             [str(root / "companyagents"), "--help"], cwd=root, env=env, text=True, timeout=10
         )
         assert "Install if needed" in short_help and "setup-mcp" not in short_help
         assert not (root / ".venv").exists()
         first = run()
+        assert first["installation"]["software_version"] == version
         assert (
             first["mode"] == "first_setup"
             and first["example"] == "passed"
@@ -172,6 +180,9 @@ def main():
 
         pending = run()
         assert key == "studio-example" and pending["status"] == "awaiting_review"
+        assert w("updates") == pending["updates"]
+        assert not pending["updates"]["enabled"] and pending["updates"]["installed"] == version
+        assert w("operations")["unresolved"]["total"] == 0
         assert pending["mode"] == "resume" and proposal["request"] in pending["next"]
         approve(proposal)
         ready = w("readiness")

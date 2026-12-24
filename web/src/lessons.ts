@@ -66,7 +66,7 @@ export const lessons: Record<Chapter, Lesson> = {
       ],
       [
         "Enable on this server",
-        "Approval enables the service on this server. If it’s already online, plan the restart first. Review website access separately in Connections.",
+        "Check the effect before you approve. A new value in a published answer goes live immediately. A new service needs a separate review of website access in Connections.",
       ],
     ],
     example: "“Let customers rent projectors.” Which part do you want to set up first?",
@@ -104,7 +104,7 @@ export const lessons: Record<Chapter, Lesson> = {
       ],
       [
         "Enable locally",
-        "Save draft keeps a new service off. Enable locally makes it available on this server. Plan a restart before saving any change to a live agent.",
+        "Save draft keeps a new service private. Enable locally makes it available on this server. If you see Save and disable, it turns off an existing service. Plan the restart before you disable it.",
       ],
       [
         "Change an existing service",
@@ -179,6 +179,10 @@ export const lessons: Record<Chapter, Lesson> = {
         "Ask your coding agent to connect approved operations. For an exported list, check the last update and expiry under Synced lists.",
       ],
       [
+        "Actions awaiting a result",
+        "If a connection drops after approval, check the result before trying again. Copy the instructions for your coding agent to check guest actions. For private actions, the same customer must verify their identity again. If the connection changed, ask your team to check the original system.",
+      ],
+      [
         "Business sources",
         "Importing metadata lists available operations. It grants no access to live business records.",
       ],
@@ -210,12 +214,12 @@ export const lessons: Record<Chapter, Lesson> = {
         "Compare the change summary with what your coding agent prepared. Save a private backup before a live change.",
       ],
       [
-        "Plan the restart",
-        "Saving any configuration change, including a draft, pauses an existing online service. Ask your coding agent to prepare the update and rollback first.",
+        "Check the impact",
+        "Private drafts leave conversations open. A change to an answer or existing lookup value reaches customers immediately. Plan a restart before changing the business, active tools, permissions or connections.",
       ],
       [
         "Restore",
-        "Confirm the version carefully. Restoring creates a new version with the previous settings and tools. Recheck access and restart the affected services.",
+        "Restoring creates a new version with the previous settings and tools. A change to answer values applies immediately. Recheck access and plan a restart for changes to tools, connections or permissions.",
       ],
     ],
     example: "An update changed the rental terms. What will restoring the previous version do?",
@@ -231,7 +235,7 @@ export const lessons: Record<Chapter, Lesson> = {
     ],
     more: [
       "Why check before restoring?",
-      "An older service may depend on a different connector or data source. New versions also make previous customer drafts and preferences unavailable. Use History for configuration recovery and keep separate backups for business data.",
+      "An older service may depend on a different connector or data source. Restoring different permissions or tools ends previous conversations and makes earlier saved requests and preferences unavailable. Keep a separate backup of your business data.",
     ],
   },
   Settings: {
@@ -254,6 +258,10 @@ export const lessons: Record<Chapter, Lesson> = {
       [
         "Export JSON",
         "Keep this settings file private. It contains configuration and may include business data. Back up the full workspace separately.",
+      ],
+      [
+        "Software updates",
+        "Check now asks GitHub for the latest stable release. Repeated checks within a minute reuse the result. Daily checks are optional. If there is a new release, review the notes and copy the update request. Your coding agent can prepare a backup and test the upgrade before you approve the switch.",
       ],
     ],
     example: "A customer asks when the rental desk opens. How should the agent handle it?",

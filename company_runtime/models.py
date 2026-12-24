@@ -12,6 +12,7 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    PrivateAttr,
     StringConstraints,
     TypeAdapter,
     ValidationError,
@@ -397,6 +398,12 @@ class Snapshot(Model):
     workspace: Workspace
     revision: int = Field(ge=1)
     config: Config
+    _service_revision: int | None = PrivateAttr(default=None)
+
+    @property
+    def service_revision(self) -> int:
+        """Only the workspace store assigns a generation. Exports contain just the edit number."""
+        return self._service_revision if self._service_revision is not None else self.revision
 
 
 class NewWorkspace(Model):
@@ -424,6 +431,7 @@ class Decision(Model):
 class Revert(Model):
     revision: int = Field(ge=1)
     target: int = Field(ge=1, le=2**53 - 1)
+    preview: bool = False
 
 
 class Inventory(Model):

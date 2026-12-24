@@ -10,6 +10,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 import uuid
 from concurrent.futures import ThreadPoolExecutor
@@ -19,7 +20,17 @@ from unittest.mock import patch
 from mcp import Client, StdioServerParameters
 from starlette.testclient import TestClient
 
-from company_runtime import assistant, connectors, gateway, language, onboarding, preparation, runtime
+from company_runtime import (
+    actions,
+    assistant,
+    connectors,
+    gateway,
+    language,
+    onboarding,
+    operations,
+    preparation,
+    runtime,
+)
 from company_runtime.exchange import Exposure
 from company_runtime.models import Problem
 from company_runtime.protocols import CARD, SEND
@@ -70,6 +81,7 @@ def handle(msg):
     values=dict(copies=int(data["inputs"]["copies"]),color=data["inputs"]["color"])
     if mode=="mismatch": values["copies"]=True
     if mode=="wrong": ids["operation_id"]="different"
+    if mode=="wrong-offer": ids["offer_id"]="different"
     return dict(status="confirmed",text="Printed.",values=values,external_id="PRINT-1",**ids)
 serve(operations,handle)
 """
@@ -464,6 +476,111 @@ os.execv(sys.executable,[sys.executable,"-B","adapter.py","--socket",sys.argv[2]
         self.assertEqual(self.confirm(offer, mid=mid)["status"], "confirmed")
         self.assertEqual(self.calls().count("commit"), 1)
 
+    def test_owner_checks_after_interruption_before_or_after_dispatch(self):
+        self.activate()
+        # A terminated process leaves the original message and receipt durable.
+        with patch.object(actions.Job, "execute", side_effect=InterruptedError):
+            self.confirm(self.send(), code=503)
+        self.assertNotIn("commit", self.calls())
+        with patch.object(actions, "save", side_effect=InterruptedError):
+            self.confirm(self.send(), code=503)
+        self.assertEqual(self.calls().count("commit"), 1)
+        history = self.calls()
+        report = self.cli("operations")
+        self.assertEqual(self.calls(), history)
+        self.assertEqual(report["unresolved"]["guest"], 2)
+        self.assertEqual(self.cli("connector", "inspect", "press")["unresolved_actions"], 2)
+        report = self.cli("operations", "--reconcile", "--limit", "1")
+        self.assertEqual(report["batch"]["verifying"], 1)
+        report = self.cli("operations", "--reconcile", "--tool", "print_labels", "--limit", "1")
+        self.assertEqual(report["batch"]["confirmed"], 1)
+        self.assertEqual(report["unresolved"]["total"], 1)
+        self.assertEqual(self.calls()[len(history) :], ["status", "status"])
+        self.assertEqual(onboarding.status(self.store)["unresolved_actions"], 1)
+        with self.store.connect() as db:
+            for row in db.execute("SELECT reference,operation_id,offer,terms FROM operations"):
+                for private in (*row, "Blue", "PRINT-1", "Printed."):
+                    self.assertNotIn(private, json.dumps(report))
+        with self.assertRaises(Problem):
+            operations.review(self.store, limit=26)
+
+    def test_late_status_stays_available_for_seven_days_after_resolution(self):
+        self.activate()
+        self.mode.write_text("pending")
+        receipt = self.confirm(self.send())
+        ref = {"reference": receipt["reference"]}
+        self.mode.write_text("ok")
+        now = int(time.time()) + 8 * 86400
+        with patch("time.time", return_value=now):
+            self.cli("memory", "--purge-expired")
+            self.assertEqual(operations.review(self.store, limit=1)["batch"]["confirmed"], 1)
+            self.assertEqual(self.send("operation_status", ref)["status"], "confirmed")
+            self.assertEqual(self.send("operation_status", ref)["external_id"], "PRINT-1")
+        with patch("time.time", return_value=now + actions.RETENTION - 1):
+            self.assertEqual(self.send("operation_status", ref)["status"], "confirmed")
+        with patch("time.time", return_value=now + actions.RETENTION):
+            self.send("operation_status", ref, code=404)
+        self.assertEqual(self.calls().count("commit"), 1)
+
+    def test_owner_checks_require_the_original_evidence_and_current_configuration(self):
+        self.activate()
+        self.mode.write_text("pending")
+        receipt = self.confirm(self.send())
+        for mode in ("wrong", "wrong-offer", "mismatch", "pending"):
+            self.mode.write_text(mode)
+            self.assertEqual(operations.review(self.store, limit=1)["batch"]["verifying"], 1)
+        self.mode.write_text("decline")
+        self.assertEqual(operations.review(self.store, limit=1)["batch"]["declined"], 1)
+        self.assertEqual(
+            self.send("operation_status", {"reference": receipt["reference"]})["status"], "declined"
+        )
+        self.mode.write_text("pending")
+        self.confirm(self.send())
+        self.mode.write_text("ok")
+        original = actions.Job.status
+
+        def while_checking(job, store, customer=None):
+            result = original(job, store, customer)
+            edit = store.read()
+            edit.config.find("print_labels").enabled = False
+            store.save(edit)
+            return result
+
+        with patch.object(actions.Job, "status", while_checking):
+            report = operations.review(self.store, limit=1)
+        self.assertEqual(report["batch"]["changed"], 1)
+        self.assertEqual(report["unresolved"]["configuration_changed"], 1)
+        history = self.calls()
+        self.assertEqual(operations.review(self.store, limit=5)["unresolved"]["total"], 1)
+        self.assertEqual(self.calls(), history)
+        self.assertEqual(self.calls().count("commit"), 2)
+
+    def test_overlapping_owner_batches_check_each_candidate_once(self):
+        self.activate()
+        self.mode.write_text("pending")
+        self.confirm(self.send())
+        batch = operations._batch(self.store, None, 1)
+        history = self.calls()
+        with patch.object(operations, "_batch", return_value=batch):
+            self.assertEqual(operations.review(self.store, limit=1)["batch"]["verifying"], 1)
+            self.assertEqual(operations.review(self.store, limit=1)["batch"]["skipped"], 1)
+        self.assertEqual(self.calls()[len(history) :], ["status"])
+
+    def test_owner_and_customer_can_check_the_same_result_concurrently(self):
+        self.activate()
+        self.mode.write_text("pending")
+        receipt = self.confirm(self.send())
+        self.stop(self.server)
+        self.assertEqual(operations.review(self.store, limit=1)["batch"]["unavailable"], 1)
+        self.mode.write_text("ok")
+        self.start()
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            owner = pool.submit(operations.review, self.store, limit=1)
+            client = pool.submit(self.send, "operation_status", {"reference": receipt["reference"]})
+            self.assertEqual(client.result()["status"], "confirmed")
+            self.assertEqual(owner.result()["unresolved"]["total"], 0)
+        self.assertEqual(self.calls().count("commit"), 1)
+
     def test_ambiguous_evidence_is_never_success(self):
         self.activate()
         for mode in ("pending", "mismatch", "wrong", "decline"):
@@ -476,6 +593,27 @@ os.execv(sys.executable,[sys.executable,"-B","adapter.py","--socket",sys.argv[2]
                 receipt = self.send("operation_status", {"reference": outcome["reference"]})
                 self.assertEqual(receipt["status"], "declined" if mode == "decline" else "confirmed")
         self.assertEqual(self.calls().count("commit"), 4)
+
+    def test_only_the_original_adapter_may_check_receipts_and_tool_filters_stay_narrow(self):
+        self.activate()
+        self.assertEqual(operations.review(self.store, tool="print_labels")["unresolved"]["total"], 0)
+        self.mode.write_text("pending")
+        self.confirm(self.send())
+        for invalid in ("print_label", "label_colors", "retire_printer"):
+            with self.assertRaises(Problem):
+                operations.review(self.store, tool=invalid, limit=1)
+        report = operations.review(self.store, tool="print_labels")
+        self.assertEqual(report["tool"], "print_labels")
+        self.assertIn("-w example operations --tool print_labels --reconcile", report["next"][0])
+        history = self.calls()
+        self.stop(self.server)
+        self.script.write_text(DOUBLE + "\n# Replacement\n")
+        self.start()
+        result = operations.review(self.store, limit=1)
+        self.assertEqual(result["batch"]["adapter_changed"], 1)
+        self.assertIn("original", result["next"][0])
+        self.assertEqual(self.calls(), history)
+        self.assertEqual(result["unresolved"]["total"], 1)
 
     def test_revoked_permissions_and_changed_adapter(self):
         self.activate()
@@ -494,6 +632,74 @@ os.execv(sys.executable,[sys.executable,"-B","adapter.py","--socket",sys.argv[2]
         with self.store.connect() as db:
             self.assertEqual(db.execute("SELECT COUNT(*) FROM operations").fetchone()[0], 0)
 
+    def test_restore_rechecks_pending_results_between_preview_and_commit(self):
+        self.activate()
+        active = self.store.read().revision
+        self.assertEqual(self.store.restore(active, 1, preview=True)["unresolved_actions"], 0)
+        self.mode.write_text("pending")
+        self.confirm(self.send())
+        with self.assertRaisesRegex(Problem, "pending status check for print_labels"):
+            self.store.restore(active, 1)
+        self.assertEqual(self.store.read().revision, active)
+        # An unrelated edit and a restore that keeps the original build are safe.
+        update = self.store.read()
+        update.config.local_model = "local-example"
+        changed = self.store.save(update)
+        restored = self.store.restore(changed["revision"], active)
+        self.assertEqual(restored["unresolved_actions"], 1)
+        self.mode.write_text("ok")
+        self.assertEqual(operations.review(self.store, limit=1)["batch"]["confirmed"], 1)
+        self.assertEqual(self.store.restore(restored["revision"], 1)["unresolved_actions"], 0)
+        self.assertEqual(self.calls().count("commit"), 1)
+
+    def test_shared_adapter_rejects_partial_build_changes_without_enabling_other_tools(self):
+        self.activate()
+        self.stop(self.server)
+        self.script.write_text(DOUBLE + "\n# New build\n")
+        self.start()
+        current = assistant.dispatch(self.store, "inspect_connector", {"connector": "press"})
+        revision = self.store.read().revision
+        self.assertCountEqual(current["needs_review"], ["print_labels", "label_colors"])
+        for preview in (True, False):
+            with self.assertRaisesRegex(Problem, "print_labels"):
+                assistant.dispatch(
+                    self.store,
+                    "prepare_connector",
+                    {
+                        **self.options,
+                        "preview": preview,
+                        "operations": ["label_colors"],
+                        "build": current["build"],
+                        "revision": revision,
+                    },
+                )
+        edit = self.store.read()
+        edit.config.find("label_colors").build = current["build"]
+        with self.assertRaisesRegex(Problem, "one build"):
+            self.store.save(edit)
+        self.assertEqual(self.store.read().revision, revision)
+        # Revocation must stay possible even during a build change.
+        edit = self.store.read()
+        edit.config.find("print_labels").enabled = False
+        self.store.save(edit)
+        proposal = assistant.dispatch(
+            self.store,
+            "prepare_connector",
+            {
+                **self.options,
+                "operations": ["label_colors"],
+                "build": current["build"],
+                "revision": self.store.read().revision,
+            },
+        )
+        preparation.review(
+            self.store,
+            proposal["request"],
+            preparation.Review(action="approve", version=proposal["version"]),
+        )
+        self.assertFalse(self.store.read().config.find("print_labels").enabled)
+        self.assertNotIn("commit", self.calls())
+
     def test_review_warns_before_replacing_an_action_build(self):
         self.activate()
         self.stop(self.server)
@@ -510,6 +716,40 @@ os.execv(sys.executable,[sys.executable,"-B","adapter.py","--socket",sys.argv[2]
         self.assertIn("earlier receipts", effects["print_labels"])
         self.assertNotIn("earlier receipts", effects["label_colors"])
         self.assertNotIn("commit", self.calls())
+        # A customer accepts the old offer after the owner has read the proposal.
+        self.stop(self.server)
+        self.script.write_text(DOUBLE)
+        self.start()
+        self.mode.write_text("pending")
+        self.confirm(self.send())
+        self.assertTrue(preparation.details(self.store, update["request"])["outdated"])
+        with self.assertRaisesRegex(Problem, "changed after testing"):
+            preparation.review(
+                self.store,
+                update["request"],
+                preparation.Review(action="approve", version=update["version"]),
+            )
+        self.assertEqual(self.calls().count("commit"), 1)
+        self.assertEqual(onboarding.status(self.store)["unresolved_actions"], 1)
+        preparation.retest(self.store, update["request"], update["version"])
+        review = onboarding.review(self.store, update["request"])
+        self.assertFalse(review["outdated"])
+        self.assertTrue(any("1 unresolved action" in r["effect"] for r in review["proposal"]["reports"]))
+        # A finishes and B starts. The count alone has not changed.
+        with self.store.connect() as db:
+            receipt = db.execute("SELECT reference FROM operations").fetchone()[0]
+        self.assertNotIn(receipt, json.dumps(review))
+        self.mode.write_text("ok")
+        self.assertEqual(operations.review(self.store, limit=1)["batch"]["confirmed"], 1)
+        self.mode.write_text("pending")
+        self.confirm(self.send())
+        self.assertEqual(onboarding.status(self.store)["unresolved_actions"], 1)
+        with self.assertRaisesRegex(Problem, "changed after testing"):
+            preparation.review(
+                self.store,
+                update["request"],
+                preparation.Review(action="approve", version=review["version"]),
+            )
 
     def test_preflight_outage_allows_the_same_confirmation_after_recovery(self):
         self.activate()

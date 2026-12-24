@@ -468,6 +468,27 @@ class CustomerAccess(unittest.TestCase):
         self.assertEqual(fresh["values"], {"window": "Afternoon"})
         self.assertNotEqual(first["context"], fresh["context"])
 
+    def test_owner_never_contacts_an_adapter_on_behalf_of_a_customer(self):
+        from company_runtime import actions, operations
+
+        offer = self.send(self.alice)
+        with patch.object(actions.Job, "status", lambda job, _store, _customer: job.pending()):
+            pending = self.send(
+                self.alice, data={"confirm": offer["confirmation"]}, context=offer["context"]
+            )
+        self.assertEqual(pending["status"], "verifying")
+        previous = self.calls()
+        report = operations.review(self.store, limit=5)
+        self.assertEqual(report["unresolved"]["customer_required"], 1)
+        self.assertEqual(self.calls(), previous)
+        for value in (pending["reference"], self.alice, "demo_alice"):
+            self.assertNotIn(value, json.dumps(report))
+        status = {"tool": "operation_status", "inputs": {"reference": pending["reference"]}}
+        self.send(self.bob, data=status, expected=404)
+        self.assertEqual(self.send(self.alice, data=status)["status"], "confirmed")
+        self.assertEqual(operations.review(self.store)["unresolved"]["total"], 0)
+        self.assertEqual(self.calls().count("commit"), 1)
+
     def test_confirmation_and_status_belong_to_one_customer(self):
         offer = self.send(self.alice)
         self.assertEqual(offer["status"], "awaiting_confirmation")

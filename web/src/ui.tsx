@@ -187,12 +187,28 @@ export function Modal({
   );
 }
 
-export function VersionNotice({ details }: { details: Details }) {
+export function VersionNotice({
+  details,
+  effect,
+}: {
+  details: Details;
+  effect?: import("./api").ServiceEffect;
+}) {
   if (!details.config.capabilities.some((cap) => cap.enabled)) return null;
+  if (effect === "private") return null;
+  if (effect === "live")
+    return (
+      <p className="notice version-notice">
+        <strong>Published answers change immediately.</strong> Existing conversations continue.
+      </p>
+    );
   return (
     <p className="notice version-notice">
-      <strong>Is this agent live?</strong> Even saving a draft pauses online requests until restart. Plan the
-      update first. Earlier customer drafts and preferences won’t carry over.
+      <strong>Is this agent live?</strong>{" "}
+      {effect === "restart"
+        ? "Plan a restart before approval. This change ends existing conversations and resets saved requests and preferences."
+        : "Private drafts stay offline. Published answer values change immediately. Changes to active tools, permissions or business details require a restart and end existing conversations and saved preferences."}
+      {details.unresolved_actions > 0 && " Check unresolved actions in Connections first."}
     </p>
   );
 }
@@ -201,6 +217,7 @@ export type Confirmation = {
   title: string;
   message: string;
   button: string;
+  effect?: import("./api").ServiceEffect;
   danger?: boolean;
   act: () => Promise<void>;
 };
@@ -227,7 +244,7 @@ export function Confirm({
         <p>{action.message}</p>
         <Alert error={error} />
       </div>
-      {changes && <VersionNotice details={changes} />}
+      {changes && <VersionNotice details={changes} effect={action.effect} />}
       <div className="modal-foot">
         <button autoFocus disabled={busy} onClick={close}>
           Cancel

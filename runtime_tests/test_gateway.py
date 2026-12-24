@@ -21,7 +21,7 @@ from starlette.testclient import TestClient
 
 from company_runtime import cli, gateway, hosting, identity, onboarding, preparation, services, website
 from company_runtime.exchange import Exposure
-from company_runtime.models import Decision, Problem
+from company_runtime.models import Answer, Decision, Problem
 from company_runtime.protocols import AGENT, BASE, CARD, MANIFEST, MIME, SEND
 from company_runtime.storage import STATE, private_dir
 from company_runtime.store import Store
@@ -389,6 +389,109 @@ class Gateway(unittest.TestCase):
         reply = self.send(action("request_rental", {"quantity": "1"}), client=fresh)
         self.assertEqual(reply["metadata"]["inputs"], {"quantity": "1"})
         self.assertIn("item", reply["metadata"]["missing"])
+
+    def test_private_drafts_and_approved_answers_do_not_interrupt_active_conversations(self):
+        approval = self.send(action("leave_message", {"message": "Call back tomorrow"}))
+        stale = self.store.read()
+        disabled = Answer(
+            id="internal_notes",
+            kind="answer",
+            name="Draft",
+            description="Draft only.",
+            answer="Private example.",
+        )
+        for i in range(55):
+            change = self.store.read()
+            if i == 0:
+                change.config.capabilities.append(disabled)
+            change.config.find("internal_notes").answer = f"Private version {i}"
+            self.assertEqual(self.store.save(change)["service_effect"], "private")
+        # A stale editor must still refresh even when the previous change was private.
+        with self.assertRaises(Problem):
+            self.store.save(stale)
+        self.assertNotIn("internal_notes", self.client.get(CARD).text)
+        self.assertIn(HOURS, str(self.send(action("opening_hours", {}))))
+        update = onboarding.setup(
+            self.store,
+            onboarding.Setup.model_validate(
+                {
+                    "domain": "studio.example",
+                    "revision": self.store.read().revision,
+                    "tasks": [{"template": "opening_hours", "answer": "Every day from noon."}],
+                }
+            ),
+        )
+        self.assertEqual(update["service_effect"], "live")
+        self.assertIn(HOURS, str(self.send(action("opening_hours", {}))))
+        decision = preparation.review(
+            self.store,
+            update["request"],
+            preparation.Review(action="approve", version=update["version"]),
+        )
+        self.assertEqual(decision["service_effect"], "live")
+        self.assertIn("Every day from noon.", str(self.send(action("opening_hours", {}))))
+        self.assertEqual(self.store.read().service_revision, stale.revision)
+        # A service manager can still start with its originally approved unit.
+        with patch("company_runtime.gateway.uvicorn.Server.run") as serve:
+            gateway.serve(
+                self.store,
+                port=0,
+                proxy=True,
+                revision=stale.revision,
+                names=["opening_hours"],
+                accept=False,
+                questions="off",
+                signed=False,
+                clients=[],
+            )
+            serve.assert_called_once()
+        fresh = self.make_client()
+        packet = a2a({"text": "Confirm " + approval["metadata"]["confirmation"]}, approval["contextId"])
+        self.send(packet, client=fresh)
+        self.send(packet)
+        self.assertEqual(len(self.store.inbox()), 1)
+
+    def test_changing_the_precedence_of_enabled_services_requires_review(self):
+        edit = self.store.read()
+        edit.config.capabilities.reverse()
+        self.assertEqual(self.store.save(edit)["service_effect"], "restart")
+        self.assertEqual(self.client.get(CARD).status_code, 409)
+
+    def test_restore_cannot_revive_old_permissions_or_confirmations(self):
+        approval = self.send(action("leave_message", {"message": "Please call tomorrow."}))
+        edit = self.store.read()
+        initial = edit.revision
+        edit.config.find("leave_message").enabled = False
+        self.assertEqual(self.store.save(edit, dry_run=True)["service_effect"], "restart")
+        self.assertEqual(self.client.get(CARD).status_code, 200)
+        changed = self.store.save(edit)
+        preview = self.store.restore(changed["revision"], initial, preview=True)
+        self.assertTrue(preview["preview"])
+        self.assertEqual(preview["service_effect"], "restart")
+        self.assertEqual(self.store.read().revision, changed["revision"])
+        restored = self.store.restore(changed["revision"], initial)
+        self.assertEqual(self.store.read().service_revision, restored["revision"])
+        self.assertEqual(self.client.get(CARD).status_code, 409)
+        packet = a2a({"text": "Confirm " + approval["metadata"]["confirmation"]}, approval["contextId"])
+        self.send(packet, 404, client=self.make_client())
+        self.assertFalse(self.store.inbox())
+
+    def test_migration_preserves_an_existing_customer_confirmation(self):
+        import sqlite3
+        from contextlib import closing
+
+        approval = self.send(action("leave_message", {"message": "Can I collect a brochure?"}))
+        with closing(sqlite3.connect(self.store.file)) as db:
+            db.executescript(
+                "DROP TABLE release_checks; "
+                "ALTER TABLE versions DROP COLUMN service_revision; "
+                "ALTER TABLE operations DROP COLUMN resolved_at; "
+                "ALTER TABLE operations DROP COLUMN last_check; PRAGMA user_version=7;"
+            )
+        self.assertEqual(self.store.read().service_revision, 2)
+        packet = a2a({"text": "Confirm " + approval["metadata"]["confirmation"]}, approval["contextId"])
+        self.send(packet, client=self.make_client())
+        self.assertEqual(len(self.store.inbox()), 1)
 
     def test_draft_is_bound_to_channel_and_expires_without_extending_lifetime(self):
         packet = action("request_rental", {"item": "Projector"})

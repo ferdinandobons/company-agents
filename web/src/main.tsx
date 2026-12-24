@@ -166,6 +166,7 @@ function App() {
   const [error, setError] = useState<unknown>();
   const [toast, setToast] = useState("");
   const serial = useRef(0);
+  const selectedWorkspace = useRef<string | undefined>(undefined);
   const timer = useRef(0);
   const notice = (message: string) => {
     setToast(message);
@@ -173,7 +174,10 @@ function App() {
     timer.current = window.setTimeout(() => setToast(""), 3500);
   };
   const id = book?.details.workspace;
-  async function load(key?: string, message?: string) {
+  async function load(key?: string, message?: string, selecting = false) {
+    // A delayed save or reload from another business must not change the selection.
+    if (selecting) selectedWorkspace.current = key;
+    else if (key && selectedWorkspace.current !== key) return;
     const sequence = ++serial.current;
     try {
       const directory = await api<Directory>("workspaces");
@@ -186,12 +190,13 @@ function App() {
       }
       const details = await api<Details>(workspace + "/details");
       if (sequence !== serial.current) return;
+      selectedWorkspace.current = workspace;
       if (!directory.admin) sessionStorage.setItem("operator-workspace", workspace);
       setStart(undefined);
       if (workspace !== id) setUpdated(false);
       else if (
         book &&
-        details.revision !== book.details.revision &&
+        details.service_revision !== book.details.service_revision &&
         book.details.config.capabilities.some((c) => c.enabled)
       ) {
         setUpdated(true);
@@ -203,7 +208,10 @@ function App() {
       setError(undefined);
       if (message) notice(message);
     } catch (e) {
-      if (sequence === serial.current) setError(e);
+      if (sequence === serial.current) {
+        selectedWorkspace.current = id;
+        setError(e);
+      }
       throw e;
     }
   }
@@ -215,6 +223,27 @@ function App() {
     document.title =
       view + " · " + (book?.details.config.business.name ?? "Company Agents") + " · Company Agents";
   }, [view, book]);
+  // Only an owner who enabled checks can trigger a request. The server checks
+  // the preference and deadline again, including when several tabs open together.
+  useEffect(() => {
+    if (!id || !book?.details.updates.due) return;
+    let active = true;
+    api<Details["updates"]>(id + "/updates", { action: "due" })
+      .then((updates) => {
+        if (active)
+          setBook((old) =>
+            old?.details.workspace === id && old.details.updates.due
+              ? { ...old, details: { ...old.details, updates } }
+              : old,
+          );
+      })
+      .catch(() => {
+        // An unavailable check must never block the dashboard. The next local poll refreshes its status.
+      });
+    return () => {
+      active = false;
+    };
+  }, [id, book?.details.updates.due]);
   useEffect(() => {
     if (!id) return;
     let active = true;
@@ -223,6 +252,8 @@ function App() {
       try {
         const data = await api<{
           pending: number;
+          unresolved_actions: number;
+          updates: Details["updates"];
           review: number;
           revision: number;
           domain_lock: Details["domain_lock"];
@@ -239,7 +270,10 @@ function App() {
             const changedFeeds =
               old.details.source_version === data.source_version &&
               old.details.feeds.some((f) => f.expired !== data.expired_feeds.includes(f.id));
-            if (!modelChanged && !changedFeeds) return old;
+            const maintenanceChanged =
+              old.details.unresolved_actions !== data.unresolved_actions ||
+              JSON.stringify(data.updates) !== JSON.stringify(old.details.updates);
+            if (!modelChanged && !changedFeeds && !maintenanceChanged) return old;
             const directory = modelChanged
               ? {
                   ...old.directory,
@@ -254,7 +288,10 @@ function App() {
                   feeds: old.details.feeds.map((f) => ({ ...f, expired: data.expired_feeds.includes(f.id) })),
                 }
               : old.details;
-            return { directory, details };
+            return {
+              directory,
+              details: { ...details, updates: data.updates, unresolved_actions: data.unresolved_actions },
+            };
           });
           setPending(data.pending);
           setReview(data.review);
@@ -319,6 +356,7 @@ function App() {
     };
   }, [mobile]);
   const go = (v: View, reference?: string) => {
+    if (v !== view) setToast("");
     setTarget(reference);
     if (v === "Capabilities" && reference) {
       setSelection(reference);
@@ -334,9 +372,16 @@ function App() {
     setAdd(false);
     window.scrollTo({ top: 0 });
   };
+  useEffect(() => {
+    if (target !== "software-heading" && target !== "actions-heading") return;
+    const heading = document.getElementById(target);
+    heading?.focus({ preventScroll: true });
+    heading?.scrollIntoView({ block: "center" });
+  }, [target, view]);
   const choose = async (key: string) => {
     setChooser(false);
-    await load(key);
+    await load(key, undefined, true);
+    if (selectedWorkspace.current !== key) return;
     setCreate(false);
     setBrief("");
     setGuided(undefined);
@@ -429,13 +474,21 @@ function App() {
     review,
     tick,
     reload: (message) => load(id, message),
+    showUpdates: (updates) => {
+      setBook((old) =>
+        old && old.details.workspace === id ? { ...old, details: { ...old.details, updates } } : old,
+      );
+    },
     navigate: go,
     createWorkspace: () => setCreate(true),
     addCapability: (item) => setGuided(item ?? "choose"),
     notify: notice,
     save: async (config, message) => {
-      await api(id + "/config", { ...snapshot(d), config }, "PUT");
-      await load(id, message);
+      const saved = await api<{ service_effect?: string }>(id + "/config", { ...snapshot(d), config }, "PUT");
+      await load(
+        id,
+        saved.service_effect === "live" ? "Saved. Published answers now use the new values." : message,
+      );
     },
   };
   const link = (v: View, quick = false) => {
@@ -633,13 +686,35 @@ function App() {
           {!newer && updated && view !== "Connections" && (
             <div className="notice row update-notice" role="status">
               <span>
-                Version {d.revision} saved. If your agent is online, restart it with this version and check
-                the site.
+                Settings version {d.revision} saved. Restart any live agent with the reviewed settings and
+                check the site.
               </span>
               <button onClick={() => go("Connections")}>Review website</button>
               <button className="icon" aria-label="Dismiss update reminder" onClick={() => setUpdated(false)}>
                 <X size={15} />
               </button>
+            </div>
+          )}
+          {d.unresolved_actions > 0 && view !== "Connections" && (
+            <div className="notice row update-notice" role="status">
+              <span>
+                {d.unresolved_actions === 1
+                  ? "One action needs a status check."
+                  : d.unresolved_actions + " actions need a status check."}{" "}
+                Avoid sending anything twice.
+              </span>
+              <button onClick={() => go("Connections", "actions-heading")}>Review actions</button>
+            </div>
+          )}
+          {d.updates.available && view !== "Settings" && (
+            <div className="notice row update-notice" role="status">
+              <span>
+                Company Agents {d.updates.latest}{" "}
+                {d.updates.status === "unavailable"
+                  ? "was available at the last successful check."
+                  : "is available."}
+              </span>
+              <button onClick={() => go("Settings", "software-heading")}>Review update</button>
             </div>
           )}
           <Alert error={error} />

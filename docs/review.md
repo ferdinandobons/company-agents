@@ -30,6 +30,9 @@ The acceptance test for a new owner is simple. Open a clean copy, describe the b
 - [Customer access](../runtime_tests/test_customer_access.py) and [memory](../runtime_tests/test_customer_memory.py) cover separate customers, changed permissions, saved requests and expired offers. Verify the customer’s actual identity provider and authorization rules separately.
 - [Field checks](../runtime_tests/test_field_text.py) cover names, quantities and dates in English and Italian. [Conversation tests](evaluation.md) let you check the actual model separately with fictional requests.
 - [Backups and recovery](../runtime_tests/test_maintenance.py) check a separate restore destination. Practice recovery with the business and protect the backup.
+- [Live edits](../runtime_tests/test_gateway.py) preserve conversations across approved value changes and private drafts. Verify restarts separately for new permissions, tools and connections.
+- [Interrupted actions](../runtime_tests/test_adapters.py) cover lost replies, repeated confirmations, status checks and changes to a connection during review. A real integration still needs a durable business record and an idempotency key.
+- [Release checks](../runtime_tests/test_updates.py) cover opt-in, offline behavior, cached results and overlapping requests. The operator controls the switch to new code.
 
 ## What still needs a pilot
 

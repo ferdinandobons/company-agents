@@ -51,7 +51,7 @@ Restart with `--expose leave_message --accept-requests` for an approved message 
 3. `pending` plus a private `reference` means the message reached the staff inbox. A lookup using `{"data":{"tool":"request_status","inputs":{"reference":"REPLACE_WITH_THE_PRIVATE_REFERENCE"}}}` returns the current status and any final reply. Use a new message ID for a fresh lookup. Anyone with this reference can read the reply through an authorized tool. Keep it private.
 4. If the connection drops, retry the same confirmation in the same context. Starting a new conversation and submitting a new offer may create another request. A paid model call interrupted before saving its result can consume another attempt.
 
-The gateway pins the workspace revision and selected tools. A conversation lasts up to one hour and 24 messages, with up to 512 unexpired conversations per business. Expired records are removed on later activity. The process limits incoming message or signed requests to 120 per minute. Configure additional traffic controls at your proxy. Anonymous A2A can serve public answers, staff requests and explicitly allowed low-risk actions. It cannot verify a customer's identity.
+The gateway checks the approved service revision and selected tools. Compatible edits keep conversations open. A change to permissions, connections or enabled tools requires a new service revision and ends access to the previous conversations. A conversation lasts up to one hour and 24 messages, with up to 512 unexpired conversations per business. Expired records are removed on later activity. The process limits incoming message or signed requests to 120 per minute. Configure additional traffic controls at your proxy. Anonymous A2A can serve public answers, staff requests and explicitly allowed low-risk actions. It cannot verify a customer's identity.
 
 ### Confirm an action in a business system
 
@@ -61,7 +61,7 @@ Only a reply with `awaiting_confirmation` contains an offer. Check the returned 
 
 Both staff previews and connected offers include `expires_at` in Unix seconds and a UTC deadline in the reply. `expires_in_seconds` is the lifetime **at issue**. Retrying the same message returns the original reply and never extends its deadline.
 
-If the service explicitly says the adapter failed before submission, retry the same confirmation with the same message ID before the deadline. After an interrupted response, keep the same message ID and body. If you have a receipt, check its status. A new order is unsafe until the business can establish the first outcome.
+If the service explicitly says the adapter failed before submission, retry the same confirmation with the same message ID before the deadline. After an interrupted response, keep the same message ID and body. If you have a receipt, check its status. Ask the business to [check the original action](maintenance.md#check-an-uncertain-action) before trying a new one. New status lookups are available for seven days after a confirmed or declined result. Replaying a previous message can still return its original reply until the conversation expires.
 
 ## Other channels
 

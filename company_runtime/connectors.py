@@ -18,7 +18,7 @@ from .connector_sdk import LIMIT, PROTOCOL, encode
 from .customer_access import DENIED, Customer, credentials
 from .models import SLUG, AnswerText, Connected, FieldValue, Handle, Json, Model, Problem, parse
 from .storage import HOME, STATE, inside
-from .store import Store
+from .store import Store, unresolved
 
 CHANGED = "The business adapter changed. Inspect and review its operations again."
 INVALID = "The business system returned an incomplete or inconsistent reply."
@@ -343,8 +343,11 @@ def setup(store: Store, form: Inspect) -> Json:
         for c in snapshot.config.capabilities
         if isinstance(c, Connected) and c.enabled and c.connector == form.connector
     ]
+    with store.connect() as db:
+        pending = unresolved(db, connector=form.connector)
     return {
         "connector": form.connector,
+        "unresolved_actions": pending,
         "revision": snapshot.revision,
         "needs_review": [
             c.id for c in bound if specs.get(c.id) != c.model_copy(update={"enabled": False})
@@ -353,5 +356,7 @@ def setup(store: Store, form: Inspect) -> Json:
         "operations": [
             cap.model_dump(exclude={"connector", "build", "kind", "enabled"}) for cap in specs.values()
         ],
-        "next": "Probe guest operations with test data. For protected tools, check customer access on a test backend. Review the build, permissions and memory fields before activation.",
+        "next": f"Review ./companyagents -w {store.key} operations before replacing the adapter. Never repeat an action."
+        if pending
+        else "Probe guest operations with test data. For protected tools, check customer access on a test backend. Review the build, permissions and memory fields before activation.",
     }

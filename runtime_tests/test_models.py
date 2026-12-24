@@ -71,6 +71,70 @@ class ModelFlow(unittest.TestCase):
             send.assert_not_called()
         self.assertEqual(agent.status()["remaining"], 1)
 
+    def test_live_question_accepts_private_edits_during_inference_and_honors_revocation(self):
+        agent = language.Agent(self.store, providers.DeepSeek("fictional-test-credential"), limit=3)
+        initial = self.store.read()
+        form = language.Question(
+            question=QUESTION,
+            confirm_paid=True,
+            service_revision=initial.service_revision,
+            allowed_tools=["leave_message"],
+        )
+
+        def finish(_payload):
+            change = self.store.read()
+            if change.config.local_model:
+                change.config.find("leave_message").enabled = False
+            else:
+                change.config.local_model = "local-example"
+            self.store.save(change)
+            return completion(providers.MODEL, SELECTION)
+
+        with patch.object(providers.DeepSeek, "_request", side_effect=finish) as calls:
+            self.assertEqual(agent.ask(form)["status"], "preview")
+            with self.assertRaises(Problem):
+                agent.ask(form.model_copy(update={"revision": initial.revision}))
+            self.assertEqual(calls.call_count, 1)
+            for _ in range(2):
+                with self.assertRaises(Problem) as failure:
+                    agent.ask(form)
+                self.assertEqual(failure.exception.status, 409)
+            self.assertEqual(calls.call_count, 2)
+
+    def test_mcp_question_follows_content_edits_but_keeps_explicit_pins_and_revocation(self):
+        agent = language.Agent(self.store, providers.DeepSeek("fictional-test-credential"), limit=3)
+        question = language.Question(question=QUESTION, confirm_paid=True)
+        original = self.store.read()
+
+        def finish(_payload):
+            change = self.store.read()
+            if change.config.local_model:
+                change.config.find("leave_message").enabled = False
+            else:
+                change.config.local_model = "local-example"
+            self.store.save(change)
+            return completion(providers.MODEL, SELECTION)
+
+        with (
+            patch.object(language, "query", side_effect=lambda _, form: agent.ask(form)),
+            patch.object(providers.DeepSeek, "_request", side_effect=finish) as calls,
+        ):
+            self.assertEqual(language.guest_preview(self.store, question)["status"], "preview")
+            with self.assertRaises(Problem):
+                language.guest_preview(
+                    self.store, question.model_copy(update={"revision": original.revision})
+                )
+            self.assertEqual(calls.call_count, 1)
+            with self.assertRaises(Problem) as failure:
+                language.guest_preview(self.store, question)
+            self.assertEqual(failure.exception.status, 409)
+            with self.assertRaises(Problem):
+                language.guest_preview(
+                    self.store,
+                    question.model_copy(update={"service_revision": original.service_revision}),
+                )
+            self.assertEqual(calls.call_count, 2)
+
     def test_session_change_before_inference_costs_no_attempt(self):
         agent = language.Agent(self.store, providers.Local("other", 11434), limit=1, service=True)
         form = language.RouteOnly(

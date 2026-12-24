@@ -356,6 +356,33 @@ class Installation(unittest.TestCase):
                 self.reuse("plan", "--bundle", str(parent / "next"))
         self.assertEqual(bundle_contents(original), before)
 
+    def test_reuse_keeps_the_launch_command_after_an_answer_update(self):
+        self.bundle()
+        change = onboarding.setup(
+            self.store,
+            onboarding.Setup.model_validate(
+                {
+                    "domain": BASE["domain"],
+                    "revision": 2,
+                    "tasks": [{"template": "opening_hours", "answer": "Weekdays until 7 pm."}],
+                }
+            ),
+        )
+        self.assertEqual(change["service_effect"], "live")
+        preparation.review(
+            self.store,
+            change["request"],
+            preparation.Review(action="approve", version=change["version"]),
+        )
+        result = self.reuse("plan", "--bundle", str(self.root / "updated"))
+        self.assertEqual((result["revision"], result["service_revision"]), (3, 2))
+        self.assertEqual(result["changed_service_files"], [])
+        self.assertEqual(self.reuse("updated")["reused_revision"], 2)
+        self.assertEqual(
+            (self.root / "plan/company-studio-customer.service").read_bytes(),
+            (self.root / "updated/company-studio-customer.service").read_bytes(),
+        )
+
     def test_reuse_keeps_public_scope_when_other_tools_are_added(self):
         self.bundle("--poppy", "--poppy-client", "https://assistant.example/client", "--port", "9224")
         previous = self.root / "plan"

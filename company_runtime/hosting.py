@@ -57,7 +57,8 @@ class SavedSelection(Model):
             workspace=snapshot.workspace,
             domain=business.domain,
             runtime_host=business.runtime_host,
-            revision=snapshot.revision,
+            # Match the revision pinned by the service command and its selection marker.
+            revision=snapshot.service_revision,
             selection=selection,
         )
 
@@ -131,7 +132,16 @@ def plan(store: Store, flags: Namespace) -> Json:
     customer_access.check_gateway(scope.tools(snapshot.config), proxy=True, signed=args.poppy)
     tools = scope.catalog(snapshot.config)
     prefix = ["./companyagents", "-w", store.key]
-    cmd = [*prefix, "gateway", "--proxy", "--port", str(args.port), "--revision", str(snapshot.revision)]
+    # Keep launch commands identical across compatible content edits.
+    cmd = [
+        *prefix,
+        "gateway",
+        "--proxy",
+        "--port",
+        str(args.port),
+        "--revision",
+        str(snapshot.service_revision),
+    ]
     for name in sorted(scope.allowed):
         cmd.extend(["--expose", name])
     if args.agent_path:
@@ -201,6 +211,7 @@ def plan(store: Store, flags: Namespace) -> Json:
     return {
         "workspace": store.key,
         "revision": snapshot.revision,
+        "service_revision": snapshot.service_revision,
         "selection_record": SavedSelection.for_business(snapshot, args).model_dump(),
         "reused_revision": reused,
         "status": "proposal",

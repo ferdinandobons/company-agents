@@ -263,6 +263,86 @@ export function NewBusiness({
   );
 }
 
+function Software({ actions: a }: { actions: Actions }) {
+  const { updates: info, workspace } = a.details;
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>();
+  const status = {
+    unchecked: "No saved release check.",
+    checking: "Checking GitHub…",
+    current: "This matches the latest release checked.",
+    available: "A new release is available.",
+    ahead: "This installation is newer than the latest release checked.",
+    unavailable: "Couldn’t check GitHub. Try again in a minute. Your agent can keep working.",
+  }[info.status];
+  const check = async (action: "check" | "enable" | "disable") => {
+    setBusy(true);
+    setError(undefined);
+    try {
+      const updates = await api<Details["updates"]>(workspace + "/updates", { action });
+      a.showUpdates(updates);
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section className="panel pad stack" aria-labelledby="software-heading">
+      <h2 id="software-heading" tabIndex={-1}>
+        Software updates
+      </h2>
+      <div role="status">
+        <strong>Company Agents {info.installed}</strong>
+        <p>{busy ? "Updating release information…" : status}</p>
+        {info.latest && info.checked_at && (
+          <small>
+            Last successful check · {new Date(info.checked_at * 1000).toLocaleString()} ·{" "}
+            <a href={info.releases} target="_blank" rel="noopener noreferrer">
+              Release {info.latest}
+            </a>
+          </small>
+        )}
+      </div>
+      <p>
+        Checks contact GitHub from this server. They send no business or customer details. Nothing is
+        installed automatically.
+      </p>
+      <div className="row">
+        <button
+          type="button"
+          disabled={busy || info.offline || info.status === "checking"}
+          onClick={() => check("check")}
+        >
+          Check now
+        </button>
+        <button
+          type="button"
+          disabled={busy || (info.offline && !info.enabled)}
+          onClick={() => check(info.enabled ? "disable" : "enable")}
+        >
+          {info.enabled ? "Turn off daily checks" : "Enable daily checks"}
+        </button>
+      </div>
+      <small>
+        {info.offline
+          ? "Release checks are disabled on this server."
+          : "Check now reuses results for one minute. Daily checks run when the dashboard is open or you start Company Agents in the terminal. Turning them off clears the saved result."}
+      </small>
+      <Alert error={error} />
+      {info.available && (
+        <Snippet
+          primary
+          label="Copy update request"
+          code={
+            "Review the latest stable Company Agents release for this installation. Follow docs/maintenance.md. Check all workspaces for unresolved actions. Explain the changes, backup, downtime and recovery plan. Wait for my approval before making changes. Test the backup in isolation and verify the upgraded services."
+          }
+        />
+      )}
+    </section>
+  );
+}
+
 export function Settings({ actions: a }: { actions: Actions }) {
   const d = a.details;
   const [business, setBusiness] = useState(d.config.business);
@@ -272,39 +352,42 @@ export function Settings({ actions: a }: { actions: Actions }) {
   const base = "./companyagents -w " + d.workspace;
   return (
     <>
-      <Header title="Settings" subtitle="Business details, admin access and AI model">
+      <Header title="Settings" subtitle="Business details, admin access, AI model and software updates">
         <button onClick={() => download(snapshot(d), d.workspace + ".json")}>
           <Download size={15} />
           Export JSON
         </button>
       </Header>
       <div className="page-grid">
-        <form
-          className="panel pad stack"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            setBusy(true);
-            setError(undefined);
-            try {
-              await a.save({ ...d.config, business }, "Local settings saved");
-            } catch (e) {
-              setError(e);
-            } finally {
-              setBusy(false);
-            }
-          }}
-        >
-          <h2>Business details</h2>
-          <BusinessFields business={business} change={setBusiness} domainLock={d.domain_lock} />
-          <small>Saving updates this workspace. Your DNS and website routes stay the same.</small>
-          {changed && <VersionNotice details={d} />}
-          <Alert error={error} />
-          <div className="row end">
-            <button className="primary" disabled={!changed || busy}>
-              Save settings
-            </button>
-          </div>
-        </form>
+        <div className="stack">
+          <form
+            className="panel pad stack"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setBusy(true);
+              setError(undefined);
+              try {
+                await a.save({ ...d.config, business }, "Local settings saved");
+              } catch (e) {
+                setError(e);
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            <h2>Business details</h2>
+            <BusinessFields business={business} change={setBusiness} domainLock={d.domain_lock} />
+            <small>Saving updates this workspace. Your DNS and website routes stay the same.</small>
+            {changed && <VersionNotice details={d} effect="restart" />}
+            <Alert error={error} />
+            <div className="row end">
+              <button className="primary" disabled={!changed || busy}>
+                Save settings
+              </button>
+            </div>
+          </form>
+          <Software actions={a} />
+        </div>
         <aside className="stack">
           <AccessButton actions={a} settings />
           <AgentButton actions={a} section />
@@ -346,10 +429,46 @@ export function Settings({ actions: a }: { actions: Actions }) {
 
 export function History({ actions: a }: { actions: Actions }) {
   const [action, setAction] = useState<Confirmation>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>();
+  const [unresolved, setUnresolved] = useState(0);
   const d = a.details;
+  const preview = async (target: number) => {
+    const path = d.workspace + "/restore";
+    const change = { revision: d.revision, target };
+    setBusy(true);
+    setError(undefined);
+    try {
+      const impact = await api<{
+        changed: boolean;
+        service_effect?: import("./api").ServiceEffect;
+        unresolved_actions: number;
+      }>(path, { ...change, preview: true });
+      if (!impact.changed) {
+        a.notify("These settings already match the current version.");
+        return;
+      }
+      setUnresolved(impact.unresolved_actions);
+      setAction({
+        title: "Restore version " + target + "?",
+        message: "Restores settings and tools as a new version. Inbox and synced data stay unchanged.",
+        button: "Restore settings",
+        effect: impact.service_effect,
+        act: async () => {
+          await api(path, change);
+          await a.reload("Restored version " + target);
+        },
+      });
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
     <>
       <Header title="History" subtitle="Restore the last 50 configurations." />
+      <Alert error={error} />
       <section className="panel versions">
         {d.history.map((row) => (
           <div key={row.id} className="version">
@@ -368,21 +487,7 @@ export function History({ actions: a }: { actions: Actions }) {
                 Current
               </span>
             ) : (
-              <button
-                className="compact"
-                onClick={() =>
-                  setAction({
-                    title: "Restore version " + row.id + "?",
-                    message:
-                      "Restores settings and tools as a new version. Inbox and synced data stay unchanged.",
-                    button: "Restore settings",
-                    act: async () => {
-                      await api(d.workspace + "/restore", { revision: d.revision, target: row.id });
-                      await a.reload("Restored version " + row.id);
-                    },
-                  })
-                }
-              >
+              <button className="compact" disabled={busy} onClick={() => preview(row.id)}>
                 <Undo2 size={14} />
                 Restore
               </button>
@@ -390,7 +495,13 @@ export function History({ actions: a }: { actions: Actions }) {
           </div>
         ))}
       </section>
-      {action && <Confirm action={action} changes={d} close={() => setAction(undefined)} />}
+      {action && (
+        <Confirm
+          action={action}
+          changes={{ ...d, unresolved_actions: Math.max(unresolved, d.unresolved_actions) }}
+          close={() => setAction(undefined)}
+        />
+      )}
     </>
   );
 }

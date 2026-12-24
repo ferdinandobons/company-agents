@@ -45,7 +45,9 @@ On any page, open **?** and choose **Explain this page** or **Replay tutorial**.
 | **History** | Inspect previous configuration versions. Restoring one creates a new version. It leaves orders, staff replies and imported business records in place. |
 | **Settings** | Check the domain and agent host, manage admin access and review model use. **Try a question** can make a paid call if DeepSeek is active. Read the [sharing details](protocols.md#optional-model-sessions) first. |
 
-**Before changing a live agent**, agree on a backup, restart and [verification plan](server.md#reuse-the-public-settings). Every new configuration version, even a saved draft, pauses the old customer service. Earlier customer drafts and preferences do not carry over. Saving a configuration does not update your website or DNS.
+**Before changing a live agent**, review [what can change while it runs](maintenance.md#everyday-requests). Private drafts and approved answer edits can keep conversations open. Changes to active tools, permissions, connections or business details require a restart. Saving settings leaves your website and DNS alone.
+
+**Connections** flags actions awaiting a result. Use [the original status check](maintenance.md#check-an-uncertain-action) before switching connectors. **Settings → Software updates** shows the installed version and lets you check GitHub. Release notices never install software.
 
 ## Try customer access on this computer
 
@@ -154,4 +156,4 @@ Run `./companyagents -w ID readiness --check-site DIR` for the saved deployment 
 
 From another network, fetch the four public documents and the guide on the approved hosts. Compare their hostnames and listed tools to the plan. Test a read-only request using [the protocol guide](protocols.md). Check that the admin site requires sign-in. Test writes only with permission and disposable records. Neither a DNS record nor a browser rendering the site proves an agent used a protocol.
 
-A settings change stops the old customer interface from serving the previous revision. Recheck `status`, `verify` and `hosting`, review the new selection and restart the customer process. Restore earlier settings with `history` and `restore` if needed. To take access offline, withdraw the proxy routes and stop the corresponding processes. The private workspace stays on disk.
+For changes marked `restart`, the old customer interface stops serving as soon as the change is saved. Recheck `status`, `verify` and `hosting`, review the new selection and restart the customer process. Restore earlier settings with `history` and `restore` if needed. To take access offline, withdraw the proxy routes and stop the corresponding processes. The private workspace stays on disk.

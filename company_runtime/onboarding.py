@@ -185,6 +185,10 @@ def status(store: Store) -> Json:
         "customer_tools": tools,
         "open_setup_requests": len(requests),
         "staff_requests": data["pending"],
+        "service_revision": data["service_revision"],
+        "updates": data["updates"],
+        "unresolved_actions": data["unresolved_actions"],
+        **({"review_actions": prefix + "operations"} if data["unresolved_actions"] else {}),
         "source_version": data["source_version"],
         "source_versions": {feed["id"]: feed["version"] for feed in data["feeds"]},
         "expired_sources": expired,
@@ -213,8 +217,16 @@ def review(store: Store, request: str) -> Json:
         if job["outdated"]:
             steps["next"] = f"{prefix}retest {request} --version {version}"
         else:
+            effect = job["service_effect"]
+            steps["service_effect"] = effect
+            steps["unresolved_actions"] = job["unresolved_actions"]
+            impact = {
+                "restart": "If online, agree on a restart and check unresolved actions first.",
+                "live": "Published answers change immediately. Active conversations continue.",
+                "private": "Live services stay unchanged.",
+            }[effect]
             steps["next"] = (
-                "Show this version, proposed tools and test results. Agree on any live restart. Wait for the owner's approval."
+                f"Show this version, proposed tools and test results. {impact} Wait for the owner's approval."
             )
             steps["after_approval"] = f"{prefix}decide {request} approve --version {version}"
     return {
@@ -364,6 +376,7 @@ def setup(store: Store, form: Setup) -> Json:
         "version": evidence["version"],
         "outdated": evidence["outdated"],
         "reports": package["reports"] if package else [],
+        **{k: evidence[k] for k in ("service_effect", "unresolved_actions") if k in evidence},
         "proposed": [change["capability"] for change in package["plan"]["changes"]] if package else [],
         "next": evidence.get("next", f"./companyagents -w {store.key} review {key}"),
         **({"after_approval": evidence["after_approval"]} if "after_approval" in evidence else {}),

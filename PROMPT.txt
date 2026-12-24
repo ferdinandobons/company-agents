@@ -1,7 +1,8 @@
 Install and configure Company Agents for my business.
 https://github.com/ferdinandobons/company-agents
 
-Get or reuse the project. Read AGENTS.md.
+Reuse my installation. For a new one, get the latest
+stable release from GitHub. Read AGENTS.md.
 Guide me in my language, one step at a time.
 Use my project and relevant business memories
 to suggest useful services and connections.

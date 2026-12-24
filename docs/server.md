@@ -105,13 +105,15 @@ systemctl is-active company-studio-example-customer.service company-studio-examp
 
 Keep the private directory that matches the installed services. Its `selection.json` records the exact business, ports, public tools, request permissions, model choices, allowance and admin selection. It contains no credentials or customer records. A check against the customer service file detects accidental edits. Verify the source and compare it with the installed services before trusting it. A saved plan alone cannot tell you what is running.
 
-For an hours change, first confirm the current selection and check that a replacement can run. Check access, service limits, available storage and rollback before approving the new settings. After the owner approves the local change, generate a fresh directory for the new revision.
+Read [the effect of the change](maintenance.md#everyday-requests) before activation. A private draft or an approved change to an existing answer value, such as new opening hours, keeps the same `service_revision`. The running process and its launch command stay valid. Verify the published answer with a fresh request. Do not restart just because the settings counter advanced.
+
+For a change marked `restart`, confirm the current selection and [check pending actions](maintenance.md#check-an-uncertain-action). Check access, service limits, available storage and rollback before approval. After approval, generate a fresh directory for the new revision.
 
 ```sh
 ./companyagents -w studio-example hosting --reuse .company-hosting --bundle .company-hosting-next
 ```
 
-Check `reused_revision`, `revision` and `changed_service_files`. These differences are relative to the previous bundle. For an hours change on the same host, expect only the customer service to change. Check the actual installed files as well. After approval install only the changed definitions, reload systemd and restart the affected services. Run `hosting --reuse .company-hosting-next --check` and try the updated answer. Keep the new directory as the reference for the next update.
+Check `reused_revision`, `revision`, `service_revision` and `changed_service_files`. These differences are relative to the previous bundle. New launch commands pin `--revision` to the last change that required a restart. Moving to a different code directory can also change the service paths. Check the actual installed files as well. After approval install only the changed definitions, reload systemd and restart the affected services. Run `hosting --reuse .company-hosting-next --check` and try the updated answer. Keep the new directory as the reference for the next update.
 
 Reuse never adds a new service to the public list. If the owner wants a different selection, an old bundle lacks a selection record or a selected tool is disabled, review the installed services and give `hosting` the complete approved choices again. Never mix new settings with `--reuse`.
 

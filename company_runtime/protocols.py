@@ -249,7 +249,7 @@ def poppy(
         cid, op = match.groups()
     require(method == ("GET" if op == "events" else "POST"), "invalid_request", 405)
     if op == "events" and cid:
-        return read_poppy_page(store, subject, cid, cursor), 200
+        return read_poppy_page(store, scope, subject, cid, cursor), 200
     mid = body.get("id")
     if not isinstance(mid, str) or not identity.ID.fullmatch(mid):
         raise Problem("invalid_request")
@@ -298,11 +298,11 @@ def poppy(
         )
     if cursor:
         require(cid, "invalid_cursor")
-        read_poppy_page(store, subject, str(cid), cursor)
+        read_poppy_page(store, scope, subject, str(cid), cursor)
     packet = exchange(store, scope, turn)
     code = 201 if op == "start" else 202
     if "wait" not in params:
         return {"conversation_id": packet["context"]}, code
     if "poppy_page" in packet:
         return page(packet["context"], packet["poppy_page"], cursor), code
-    return read_poppy_page(store, subject, packet["context"], cursor), code
+    return read_poppy_page(store, scope, subject, packet["context"], cursor), code

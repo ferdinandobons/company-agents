@@ -10,7 +10,7 @@ A customer asks if two projectors are available. Then they ask “How much for t
 | **Request Memory** | Selected inputs when the customer asks to save a connected request. Off by default. | Once resumed, forgotten or expired. Choose 1–720 hours per tool. |
 | **Customer Preferences** | Fixed choices a signed-in customer explicitly saves for one connected tool. Off by default. | When cleared or 90 days after the last save. Saving replaces the whole set for that tool. |
 
-Resume through the same business, channel, tools and settings. Protected requests also need the same customer and permission version. A settings revision makes earlier drafts and preferences unavailable.
+Resume through the same business, channel, tools and permissions. Protected requests also need the same customer and permission version. Private drafts and edits to existing answer values keep this context. A change marked `restart` ends access to earlier conversations, saved requests and preferences. Restoring the previous settings does not reopen them.
 
 ## Configure the business adapter
 
@@ -98,4 +98,6 @@ Preferences fill missing fields only when a new conversation starts with a struc
 
 `./companyagents -w ID memory` shows counts only. Expiry blocks reuse immediately. Later conversation activity removes expired rows. Run `./companyagents -w ID memory --purge-expired` to remove expired conversation records, replay data, sessions, saved requests and preferences without waiting for traffic.
 
-Clearing a draft or preference leaves previous replies available for retries until the conversation expires. Poppy also keeps conversation events during this period. Memory cleanup leaves backups, inbox submissions and business orders alone. You can check a resolved receipt for up to seven days from submission while the same action, adapter build and customer access remain available. Before changing them, [reconcile outstanding actions](adapter.md) with the business system.
+Clearing a draft or preference leaves previous replies available for retries until the conversation expires. Poppy also keeps conversation events during this period. Memory cleanup leaves backups, inbox submissions and business records alone.
+
+New status lookups work for seven days after the first confirmed or declined result, provided the same action, adapter build and customer access remain available. Older receipts with no recorded resolution time use the original submission time. Unresolved actions stay available for investigation. Before changing a connection, [check outstanding actions](maintenance.md#check-an-uncertain-action) with the business system.

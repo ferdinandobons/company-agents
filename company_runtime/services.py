@@ -207,6 +207,7 @@ def generate(store: Store, plan: Json, flags: Namespace) -> Json:
         "published": False,
         "workspace": store.key,
         "revision": plan["revision"],
+        "service_revision": plan["service_revision"],
         "directory": str(directory),
         "files": list(files),
         "static_files": list(website),

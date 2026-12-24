@@ -139,6 +139,33 @@ class AdminTests(unittest.TestCase):
         self.assertEqual(response.json(), {"signedIn": True})
         return response
 
+    def test_release_checks_are_opt_in_and_limited_to_the_signed_in_workspace(self):
+        self.provision()
+        path = "/api/sample/updates"
+        with patch("company_runtime.updates._latest", return_value="v12.0.0") as fetch:
+            self.assertEqual(self.client.post(path, json={"action": "check"}).status_code, 401)
+            self.login()
+            self.assertEqual(
+                self.client.post("/api/other/updates", json={"action": "check"}).status_code, 403
+            )
+            self.assertEqual(
+                self.client.post(
+                    path, json={"action": "check", "url": "https://other.example"}
+                ).status_code,
+                422,
+            )
+            self.assertEqual(
+                self.client.post(path, json={"action": "due"}).json()["status"], "unchecked"
+            )
+            fetch.assert_not_called()
+            self.assertTrue(self.client.post(path, json={"action": "enable"}).json()["enabled"])
+            self.assertEqual(
+                self.client.get("/api/sample/details").json()["updates"]["latest"], "v12.0.0"
+            )
+            self.assertFalse(self.other.details()["updates"]["enabled"])
+            self.assertFalse(self.client.post(path, json={"action": "disable"}).json()["enabled"])
+            fetch.assert_called_once()
+
     def test_dashboard_addresses_and_owner_domain_follow_the_workspace(self):
         self.assertIsNone(self.store.details()["domain_lock"])
         self.provision()

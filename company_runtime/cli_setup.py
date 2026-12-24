@@ -9,7 +9,7 @@ from pathlib import Path
 
 import company_agent as planner
 
-from . import onboarding, preparation
+from . import onboarding, preparation, updates
 from .cli_common import Commands, input_file
 from .models import Config, Json, Problem
 from .store import Store, workspaces
@@ -23,6 +23,22 @@ def register(commands: Commands) -> None:
     )
     phases.add_argument("--phase", type=int, choices=range(1, 9), help="Focus on a single setup phase")
     commands.local("install", installation, "Check the installation and dashboard assets")
+    notices = commands.add(
+        "updates",
+        lambda store, args: updates.run(store, args.action),
+        "Show saved release information. Checking contacts GitHub and never installs software.",
+        auto=True,
+    )
+    notices.set_defaults(action="status")
+    choice = notices.add_mutually_exclusive_group()
+    for action, purpose in (
+        ("check", "Check GitHub now. Reuse a result from the last minute"),
+        ("enable", "Check GitHub up to once a day when you start the CLI or open the dashboard"),
+        ("disable", "Stop automatic checks and clear the saved result"),
+    ):
+        choice.add_argument(
+            "--" + action, dest="action", action="store_const", const=action, help=purpose
+        )
     commands.local("try", trial, "Try a fictional business in temporary storage without credentials")
     commands.local("list", lambda _: workspaces(), "List local workspaces")
     commands.local(

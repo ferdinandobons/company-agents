@@ -34,7 +34,10 @@ def copy_settings(source: Store, root: Path) -> tuple[Store, int]:
         feeds = {c.feed for c in snapshot.config.capabilities if c.enabled and isinstance(c, Feed)}
         clone._initialize(snapshot.config)
         with clone.connect(write=True) as out:
-            out.execute("UPDATE versions SET id=? WHERE id=1", (snapshot.revision,))
+            out.execute(
+                "UPDATE versions SET id=?, service_revision=? WHERE id=1",
+                (snapshot.revision, snapshot.service_revision),
+            )
             for feed in feeds:
                 for table, column in (("feeds", "id"), ("record", "feed"), ("refresh_rules", "feed")):
                     for row in db.execute(f"SELECT * FROM {table} WHERE {column}=?", (feed,)):

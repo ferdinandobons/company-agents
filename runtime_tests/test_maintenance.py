@@ -112,6 +112,10 @@ class Maintenance(unittest.TestCase):
     def test_candidate_code_migrates_only_a_disposable_copy_of_version_six(self):
         with closing(sqlite3.connect(self.business.file)) as db:
             db.executescript(
+                "DROP TABLE release_checks; "
+                "ALTER TABLE versions DROP COLUMN service_revision; "
+                "ALTER TABLE operations DROP COLUMN resolved_at; "
+                "ALTER TABLE operations DROP COLUMN last_check; "
                 "DROP TABLE saved_requests; DROP TABLE preferences; "
                 "ALTER TABLE operations DROP COLUMN customer; PRAGMA user_version=6;"
             )

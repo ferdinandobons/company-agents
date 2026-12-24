@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import secrets
 import sqlite3
@@ -24,7 +25,16 @@ from .models import (
     Short,
     Snapshot,
 )
-from .store import Store, feeds, latest, mark, timestamp
+from .store import (
+    Store,
+    check_connector_builds,
+    feeds,
+    latest,
+    mark,
+    service_effect,
+    timestamp,
+    unresolved,
+)
 
 BriefId = Annotated[str, StringConstraints(pattern=r"^task_[0-9a-f]{16}$")]
 
@@ -190,14 +200,21 @@ def details(store: Store, key: str) -> Json:
         row = get_row(db, key)
         package = json.loads(row["proposal"]) if row["proposal"] else None
         outdated = False
+        impact: Json = {}
         if package and row["status"] == "review":
             current = latest(db, store.key)
             try:
                 plan = Proposal.model_validate(package["plan"])
-                outdated = plan.revision != current.revision or evaluate(db, current, plan)[1] != package
+                proposed, tested = evaluate(db, current, plan)
+                outdated = plan.revision != current.revision or tested != package
+                if not outdated:
+                    impact = {
+                        "service_effect": service_effect(current.config, proposed.config),
+                        "unresolved_actions": unresolved(db),
+                    }
             except (Problem, ValueError):
                 outdated = True
-        return {**dialogue(row), "proposal": package, "outdated": outdated}
+        return {**dialogue(row), "proposal": package, "outdated": outdated, **impact}
 
 
 def conversation_plan(snapshot: Snapshot) -> Json:
@@ -278,6 +295,20 @@ def context(store: Store, key: str | None = None) -> Json:
         }
 
 
+def _pending_review(db: sqlite3.Connection, before: Connected) -> tuple[int, str]:
+    """Bind the review to the exact pending set without exposing receipt references."""
+    digest = hashlib.sha256()
+    count = 0
+    for row in db.execute(
+        "SELECT reference FROM operations WHERE outcome IS NULL "
+        "AND tool=? AND connector=? AND build=? ORDER BY reference",
+        (before.id, before.connector, before.build),
+    ):
+        digest.update(row[0].encode("ascii") + b"\n")
+        count += 1
+    return count, digest.hexdigest()
+
+
 def evaluate(db: sqlite3.Connection | None, current: Snapshot, plan: Proposal) -> tuple[Snapshot, Json]:
     """Derive permissions and evidence in the business process, independent of the model's summary."""
     active = {c.id: c for c in current.config.capabilities}
@@ -307,6 +338,7 @@ def evaluate(db: sqlite3.Connection | None, current: Snapshot, plan: Proposal) -
                 "One proposed tool is already enabled with these settings. Omit unchanged tools."
             )
         active[cap.id] = enabling
+        evidence: Json = {}
         effect = (
             "Saves requests in the local inbox for staff review."
             if isinstance(cap, Intake)
@@ -334,9 +366,20 @@ def evaluate(db: sqlite3.Connection | None, current: Snapshot, plan: Proposal) -
                 != (cap.mode, cap.connector, cap.build, cap.access)
             ):
                 effect += (
-                    " Customers may lose access to earlier receipts. Check outstanding orders"
-                    " in the business system before approving this change."
+                    " Customers may lose access to earlier receipts. Review unresolved actions"
+                    " with the original adapter before approving this change."
                 )
+                # The approval transaction recomputes these reports. A new pending
+                # action on the affected build requires a fresh review, even when
+                # the workspace settings and the proposed tools have not changed.
+                if db is not None:
+                    pending, fingerprint = _pending_review(db, before)
+                    if pending:
+                        evidence["pending_review"] = fingerprint
+                        effect += (
+                            f" The previous connection has {pending} unresolved "
+                            f"{'action' if pending == 1 else 'actions'}. Check the original system before switching."
+                        )
         if isinstance(cap, Intake):
             effect += " Includes a private receipt and a status lookup."
         reports.append(
@@ -344,6 +387,7 @@ def evaluate(db: sqlite3.Connection | None, current: Snapshot, plan: Proposal) -
                 "name": cap.name,
                 "id": cap.id,
                 "effect": effect,
+                **evidence,
                 "tests": checks,
                 "before": before.model_dump() if before else None,
                 "feed_version": datasets[cap.feed]["version"] if isinstance(cap, Feed) else None,
@@ -352,6 +396,7 @@ def evaluate(db: sqlite3.Connection | None, current: Snapshot, plan: Proposal) -
     data = Config.model_validate(
         {**current.config.model_dump(), "capabilities": [i.model_dump() for i in active.values()]}
     )
+    check_connector_builds(current.config, data)
     package = {"plan": plan.model_dump(), "reports": reports}
     if len(serialize(package).encode()) > 1_800_000:
         raise Problem("The proposal is too large to review. Split the changes.")
@@ -487,7 +532,8 @@ def review(store: Store, key: str, decision: Review) -> Json:
                 )
             for change in plan.changes:
                 mark(db, change.capability)
-            applied = store.write_version(db, target, "Approved proposal")["revision"]
+            change_result = store.write_version(db, target, "Approved proposal")
+            applied = change_result["revision"]
             status = "approved"
         elif decision.action == "revise":
             if row["status"] != "review":
@@ -515,4 +561,7 @@ def review(store: Store, key: str, decision: Review) -> Json:
                 key,
             ),
         )
-        return compact(get_row(db, key))
+        result = compact(get_row(db, key))
+        if decision.action == "approve":
+            result["service_effect"] = change_result["service_effect"]
+        return result

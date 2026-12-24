@@ -87,6 +87,8 @@ Expect five candidates and zero active tools. `init` needs a new directory. Use 
 
 ## Settings and recovery
 
-Use `./companyagents -w studio-example history` to find earlier revisions. `restore TARGET --revision CURRENT` creates another revision. It leaves staff replies and current exports in place. The history covers up to 50 settings revisions. Run `verify` and review website access after a change.
+For a missing or delayed result, use [`./companyagents -w ID operations`](maintenance.md#check-an-uncertain-action). This lists counts without calling your business systems. Check results before replacing a connector. For approved settings changes, check [which changes take effect immediately](maintenance.md#everyday-requests).
+
+Use `./companyagents -w studio-example history` to find earlier revisions. Preview the effect with `restore TARGET --revision CURRENT --preview` and check pending results. After approval, `restore TARGET --revision CURRENT` creates another revision. It leaves staff replies and current exports in place. The history covers up to 50 settings revisions. Run `verify` and review website access after a change.
 
 For a file-based edit, `export --out PATH` creates a new file, `check PATH` tests the examples, and `apply PATH` previews the effect. Use `apply PATH --save` only for the reviewed file and current revision. Store exports privately. They can contain public answers and inventory. They exclude owner credentials and the inbox. For ordinary changes prefer tested, versioned proposals.

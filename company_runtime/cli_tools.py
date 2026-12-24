@@ -7,13 +7,25 @@ import json
 import shlex
 from pathlib import Path
 
-from . import runtime
+from . import operations, runtime
 from .cli_common import Commands, input_file
 from .models import Decision, FeedData, Intake, Json, Problem, Snapshot, TestRequest, parse
 from .store import Store
 
 
 def register(commands: Commands) -> None:
+    receipts = commands.add(
+        "operations", review_operations, "List unresolved business actions without showing customer data"
+    )
+    receipts.add_argument("--tool", metavar="ID", help="Limit the review to one business action")
+    receipts.add_argument(
+        "--reconcile",
+        action="store_true",
+        help="Check guest receipts against the approved adapter. Never resubmit",
+    )
+    receipts.add_argument(
+        "--limit", type=int, help="Check 1 to 25 receipts with --reconcile (default 5)"
+    )
     commands.add(
         "tools",
         lambda store, _: runtime.tools(store.read().config.capabilities),
@@ -125,11 +137,21 @@ def register(commands: Commands) -> None:
             )
     restore = commands.add(
         "restore",
-        lambda store, args: store.restore(args.revision, args.target),
+        lambda store, args: store.restore(args.revision, args.target, preview=args.preview),
         help="Restore a previous configuration as a new version",
     )
     restore.add_argument("target", type=int)
     restore.add_argument("--revision", type=int, required=True, help="Current version number")
+    restore.add_argument(
+        "--preview", action="store_true", help="Check the impact without changing settings"
+    )
+
+
+def review_operations(store: Store, args: argparse.Namespace) -> Json:
+    if args.limit is not None and not args.reconcile:
+        raise Problem("Use --limit with --reconcile.")
+    batch = args.limit if args.limit is not None else 5
+    return operations.review(store, tool=args.tool, limit=batch if args.reconcile else None)
 
 
 def connector(store: Store, args: argparse.Namespace) -> Json:

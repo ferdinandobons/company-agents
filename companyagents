@@ -8,7 +8,7 @@ lock="$here/requirements.lock"
 stamp="$here/.venv/.company-requirements"
 tools="$here/.company-tools"
 
-# The two things an owner needs before installation work without Python.
+# Help, version and the setup prompt work before installing Python.
 if [ "$#" = 1 ]; then
     case "$1" in
         -h|--help)
@@ -20,9 +20,14 @@ For later changes, tell it what should change in this business.
 
   ./companyagents         Install if needed, find the business and show the next step
   ./companyagents -w ID   Continue with a specific business
+  ./companyagents --version  Show the installed software version offline
 
 For technical details, use ./companyagents --help-all or ./companyagents COMMAND --help.
 HELP
+            exit 0;;
+        --version)
+            IFS= read -r version < "$here/company_runtime/version.txt" || [ -n "$version" ]
+            printf 'Company Agents %s\n' "$version"
             exit 0;;
         --help-all) set -- --help;;
     esac
@@ -52,6 +57,15 @@ case "${1:-}" in
         fi;;
 esac
 if [ ! -x "$python" ] || ! cmp -s "$lock" "$stamp"; then
+    case "${1:-}" in
+        -w|--workspace) subcommand=${3:-};;
+        -w?*|--workspace=*) subcommand=${2:-};;
+        *) subcommand=${1:-};;
+    esac
+    if [ "$subcommand" = updates ]; then
+        echo "Finish installation in this folder before checking for software updates." >&2
+        exit 1
+    fi
     if [ "${COMPANY_AGENT_SERVICE_MODE:-}" = 1 ]; then
         echo "Install the reviewed dependencies with ./companyagents before starting this service." >&2
         exit 1

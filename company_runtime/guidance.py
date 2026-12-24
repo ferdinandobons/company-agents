@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from . import language, model_access, onboarding, owner, preparation
+from . import language, model_access, onboarding, owner, preparation, updates
 from .models import Json, Problem
 from .store import Store, workspaces
 
@@ -18,7 +18,11 @@ def installation() -> Json:
         raise Problem("Restore the customer guide assets from the same project revision.")
     dashboard = ("index.html", "app.js", "styles.css", "inter.woff2")
     available = all((assets / name).is_file() for name in dashboard)
-    return {"status": "installed", "dashboard": "optional" if available else "assets_missing"}
+    return {
+        "status": "installed",
+        "software_version": updates.VERSION,
+        "dashboard": "optional" if available else "assets_missing",
+    }
 
 
 def start(workspace: str | None) -> Json:
@@ -60,6 +64,7 @@ def start(workspace: str | None) -> Json:
         "mode": "manage" if managing else "resume",
         "installation": installed,
         **state,
+        "updates": updates.run(store, "due", prior=state["updates"]),
         "admin_account": owner.plan(store)["owner_set"],
         "model_process": language.connected(store),
         "next": f"./companyagents -w {store.key} context" if managing else state["next"],

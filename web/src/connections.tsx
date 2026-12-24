@@ -1,17 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Box, Cable, ChevronDown, CircleCheck, FileJson, Fingerprint, Plus, Trash2 } from "lucide-react";
 import { api, when, type Actions, type Source, type Tool } from "./api";
-import {
-  Alert,
-  Confirm,
-  Field,
-  Header,
-  JsonView,
-  Modal,
-  Snippet,
-  VersionNotice,
-  type Confirmation,
-} from "./ui";
+import { Alert, Confirm, Field, Header, JsonView, Modal, Snippet, type Confirmation } from "./ui";
 
 import { safeForPrompt, WebsiteAccess } from "./website";
 
@@ -116,7 +106,6 @@ function Import({ actions: a, close }: { actions: Actions; close: () => void }) 
           <p className="notice">Only names, methods and columns are saved. No live access.</p>
           <Alert error={error} />
         </div>
-        {preview && <VersionNotice details={a.details} />}
         <div className="modal-foot">
           <button
             type="button"
@@ -167,6 +156,31 @@ export function Connections({ actions: a, showLists }: { actions: Actions; showL
       <Header title="Connections" subtitle="Website access, enabled tools and business data" />
       <div className="page-grid connections">
         <div className="stack">
+          {d.unresolved_actions > 0 && (
+            <section className="panel pad stack">
+              <h2 id="actions-heading" tabIndex={-1}>
+                Actions awaiting a result <span className="count">{d.unresolved_actions}</span>
+              </h2>
+              <p>
+                Your business system has not confirmed the outcome yet. Check before repeating a request or
+                replacing a connection.
+              </p>
+              <p>
+                Guest actions can be checked with your approval. Private actions require the customer to
+                verify their identity again. If the connection changed, check the original system with your
+                team.
+              </p>
+              <Snippet
+                primary
+                label="Copy instructions for your coding agent"
+                code={
+                  "Run ./companyagents -w " +
+                  d.workspace +
+                  " operations. Explain the counts without showing customer data. Ask before contacting the original business system. Use --reconcile only for approved guest checks. If the connection changed, help my team check the original system. Never repeat an action or ask for a customer's credentials."
+                }
+              />
+            </section>
+          )}
           <WebsiteAccess actions={a} />
           <section className="panel pad stack">
             <h2 tabIndex={-1} ref={lists}>

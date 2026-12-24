@@ -39,6 +39,8 @@ type Report = {
   tests: { inputs: Inputs; output: Result }[];
 };
 type Job = Brief & {
+  service_effect?: import("./api").ServiceEffect;
+  unresolved_actions?: number;
   outdated: boolean;
   dialogue: {
     role: "operator" | "assistant";
@@ -182,7 +184,9 @@ function RequestModal({
       await update();
       await a.reload(
         changed.status === "approved"
-          ? "Approved and enabled locally"
+          ? job.service_effect === "live"
+            ? "Approved. Published answers now use the new values."
+            : "Approved and enabled locally"
           : changed.status === "review"
             ? "Tests passed. Review the updated proposal."
             : changed.status === "waiting"
@@ -226,8 +230,9 @@ function RequestModal({
           {decision === "approve" && (
             <>
               <p>
-                Enable on the server for <b>{a.details.config.business.name}</b>. Your website needs a
-                separate approval.
+                {job.service_effect === "live" ? "Update existing answers for " : "Enable on the server for "}
+                <b>{a.details.config.business.name}</b>.
+                {job.service_effect !== "live" && " Review website access separately."}
               </p>
               {job.proposal?.reports.map((r) => (
                 <div key={r.id}>
@@ -312,7 +317,15 @@ function RequestModal({
           {job.applied_revision && <p>Saved in version {job.applied_revision}.</p>}
         </div>
       )}
-      {decision === "approve" && <VersionNotice details={a.details} />}
+      {decision === "approve" && (
+        <VersionNotice
+          details={{
+            ...a.details,
+            unresolved_actions: Math.max(job.unresolved_actions ?? 0, a.details.unresolved_actions),
+          }}
+          effect={job.service_effect}
+        />
+      )}
       <div className="modal-foot">
         {decision ? (
           <>

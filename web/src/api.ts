@@ -73,7 +73,22 @@ export type Tool = {
   access?: CustomerAccess;
   inputSchema: object;
 };
+export type Updates = {
+  installed: string;
+  offline: boolean;
+  enabled: boolean;
+  due: boolean;
+  status: "unchecked" | "checking" | "current" | "available" | "ahead" | "unavailable";
+  latest: string | null;
+  checked_at: number | null;
+  available: boolean;
+  releases: string;
+};
+export type ServiceEffect = "private" | "live" | "restart";
 export type Details = Snapshot & {
+  updates: Updates;
+  service_revision: number;
+  unresolved_actions: number;
   source_version: number;
   history: Version[];
   pending: number;
@@ -128,6 +143,7 @@ export type Actions = {
   details: Details;
   directory: Directory;
   reload: (message?: string) => Promise<void>;
+  showUpdates: (updates: Updates) => void;
   save: (config: Config, message: string) => Promise<void>;
   navigate: (view: View, reference?: string) => void;
   createWorkspace: () => void;

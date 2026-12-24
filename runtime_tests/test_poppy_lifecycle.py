@@ -208,6 +208,28 @@ class PoppyLifecycle(unittest.TestCase):
             finally:
                 finish.set()
 
+    def test_delayed_poll_rechecks_permissions_when_upgrading_the_lock(self):
+        with self.dispatch() as (snapshot, _job):
+            self.business.clock.return_value += 31
+            connect = self.store.connect
+
+            @contextmanager
+            def change_after_read(*, write=False):
+                with connect(write=write) as db:
+                    yield db
+                if not write:
+                    with patch.object(self.store, "connect", connect):
+                        change = self.store.read()
+                        change.config.find("reserve").enabled = False
+                        self.store.save(change)
+
+            with (
+                patch.object(self.store, "connect", change_after_read),
+                self.assertRaises(Problem) as failure,
+            ):
+                self.read(snapshot, cursor=snapshot["cursor"])
+            self.assertEqual(failure.exception.status, 409)
+
     def test_cursor_during_dispatch_receives_new_final_event(self):
         with self.dispatch() as (snapshot, job):
             self.assertFalse(self.read(snapshot, cursor=snapshot["cursor"])["events"])

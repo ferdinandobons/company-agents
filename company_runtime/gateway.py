@@ -23,7 +23,7 @@ from starlette.requests import Request
 from starlette.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from starlette.routing import Route
 
-from . import a2a_binding, customer_access, language
+from . import a2a_binding, customer_access, language, updates
 from .discovery import INDEX, MEDIA, Routes, validate_clients
 from .exchange import Exposure
 from .models import Business, Connected, Json, Problem, parse
@@ -64,9 +64,7 @@ class Endpoint:
         return "https://" + self.business.domain if self.proxy else self.origin
 
     def catalog(self) -> list[Json]:
-        snapshot = self.store.read()
-        if snapshot.revision != self.scope.revision:
-            raise Problem("Business settings changed. Restart the customer service after review.", 409)
+        snapshot = self.store.read(service_revision=self.scope.revision)
         return self.scope.catalog(snapshot.config)
 
     @property
@@ -325,8 +323,7 @@ def build(endpoint: Endpoint) -> Starlette:
                     "Use WebMCP on the business site.",
                     403,
                 )
-            current = endpoint.store.read()
-            require(current.revision == endpoint.scope.revision, "Settings changed.", 409)
+            current = endpoint.store.read(service_revision=endpoint.scope.revision)
             customer = None
             requested = a2a_binding.tool_name(params)
             if "authorization" in h:
@@ -366,7 +363,8 @@ def build(endpoint: Endpoint) -> Starlette:
             )
             require(len(h.getlist("poppy-session")) == 1, "invalid_session")
             require(len(request.query_params.multi_items()) == len(request.query_params))
-            scope = endpoint.scope.for_customer(endpoint.store.read().config)
+            current = endpoint.store.read(service_revision=endpoint.scope.revision)
+            scope = endpoint.scope.for_customer(current.config)
             subject = signed_actor(
                 endpoint.store,
                 scope,
@@ -462,11 +460,13 @@ def serve(
     limit: int | None = None,
 ) -> None:
     current = store.read()
-    if proxy and (not names or revision != current.revision):
+    if proxy and (not names or revision is None):
         raise Problem(
             "Review status. Behind a proxy, specify --revision N and repeat --expose ID for each public capability."
         )
-    if revision is not None and revision != current.revision:
+    # A supervisor can restart with the approved bundle after a draft or
+    # content-only edit. The service revision marks the last incompatible edit.
+    if revision is not None and not current.service_revision <= revision <= current.revision:
         raise Problem("Check the latest settings before starting the customer service.")
     if not 0 <= port <= 65535:
         raise Problem("Choose a valid local port.")
@@ -508,7 +508,9 @@ def serve(
             json.dumps(
                 {
                     "workspace": store.key,
+                    "software_version": updates.VERSION,
                     "revision": current.revision,
+                    "service_revision": current.service_revision,
                     "listener": local,
                     "agent_card": origin + routes.card,
                     "guide": origin + routes.guide,

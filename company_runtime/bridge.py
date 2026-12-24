@@ -79,11 +79,16 @@ def server(store: Store, *, with_model: bool = False) -> Server[Any]:
                     result = await asyncio.to_thread(
                         connectors.preview, store, cap, params.arguments or {}
                     )
-                    if (await asyncio.to_thread(store.read)).revision != snapshot.revision:
+                    if (
+                        await asyncio.to_thread(store.read)
+                    ).service_revision != snapshot.service_revision:
                         return failure("Settings changed. Refresh the list of tools.")
                 else:
                     result = await asyncio.to_thread(
-                        store.invoke, params.name, params.arguments or {}, revision=snapshot.revision
+                        store.invoke,
+                        params.name,
+                        params.arguments or {},
+                        service_revision=snapshot.service_revision,
                     )
         except Problem as error:
             return failure(str(error))

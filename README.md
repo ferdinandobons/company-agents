@@ -26,7 +26,8 @@ Paste this prompt into Codex, Claude Code or another coding agent that can downl
 Install and configure Company Agents for my business.
 https://github.com/ferdinandobons/company-agents
 
-Get or reuse the project. Read AGENTS.md.
+Reuse my installation. For a new one, get the latest
+stable release from GitHub. Read AGENTS.md.
 Guide me in my language, one step at a time.
 Use my project and relevant business memories
 to suggest useful services and connections.
@@ -89,7 +90,7 @@ Follow [business connections](SETUP.md#3-business-connections), [model choices](
 <summary>Technical requirements and checks before going live</summary>
 
 - The launcher sets up Python 3.13 and the locked dependencies. The dashboard comes built. See the [installation requirements](SETUP.md#2-server-and-installation) for a minimal server.
-- Keep the same service account and private `COMPANY_AGENT_HOME` across updates. Back up the data before changes. Run `./companyagents list` to find your workspace ID.
+- Keep the same service account and private `COMPANY_AGENT_HOME` across updates. Use the existing installation to run `./companyagents list`. [Back up and test your data](docs/maintenance.md#update-the-software) before opening it with a new version, even to list workspaces.
 - For live reads or actions, connect a [business adapter](docs/adapter.md) to a limited API. Choose which fields can be shared or saved, who can use each service and which requests need staff review. Customers confirm each business action.
 - Run `./companyagents -w ID readiness` for local checks. With permission, use `--probe TOOL` for a guest lookup or quote. Test sign-in and protected actions separately with test accounts.
 - Review the [hosting plan](docs/server.md#prepare-the-services) before publishing. After approval and deployment, run `./companyagents -w ID readiness --check-site BUNDLE` with the approved private bundle directory. This checks public documents and routes. Verify a sample transaction separately in a test environment.
@@ -105,7 +106,7 @@ Ask your coding agent **“Open my Company Agents dashboard and tell me where to
 
 The first visit includes a [guided tour of every page](docs/hosting.md#use-the-dashboard). Try both outcomes of a sample request without changing your business. Open **? → Explain this page** for the current page or **Replay tutorial** to start again.
 
-**If your agent is already online**, plan the [restart and verification](docs/server.md#reuse-the-public-settings) before saving configuration changes. Even a saved draft creates a new version. The old customer service stops answering until the new version is running.
+**If your agent is online**, private drafts leave customer conversations open. An approved edit to the text of an existing answer can take effect immediately. Changes to live tools, permissions or connections need a [planned restart](docs/server.md#reuse-the-public-settings).
 
 ## What can my company agent do?
 
@@ -125,6 +126,29 @@ Ask your coding agent in your usual business project.
 - “Where can I sign in to the dashboard?”
 
 Your coding agent shows you the change, waits for approval and checks that it works. With your permission, it can leave a short note in the project for next time.
+
+## Keep your agent running
+
+**If a reply goes missing**, ask “Did the action go through?” Your coding agent can [check the original result](docs/maintenance.md#check-an-uncertain-action) without repeating the action. The dashboard flags pending results in **Connections**. Your business system must be able to look up each action by its original ID.
+
+**For a software update**, ask “Check for a new release, explain what changes for us and test a backup before we switch.” Optional daily checks in **Settings** notify you about new releases. You decide when to install them.
+
+<details>
+<summary>Maintenance commands</summary>
+
+Replace `ID` with the workspace from `./companyagents list`. Run commands as the service account on the installed server.
+
+| What you need | Command |
+| --- | --- |
+| Installed version | `./companyagents --version` |
+| Check GitHub once | `./companyagents -w ID updates --check` |
+| Turn on daily checks or turn them off | `./companyagents -w ID updates --enable` or `--disable` |
+| Review pending actions locally | `./companyagents -w ID operations` |
+| With permission, check up to five guest results in the connected system | `./companyagents -w ID operations --reconcile` |
+
+Use the [backup and recovery steps](docs/maintenance.md#update-the-software) before switching releases. To uninstall, [stop the services and preserve your business data](docs/development.md#uninstall).
+
+</details>
 
 ## Technical guides
 

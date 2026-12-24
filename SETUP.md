@@ -97,7 +97,7 @@ The addresses in `setup` are examples for the main agent. They do not prove the 
 
 `needs_input` lists missing facts without saving. `review` includes the exact proposed services, previous settings and test results. `unchanged` means the tools already match. Skip approval and run `./companyagents -w ID readiness`. `empty` means the workspace has no proposed tasks. Use the actual workspace, `REQUEST` and version `N` returned. To resume, run `./companyagents -w ID review REQUEST`.
 
-Show answers, changed fields, data destination and test results. Confirm the proposed version. For an existing deployed service, plan the restart **before** activation. Only after approval run the returned `after_approval` command and verify. For this example the commands are below.
+Show answers, changed fields, data destination and test results. Confirm the proposed version and the [effect on a running service](docs/maintenance.md#everyday-requests). Private edits keep conversations open. Live changes to existing answer values take effect immediately. If the effect is `restart`, check unresolved actions and plan the restart **before** activation. Only after approval run the returned `after_approval` command and verify. For this example the commands are below.
 
 ```sh
 ./companyagents -w studio-example decide REQUEST approve --version N

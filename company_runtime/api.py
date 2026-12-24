@@ -21,7 +21,7 @@ from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from . import assistant, language, owner, preparation, runtime
+from . import assistant, language, owner, preparation, runtime, updates
 from .admin_auth import MAX_AUTH_BODY, Access, Credentials, Site
 from .discovery import Routes
 from .models import (
@@ -304,6 +304,11 @@ def build(
         }
         return data
 
+    @app.post("/api/{key}/updates")
+    async def release_status(key: str, request: Request) -> Json:
+        form = updates.Request.model_validate(await payload(request))
+        return await run_in_threadpool(updates.run, store(key), form.action)
+
     @app.get("/api/{key}/status")
     def status(key: str) -> Json:
         workspace = store(key)
@@ -370,7 +375,9 @@ def build(
     @app.post("/api/{key}/restore")
     async def restore(key: str, request: Request) -> Json:
         form = Revert.model_validate(await payload(request))
-        return await run_in_threadpool(store(key).restore, form.revision, form.target)
+        return await run_in_threadpool(
+            store(key).restore, form.revision, form.target, preview=form.preview
+        )
 
     return app
 

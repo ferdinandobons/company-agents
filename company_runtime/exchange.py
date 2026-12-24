@@ -98,7 +98,7 @@ class Exposure:
             )
         return cls(
             snapshot.workspace,
-            snapshot.revision,
+            snapshot.service_revision,
             public,
             accept,
             questions,
@@ -224,7 +224,7 @@ def page(cid: str, doc: Json, cursor: str | None = None) -> Json:
 
 def prune(db: sqlite3.Connection, now: int) -> None:
     db.execute(
-        "DELETE FROM operations WHERE outcome IS NOT NULL AND created<=?", (now - actions.RETENTION,)
+        "DELETE FROM operations WHERE outcome IS NOT NULL AND resolved_at<=?", (now - actions.RETENTION,)
     )
     customer_memory.prune(db, now)
 
@@ -238,15 +238,17 @@ def load(db: sqlite3.Connection, actor: str, cid: str, now: int) -> Json:
     return dict(json.loads(row["body"]))
 
 
-def read_poppy_page(store: Store, actor: str, cid: str, cursor: str | None) -> Json:
+def read_poppy_page(store: Store, scope: Exposure, actor: str, cid: str, cursor: str | None) -> Json:
     """A delivered cursor must still exist if a concurrent dispatch finishes."""
     with store.connect() as db:
+        latest(db, scope.workspace, service_revision=scope.revision)
         now = int(time.time())
         doc = load(db, actor, cid, now)
         if not any(now >= item["until"] for item in doc.get("poppy_jobs", {}).values()):
             return page(cid, doc, cursor)
     # Only delayed replies need a writer. Recheck after obtaining the lock.
     with store.connect(write=True) as db:
+        latest(db, scope.workspace, service_revision=scope.revision)
         now = int(time.time())
         doc = load(db, actor, cid, now)
         _poppy_pending(doc, now)
@@ -326,7 +328,7 @@ def select_request(
             question(
                 question=text,
                 confirm_paid=scope.questions == "deepseek",
-                revision=scope.revision,
+                service_revision=scope.revision,
                 allowed_tools=sorted(scope.candidates),
                 expected_provider=scope.questions,
                 expected_model=session.get("model"),
@@ -617,7 +619,7 @@ def process(
 def _saved_reply(store: Store, scope: Exposure, turn: Turn) -> Json | None:
     """Another request with the same ID may have completed while we were waiting."""
     with store.connect() as db:
-        latest(db, scope.workspace, scope.revision)
+        latest(db, scope.workspace, service_revision=scope.revision)
         if scope.customer:
             scope.customer.check_time()
         return replay(db, turn, int(time.time()))
@@ -671,7 +673,7 @@ def _remember_edit(store: Store, scope: Exposure, turn: Turn, existing: Json, ed
     """Preserve corrected fields even on an outage, without a price or approval."""
     with store.connect(write=True) as db:
         now = int(time.time())
-        latest(db, scope.workspace, scope.revision)
+        latest(db, scope.workspace, service_revision=scope.revision)
         if scope.customer:
             scope.customer.check_time()
         if prior := replay(db, turn, now):
@@ -697,7 +699,7 @@ def _exchange(store: Store, scope: Exposure, turn: Turn) -> Json:
     )
     with store.connect(write=editing) as db:
         now = int(time.time())
-        snapshot = latest(db, scope.workspace, scope.revision)
+        snapshot = latest(db, scope.workspace, service_revision=scope.revision)
         if scope.customer:
             scope.customer.check_time()
         if prior := replay(db, turn, now):
@@ -770,7 +772,7 @@ def _exchange(store: Store, scope: Exposure, turn: Turn) -> Json:
     with store.connect(write=True) as db:
         now = int(time.time())
         prune(db, now)
-        current = latest(db, scope.workspace, scope.revision)
+        current = latest(db, scope.workspace, service_revision=scope.revision)
         if scope.customer:
             scope.customer.check_time()
         if prior := replay(db, turn, now):

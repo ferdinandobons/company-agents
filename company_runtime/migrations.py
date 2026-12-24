@@ -4,7 +4,7 @@ import sqlite3
 
 from .models import Problem
 
-VERSION = 7
+VERSION = 8
 EXTENSIONS = """
 CREATE TABLE IF NOT EXISTS feeds (
     id TEXT PRIMARY KEY, name TEXT NOT NULL, updated TEXT NOT NULL,
@@ -81,3 +81,20 @@ def migrate(db: sqlite3.Connection, *, write: bool) -> None:
             "revision INTEGER NOT NULL, fields TEXT NOT NULL, expires INTEGER NOT NULL, PRIMARY KEY(customer, tool))"
         )
         db.execute("PRAGMA user_version=7")
+    if version < 8:
+        # A v7 conversation was bound to its exact settings ID. Keep that ID
+        # on upgrade. New databases create the base tables after migrate().
+        if version:
+            db.execute("ALTER TABLE versions ADD COLUMN service_revision INTEGER NOT NULL DEFAULT 1")
+            db.execute("UPDATE versions SET service_revision=id")
+        db.execute("ALTER TABLE operations ADD COLUMN resolved_at INTEGER")
+        db.execute("ALTER TABLE operations ADD COLUMN last_check INTEGER")
+        # Older records have no resolution timestamp. Keep their original expiry.
+        db.execute("UPDATE operations SET resolved_at=created WHERE outcome IS NOT NULL")
+        db.execute(
+            "CREATE TABLE release_checks (id INTEGER PRIMARY KEY CHECK(id=1), "
+            "enabled INTEGER NOT NULL DEFAULT 0, latest TEXT, checked_at INTEGER, "
+            "attempted_at INTEGER, state TEXT NOT NULL DEFAULT 'unchecked', serial INTEGER NOT NULL DEFAULT 0)"
+        )
+        db.execute("INSERT INTO release_checks(id) VALUES(1)")
+        db.execute("PRAGMA user_version=8")

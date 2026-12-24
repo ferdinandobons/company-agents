@@ -252,6 +252,7 @@ async function setup() {
   await p.getByText(plan.addresses.guide, { exact: true }).waitFor();
   await p.getByText(plan.addresses.agent_card, { exact: true }).waitFor();
   assert.equal(await p.getByText(/poppy\/conversations/).count(), 0);
+  await checkMaintenance(p, w);
   await button(p, "Review connections").click();
   await heading(p, "Connections").waitFor();
   const proposed = p.locator("section").filter({ has: heading(p, "Website access") });
@@ -672,17 +673,149 @@ async function ownerWorkflows(p) {
   const updated = run([...w, "export"]);
   assert.deepEqual(updated, before);
   assert.equal(updated.revision, snapshot.revision + 1);
+  const preview = run([
+    ...w,
+    "restore",
+    String(snapshot.revision),
+    "--revision",
+    String(updated.revision),
+    "--preview",
+  ]);
+  assert.equal(preview.service_effect, "restart");
+  assert.equal(preview.preview, true);
   await button(nav, "History").click();
   await button(
     p.locator(".version").filter({ hasText: "Version " + snapshot.revision + " ·" }),
     "Restore",
   ).click();
-  await modal.getByText(/Is this agent live/).waitFor();
+  await modal.getByText(/Plan a restart before approval/).waitFor();
+  assert.equal(run([...w, "export"]).revision, updated.revision);
   await button(modal, "Restore settings").click();
   await button(p, "Review website").click();
   await heading(p, "Website access").waitFor();
   assert.deepEqual(run([...w, "status"]).customer_tools, ["leave_message", "request_status"]);
   console.log("Owner domain lock, inbox, field checks, retention, history and website handoff passed.");
+}
+
+async function checkMaintenance(p, w) {
+  stage = "software and action status";
+  const cached = run([...w, "updates"]);
+  const panel = p.getByRole("region", { name: "Software updates" });
+  await panel.getByText("Company Agents " + cached.installed, { exact: true }).waitFor();
+  assert.equal(cached.enabled, false);
+  const requests = [];
+  let state = { ...cached };
+  let pending = 0;
+  const reports = "**/api/workshop/{details,status}";
+  const updates = "**/api/workshop/updates";
+  // Only the update notice is simulated. Never let the server make a release request from this test.
+  await p.route(reports, async (route) => {
+    const response = await route.fetch();
+    const data = await response.json();
+    await route.fulfill({ response, json: { ...data, updates: state, unresolved_actions: pending } });
+  });
+  await p.route(updates, async (route) => {
+    const { action } = route.request().postDataJSON();
+    requests.push(action);
+    state =
+      action === "disable"
+        ? cached
+        : {
+            ...cached,
+            latest: "v9.0.0",
+            checked_at: 1700000000,
+            available: true,
+            enabled: action === "enable",
+            status: action === "enable" ? "unavailable" : "available",
+            releases: "https://github.com/ferdinandobons/company-agents/releases/tag/v9.0.0",
+          };
+    await route.fulfill({ json: state });
+  });
+  try {
+    const original = await panel.elementHandle();
+    await button(panel, "Check now").click();
+    await button(panel, "Copy update request").waitFor();
+    assert(await original.evaluate((el) => el.isConnected));
+    assert.equal(await panel.locator("a").getAttribute("href"), state.releases);
+    await check(p, "software");
+    await button(panel, "Enable daily checks").click();
+    await panel.getByText(/Couldn’t check GitHub/).waitFor();
+    await panel.getByText(/Last successful check/).waitFor();
+    const nav = p.getByRole("navigation", { name: "Workspace" });
+    await button(nav, "Company agent setup").click();
+    await button(p, "Review update").click();
+    await p.locator("#software-heading:focus").waitFor();
+    pending = 2;
+    await button(panel, "Turn off daily checks").click();
+    await panel.getByText(/No saved release check/).waitFor();
+    assert.deepEqual(requests, ["check", "enable", "disable"]);
+    await p.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await button(p, "Review actions").click();
+    await p.locator("#actions-heading:focus").waitFor();
+    const outcomes = p.locator("section").filter({ hasText: "Actions awaiting a result" });
+    assert.match(await outcomes.locator("pre").first().textContent(), /-w workshop operations/);
+    await check(p, "unresolved", { all: false });
+    await button(nav, "Settings").click();
+  } finally {
+    await p.unroute(updates);
+    await p.unroute(reports);
+  }
+}
+
+async function checkWorkspaceSwitch(save) {
+  stage = save ? "late settings save" : "late release response";
+  const url = await listen(
+    cmd,
+    ["-w", "workshop", "serve", "--no-browser"],
+    (s) => s.startsWith("http://127.0.0.1:") && s.includes("#session="),
+  );
+  const p = await page();
+  await p.setViewportSize({ width: 1280, height: 800 });
+  await p.goto(url);
+  await button(p.getByRole("dialog"), "Skip").click();
+  await button(p.getByRole("navigation", { name: "Workspace" }), "Settings").click();
+  const path = save ? "**/api/workshop/config" : "**/api/workshop/updates";
+  let release;
+  const pending = new Promise((resolve) => {
+    release = resolve;
+  });
+  await p.route(path, async (route) => {
+    await pending;
+    await route.fulfill({
+      json: save
+        ? { service_effect: "restart" }
+        : { ...run(["-w", "workshop", "updates"]), available: true, latest: "v9.0.0" },
+    });
+  });
+  const request = p.waitForRequest(path);
+  if (save) {
+    await p.getByLabel("Business name", { exact: true }).fill("Workshop edit");
+    await button(p, "Save settings").click();
+  } else {
+    await button(p, "Check now").click();
+  }
+  await request;
+  await p.getByRole("button", { name: /Switch workspace/ }).click();
+  await p.locator(".workspaces button").filter({ hasText: "second" }).click();
+  await p.locator(".workspace-name").getByText("second.example", { exact: true }).waitFor();
+  const draft = p.locator("#brief");
+  await draft.fill("A private draft for the second business");
+  const loads = [];
+  p.on("request", (req) => {
+    if (req.url().endsWith("/api/workspaces")) loads.push(req.url());
+  });
+  const response = p.waitForResponse(path);
+  release();
+  await (await response).finished();
+  await p.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
+  );
+  assert.equal(loads.length, 0);
+  assert.equal(await p.evaluate(() => sessionStorage.getItem("operator-workspace")), "second");
+  assert.equal(await draft.inputValue(), "A private draft for the second business");
+  assert.equal(await button(p, "Review update").count(), 0);
+  await p.context().close();
+  console.log("Kept the selected business and draft after a " + stage + ".");
 }
 
 async function nativeWebMCP(guide) {
@@ -1049,7 +1182,11 @@ try {
     await admin();
   }
   await gateway();
-  if (!process.argv.includes("--tools-only")) await privateAdminSetup();
+  if (!process.argv.includes("--tools-only")) {
+    await privateAdminSetup();
+    await checkWorkspaceSwitch(false);
+    await checkWorkspaceSwitch(true);
+  }
   if (errors.length) throw new Error("Accessibility or runtime checks failed.");
   console.log("Passed " + widths.length + " viewport widths and browser checks.");
 } catch (error) {
