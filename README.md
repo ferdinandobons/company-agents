@@ -6,6 +6,8 @@ https://github.com/user-attachments/assets/db4f1f9c-a87c-45c0-8837-1fb9bd99fba7
 
 **Company Agents is free and open source** under the [Apache License 2.0](LICENSE). You run it on your own server. Hosting, AI services and custom connections may cost extra.
 
+Latest release [v0.1.0](https://github.com/ferdinandobons/company-agents/releases/tag/v0.1.0) · [Changelog](CHANGELOG.md)
+
 ## How it works
 
 The customer names your business or asks for one nearby. Their [compatible AI agent](https://companyagents.org/#compatibility) can find your company agent on your website and contact it directly. The customer can share a link if needed. [Compare this with forms, chatbots and MCP](WHY_THIS_AGENT.md).
@@ -49,12 +51,13 @@ Verify the result and prepare my project for future changes.
 Use a terminal on macOS, Linux or WSL. Start in an empty folder. If you already have this project, open it and run `./companyagents` to resume.
 
 ```sh
-git clone https://github.com/ferdinandobons/company-agents.git
+git clone --branch v0.1.0 --depth 1 https://github.com/ferdinandobons/company-agents.git
 cd company-agents
+./companyagents --version
 ./companyagents
 ```
 
-The launcher sets up Python and the required packages. If you do not have Git, follow the [ZIP instructions](SETUP.md#start-with-an-empty-computer). On a clean installation, look for `first_setup` and a passing example.
+Check that the version is `0.1.0`. The launcher sets up Python and the required packages. If you do not have Git, follow the [ZIP instructions](SETUP.md#start-with-an-empty-computer). On a clean installation, look for `first_setup` and a passing example.
 
 **Try a fictional business.** This example needs no AI key, dashboard, DNS change or external service.
 
@@ -91,6 +94,7 @@ Follow [business connections](SETUP.md#3-business-connections), [model choices](
 
 - The launcher sets up Python 3.13 and the locked dependencies. The dashboard comes built. See the [installation requirements](SETUP.md#2-server-and-installation) for a minimal server.
 - Keep the same service account and private `COMPANY_AGENT_HOME` across updates. Use the existing installation to run `./companyagents list`. [Back up and test your data](docs/maintenance.md#update-the-software) before opening it with a new version, even to list workspaces.
+- [A2A 1.0](docs/protocols.md) supports guest services and services that require a verified customer. WebMCP and signed Poppy sessions support guest services only.
 - For live reads or actions, connect a [business adapter](docs/adapter.md) to a limited API. Choose which fields can be shared or saved, who can use each service and which requests need staff review. Customers confirm each business action.
 - Run `./companyagents -w ID readiness` for local checks. With permission, use `--probe TOOL` for a guest lookup or quote. Test sign-in and protected actions separately with test accounts.
 - Review the [hosting plan](docs/server.md#prepare-the-services) before publishing. After approval and deployment, run `./companyagents -w ID readiness --check-site BUNDLE` with the approved private bundle directory. This checks public documents and routes. Verify a sample transaction separately in a test environment.
@@ -129,6 +133,8 @@ Your coding agent shows you the change, waits for approval and checks that it wo
 
 ## Keep your agent running
 
+**When changing your setup**, check the impact before approval. Drafts and edits to existing answer text or lookup values keep conversations open. Changes to active services, permissions or connections need a planned restart. [See which changes take effect immediately](docs/maintenance.md).
+
 **If a reply goes missing**, ask “Did the action go through?” Your coding agent can [check the original result](docs/maintenance.md#check-an-uncertain-action) without repeating the action. The dashboard flags pending results in **Connections**. Your business system must be able to look up each action by its original ID.
 
 **For a software update**, ask “Check for a new release, explain what changes for us and test a backup before we switch.” Optional daily checks in **Settings** notify you about new releases. You decide when to install them.
@@ -141,10 +147,14 @@ Replace `ID` with the workspace from `./companyagents list`. Run commands as the
 | What you need | Command |
 | --- | --- |
 | Installed version | `./companyagents --version` |
+| Read the last check offline | `./companyagents -w ID updates` |
 | Check GitHub once | `./companyagents -w ID updates --check` |
 | Turn on daily checks or turn them off | `./companyagents -w ID updates --enable` or `--disable` |
 | Review pending actions locally | `./companyagents -w ID operations` |
 | With permission, check up to five guest results in the connected system | `./companyagents -w ID operations --reconcile` |
+| Preview a settings restore | `./companyagents -w ID restore TARGET --revision CURRENT --preview` |
+
+Add `--tool TOOL` to either `operations` command to check one service. With `--reconcile`, set `--limit N` to check between 1 and 25 results. For a restore, get the target and current revisions from `./companyagents -w ID history`.
 
 Use the [backup and recovery steps](docs/maintenance.md#update-the-software) before switching releases. To uninstall, [stop the services and preserve your business data](docs/development.md#uninstall).
 

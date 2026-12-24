@@ -75,6 +75,7 @@ def main():
             "SECURITY.md",
             "SETUP.md",
             "README.md",
+            "CHANGELOG.md",
             "LICENSE",
             "WHY_THIS_AGENT.md",
         ):
