@@ -16,24 +16,23 @@ Different customers’ AI agents can use the same service. You can keep your web
 
 ### Take an action in your software
 
-In the [40-second demo with captions](https://companyagents.org/#examples), a fictional rental shop sets two rules. Book equipment automatically after the customer confirms. Ask staff about early pickup. The demo shows a [custom connection](docs/connections.md) to the shop’s rental system.
+In the [40-second demo with captions](https://companyagents.org/#examples), a fictional rental shop lets its company agent check availability and prices through a [custom connection](docs/connections.md). Once the customer confirms, the agent books the equipment in the shop’s rental system.
 
-https://github.com/user-attachments/assets/4e87fd21-9097-4220-a989-8dc338365972
+https://github.com/user-attachments/assets/7362697a-c0d1-4c0a-b375-da59fa663ea5
 
 1. **The customer asks** their AI agent for two projectors for May 8–10. Your company agent checks stock. Only one is available on May 8.
 2. **The customer changes the dates** to May 9–11. Your company agent checks again. Both projectors are available for €90 in total.
 3. **The customer confirms.** Your company agent places the order without waiting for staff. Your system saves **#1042**. The customer sees the same number, dates, total and noon pickup time in the original chat.
-4. **The customer asks about pickup at 8 am.** Only that question goes to your team’s inbox. The team replies, “9 am is the earliest.” The answer reaches the same chat. Pickup stays at noon until someone changes the booking.
 
 You choose which [operations your coding agent connects](docs/adapter.md). Your software controls access, applies your rules and records the result. If a confirmation times out, [check the original operation](docs/maintenance.md#check-an-uncertain-action) before trying again.
 
 ### Collect a request in your inbox
 
-When a person needs to decide, you can enable the built-in inbox. The customer confirms the message before it goes to staff. Your team replies in the inbox. The customer’s AI agent can check back using a private receipt and bring the answer into the same chat.
+The [team inbox](https://companyagents.org/#team-inbox) is optional. You choose which exceptions need a person. For example, a print shop can accept standard orders automatically but ask a person to price a custom shape.
 
-For example, the [print shop on the homepage](https://companyagents.org/) can take a standard order automatically through a custom connection. A separate question about custom shapes goes to staff. The [sample print shop](docs/adapter.md#one-definition-one-review) lets you try stock checks and an order locally with fictional data.
+The customer approves the question before your company agent sends it to your team. Your team replies in the inbox. The customer’s AI agent can use a private receipt to bring the answer back to the same chat. A message in the inbox does not place or change an order.
 
-You can also [try an inbox request](SETUP.md#3-business-connections) without connecting your software. Ask for a quote for two acoustic panels, change the quantity to three and confirm. Check that your team receives one request for three panels and can reply with the price.
+The [sample print shop](docs/adapter.md#one-definition-one-review) lets you try stock checks and an order locally with fictional data. You can also [try an inbox request](SETUP.md#3-business-connections) without connecting your software. Ask for a quote for two acoustic panels, change the quantity to three and confirm. Check that your team receives one request for three panels and can reply with the price.
 
 ## Set up your business
 

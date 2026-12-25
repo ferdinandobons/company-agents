@@ -16,9 +16,11 @@ Our goal is to make it easy to offer the services you already provide, one at a 
 
 Imagine you run a print shop. A customer wants two blue labels, then changes the quantity to three. Your company agent checks stock and gets the €3 total from [your connected software](docs/connections.md). Once the customer confirms, it places the order automatically. Your system applies your rules and returns an order number. The customer sees it in the same chat.
 
-Now the customer asks if you can print a custom shape. You’ve left that decision to your team. With the customer’s approval, the question goes to the [built-in inbox](README.md#collect-a-request-in-your-inbox). The customer’s AI agent uses a private receipt to retrieve the answer. The original order stays the same.
-
 Live orders take a custom connection. You can also start with information you approve or a request for staff.
+
+### When does my team step in?
+
+You might want a person to price a custom shape. If you enable the [built-in inbox](README.md#collect-a-request-in-your-inbox), the customer can approve a question for your team. Their AI agent uses a private receipt to get the reply. Asking for a quote does not place an order.
 
 You can [try Company Agents on your computer](README.md#set-up-your-business) without a paid AI account. The software is free and open source under the [Apache License 2.0](LICENSE). You choose where to host it and which services to pay for.
 
