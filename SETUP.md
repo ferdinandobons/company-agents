@@ -1,5 +1,7 @@
 # Set up your business in one conversation
 
+Company Agents is free and open source. You install it on a server you control, on site or in the cloud. You don’t need a Company Agents account or subscription. You can try it locally before deciding what to spend on hosting, AI services or custom connections.
+
 Copy the [setup request](PROMPT.txt) into a coding agent with terminal access. Add your business website or project location if you have it. Your coding agent does the technical work. It explains each of the eight steps in your language and asks you to make the decisions. You can leave the dashboard closed.
 
 **Start with one service.** Tell your coding agent what your company agent can answer and when your team should step in. For example, “Collect the product, quantity and deadline for each quote. Our team sets the price.” You can try that in the built-in inbox. Live checks and orders need a [custom connection to your software](docs/connections.md). Test each action and the result the customer gets before publishing.

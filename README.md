@@ -1,30 +1,40 @@
-[![Company Agents. Serve customers through their own AI agents.](docs/brand/banner.png)](https://companyagents.org/#how-it-works)
+[![Company Agents. Serve customers through their own AI agents. Free and open source · Self-hosted.](docs/brand/banner.png)](https://companyagents.org/)
+
+**Company Agents is free, open-source software you run on your own server.** Connect a service once so customers can use it through different [compatible AI agents](https://companyagents.org/#compatibility). You choose what your company agent can do and when your team steps in.
+
+You don’t need a Company Agents account or subscription. The [Apache License 2.0](LICENSE) lets you use, change and share the software. Hosting, AI services and custom connections may cost money.
 
 [Set up your agent](#set-up-your-business) · [Watch the 40-second demo](https://companyagents.org/#how-it-works) · [Why use Company Agents?](WHY_THIS_AGENT.md) · [FAQ](https://companyagents.org/#faq) · [Dashboard](#use-the-optional-dashboard) · [Technical guides](docs/README.md)
-
-**Company Agents** gives your business an AI agent that talks to your customers’ AI agents. You decide what it can do on its own in the software you connect and when your team steps in.
-
-If a customer has already explained what they need to their AI agent, they can keep going in the same chat. Their [compatible agent](https://companyagents.org/#compatibility) can contact yours through your website, ask follow-up questions and bring back the result. The customer may need to share your website link.
-
-**Company Agents is free and open source** under the [Apache License 2.0](LICENSE). You run it on your own server. Hosting, AI services and custom connections may cost extra.
 
 Latest release [v0.1.0](https://github.com/ferdinandobons/company-agents/releases/tag/v0.1.0) · [Changelog](CHANGELOG.md)
 
 ## How it works
 
-Different customers’ AI agents can use the same service. You can keep your website and forms. Tell **your coding agent** which tasks your company agent may handle. It helps you connect and test them. You approve what goes live.
+The customer’s AI agent contacts **your company agent** through your website. It can pass along details the customer has already shared, ask about alternatives and bring the result back to the same chat. The customer may need to share your website link.
+
+**Your coding agent** helps you connect and test one service at a time. Your existing software checks access, applies your business rules and records the result. You can keep your website and forms.
+
+| What a customer might ask | What you set up |
+| --- | --- |
+| “Can I get a quote?” | Collect the details in the built-in inbox for your team to price. |
+| “Any news on my ticket?” | Connect your help desk to share the latest customer update. |
+| “Is my invoice paid?” | Ask your billing system for the payment status. |
+| “Can I move my delivery to Friday?” | Offer available times and save the change after confirmation. |
+| “Can I rent two projectors?” | Check stock, quote a price and book after confirmation. |
+
+These are examples. Live checks and actions need a [custom connection](docs/connections.md). For private data, [verify the customer](docs/adapter.md#customer-access) and check access to the specific record.
 
 ### Take an action in your software
 
-In the [40-second demo with captions](https://companyagents.org/#examples), a fictional rental shop lets its company agent check availability and prices through a [custom connection](docs/connections.md). Once the customer confirms, the agent books the equipment in the shop’s rental system.
+The [40-second demo with captions](https://companyagents.org/#examples) shows a fictional rental shop with a custom connection to its booking system.
 
-https://github.com/user-attachments/assets/7362697a-c0d1-4c0a-b375-da59fa663ea5
+https://github.com/user-attachments/assets/49450243-2416-4869-a02f-4af5689627d5
 
 1. **The customer asks** their AI agent for two projectors for May 8–10. Your company agent checks stock. Only one is available on May 8.
 2. **The customer changes the dates** to May 9–11. Your company agent checks again. Both projectors are available for €90 in total.
 3. **The customer confirms.** Your company agent places the order without waiting for staff. Your system saves **#1042**. The customer sees the same number, dates, total and noon pickup time in the original chat.
 
-You choose which [operations your coding agent connects](docs/adapter.md). Your software controls access, applies your rules and records the result. If a confirmation times out, [check the original operation](docs/maintenance.md#check-an-uncertain-action) before trying again.
+You choose which [operations your coding agent connects](docs/adapter.md). Your business keeps its own pricing, payment provider and return policies. If a confirmation times out, [check the original operation](docs/maintenance.md#check-an-uncertain-action) before trying again.
 
 ### Collect a request in your inbox
 
@@ -35,6 +45,8 @@ The customer approves the question before your company agent sends it to your te
 The [sample print shop](docs/adapter.md#one-definition-one-review) lets you try stock checks and an order locally with fictional data. You can also [try an inbox request](SETUP.md#3-business-connections) without connecting your software. Ask for a quote for two acoustic panels, change the quantity to three and confirm. Check that your team receives one request for three panels and can reply with the price.
 
 ## Set up your business
+
+You can try the local example without a paid AI model. For public access you need an always-on server and HTTPS on your domain.
 
 1. **Copy the prompt below** into Codex, Claude Code or another coding agent that can download files and run commands. You can start in an empty folder.
 2. **Choose one service.** Show your coding agent your website or business project. It suggests what to offer, what to ask for and where the result should go. Choose what to automate and what needs a person.

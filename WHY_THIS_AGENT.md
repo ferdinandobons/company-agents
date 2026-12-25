@@ -1,8 +1,10 @@
 # Why use Company Agents?
 
-Your customer has already told their AI agent what they need, when they need it and what they can spend. Your website asks them to fill out a form with the same details. Sometimes the form has no place for the one thing that matters most.
+**Company Agents is free, open-source software you run on your own server.** You connect a service once and make it available to different customers’ AI agents. You don’t need a Company Agents account or subscription.
 
-**Company Agents** lets you serve that customer in the conversation they started. Their compatible AI agent can ask yours directly. You decide what your company agent can answer, what it can do on its own in your software and when it should ask your team.
+Suppose a customer has already told their AI agent what they need, when they need it and what they can spend. Your form asks them to start over. It may have no field for the detail that matters most.
+
+Their compatible AI agent can ask your company agent directly. You decide which questions it can answer, which tasks it can complete in your software and when to ask your team. The customer gets the result in the conversation they started.
 
 ## Our mission and vision
 
@@ -18,11 +20,15 @@ Imagine you run a print shop. A customer wants two blue labels, then changes the
 
 Live orders take a custom connection. You can also start with information you approve or a request for staff.
 
+### What stays in my software?
+
+Your systems still decide who can see an invoice, what an item costs and whether it can be returned. For example, your checkout could flag a sale item as nonreturnable when it sends a price. The customer’s AI agent could then ask, “These are €20 cheaper, but you can’t return them. Still want them?” You choose which details to share and which actions to allow.
+
 ### When does my team step in?
 
 You might want a person to price a custom shape. If you enable the [built-in inbox](README.md#collect-a-request-in-your-inbox), the customer can approve a question for your team. Their AI agent uses a private receipt to get the reply. Asking for a quote does not place an order.
 
-You can [try Company Agents on your computer](README.md#set-up-your-business) without a paid AI account. The software is free and open source under the [Apache License 2.0](LICENSE). You choose where to host it and which services to pay for.
+You can [try Company Agents on your computer](README.md#set-up-your-business) without a paid AI model. The [Apache License 2.0](LICENSE) lets you use, change and share the software. Hosting, AI services and custom connections may cost money.
 
 ## A restaurant example
 
