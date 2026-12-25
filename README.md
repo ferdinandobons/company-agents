@@ -1,8 +1,10 @@
-https://github.com/user-attachments/assets/db4f1f9c-a87c-45c0-8837-1fb9bd99fba7
+[![Company Agents. Serve customers through their own AI agents.](docs/brand/banner.png)](https://companyagents.org/#how-it-works)
 
-[Watch with captions](https://companyagents.org/#how-it-works) · [Read the example](#how-it-works) · [Setup prompt](#set-up-your-business) · [Dashboard](#use-the-optional-dashboard) · [Technical guides](docs/README.md)
+[Set up your agent](#set-up-your-business) · [Watch the 40-second demo](https://companyagents.org/#how-it-works) · [Why use Company Agents?](WHY_THIS_AGENT.md) · [FAQ](https://companyagents.org/#faq) · [Dashboard](#use-the-optional-dashboard) · [Technical guides](docs/README.md)
 
-**Company Agents** gives your business an AI agent that talks to your customers’ AI agents. Customers can ask questions, change a request and get a reply in the same chat. You choose what your company agent can share and do.
+**Company Agents** gives your business an AI agent that talks to your customers’ AI agents. You decide what it can do on its own in the software you connect and when your team steps in.
+
+If a customer has already explained what they need to their AI agent, they can keep going in the same chat. Their [compatible agent](https://companyagents.org/#compatibility) can contact yours through your website, ask follow-up questions and bring back the result. The customer may need to share your website link.
 
 **Company Agents is free and open source** under the [Apache License 2.0](LICENSE). You run it on your own server. Hosting, AI services and custom connections may cost extra.
 
@@ -10,19 +12,34 @@ Latest release [v0.1.0](https://github.com/ferdinandobons/company-agents/release
 
 ## How it works
 
-The customer names your business or asks for one nearby. Their [compatible AI agent](https://companyagents.org/#compatibility) can find your company agent on your website and contact it directly. The customer can share a link if needed. [Compare this with forms, chatbots and MCP](WHY_THIS_AGENT.md).
+Different customers’ AI agents can use the same service. You can keep your website and forms. Tell **your coding agent** which tasks your company agent may handle. It helps you connect and test them. You approve what goes live.
 
-Here’s a [simulated example](https://companyagents.org/#examples) for a business that rents equipment.
+### Take an action in your software
 
-1. **The customer asks** their AI agent for two projectors for May 8–10. Your company agent checks stock and replies that only one is available on May 8.
+In the [40-second demo with captions](https://companyagents.org/#examples), a fictional rental shop sets two rules. Book equipment automatically after the customer confirms. Ask staff about early pickup. The demo shows a [custom connection](docs/connections.md) to the shop’s rental system.
+
+https://github.com/user-attachments/assets/6b1c2577-34fa-4ad6-9ac9-d6bb60733433
+
+1. **The customer asks** their AI agent for two projectors for May 8–10. Your company agent checks stock. Only one is available on May 8.
 2. **The customer changes the dates** to May 9–11. Your company agent checks again. Both projectors are available for €90 in total.
-3. **The customer says yes.** In this example, a [custom connection](docs/connections.md) lets your rental system reserve both projectors. The customer gets order #1042 and a noon pickup time in the same chat.
+3. **The customer confirms.** Your company agent places the order without waiting for staff. Your system saves **#1042**. The customer sees the same number, dates, total and noon pickup time in the original chat.
+4. **The customer asks about pickup at 8 am.** Only that question goes to your team’s inbox. The team replies, “9 am is the earliest.” The answer reaches the same chat. Pickup stays at noon until someone changes the booking.
 
-By default, your team reviews requests. To let your company agent act directly, ask your coding agent to [connect an approved part of your system](docs/adapter.md). You choose which actions customers can take. Your company agent checks the result with your system before it reports success.
+You choose which [operations your coding agent connects](docs/adapter.md). Your software controls access, applies your rules and records the result. If a confirmation times out, [check the original operation](docs/maintenance.md#check-an-uncertain-action) before trying again.
+
+### Collect a request in your inbox
+
+When a person needs to decide, you can enable the built-in inbox. The customer confirms the message before it goes to staff. Your team replies in the inbox. The customer’s AI agent can check back using a private receipt and bring the answer into the same chat.
+
+For example, the [print shop on the homepage](https://companyagents.org/) can take a standard order automatically through a custom connection. A separate question about custom shapes goes to staff. The [sample print shop](docs/adapter.md#one-definition-one-review) lets you try stock checks and an order locally with fictional data.
+
+You can also [try an inbox request](SETUP.md#3-business-connections) without connecting your software. Ask for a quote for two acoustic panels, change the quantity to three and confirm. Check that your team receives one request for three panels and can reply with the price.
 
 ## Set up your business
 
-Paste this prompt into Codex, Claude Code or another coding agent that can download files and run commands. You can start in an empty folder.
+1. **Copy the prompt below** into Codex, Claude Code or another coding agent that can download files and run commands. You can start in an empty folder.
+2. **Choose one service.** Show your coding agent your website or business project. It suggests what to offer, what to ask for and where the result should go. Choose what to automate and what needs a person.
+3. **Test and approve.** Change a detail in a sample request. Check the result in your test system or inbox and in the customer’s chat. To go live, approve the services, costs and website changes. Your coding agent helps you set up the server and verify access.
 
 ```text
 Install and configure Company Agents for my business.
@@ -41,7 +58,7 @@ before enabling services, spending money or publishing.
 Verify the result and prepare my project for future changes.
 ```
 
-**Your coding agent** guides you through [setup](SETUP.md) in your language. It suggests services based on your business, tests them locally and shows you the result. You decide what goes online. The dashboard is optional.
+**Your coding agent** guides you through [all eight setup steps](SETUP.md) in your language. The dashboard is optional. [See the requirements for testing and going live](#what-do-i-need).
 
 **Enter passwords and keys privately. Never paste them into chat.**
 
@@ -86,7 +103,7 @@ Follow [business connections](SETUP.md#3-business-connections), [model choices](
 
 - **For a test**, your coding agent can download the [public repository](https://github.com/ferdinandobons/company-agents) without a GitHub account. You can use macOS, Linux or Windows with the Windows Subsystem for Linux (WSL).
 - **For customers to reach you**, use an always-on server with private, persistent storage and HTTPS. Your coding agent needs [access to that server](docs/server.md#what-runs-where). Your business software can stay where it runs.
-- **For customers’ AI agents to find you**, use your existing domain. If your website can forward requests, keep the agent at `/agent`. If you can only upload files, agree on a separate agent host before setup. Your coding agent prepares [four public files and an optional website link](docs/hosting.md#publish-the-public-documents). Some assistants still need help finding the site.
+- **For customers’ AI agents to find you**, use your existing domain. If your website can forward requests, keep the agent at `/agent`. If you can only upload files, agree on a separate agent host before setup. Your coding agent prepares [four public files and an optional website link](docs/hosting.md#publish-the-public-documents). A [compatible AI agent](https://companyagents.org/#compatibility) can contact yours directly. The customer may need to share your website link.
 - **For questions in everyday language**, you can run an AI model on your server or pay to use DeepSeek. Requests that already include the right fields can work without a model.
 
 <details>

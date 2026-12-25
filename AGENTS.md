@@ -13,6 +13,12 @@
 
 ## How to explain Company Agents
 
+Our shared headline is **Serve customers through their own AI agents.** Our mission is to make it easy for businesses to offer their existing services through the AI agents customers choose. Our vision is a web where having a company agent feels as natural as having a website. Describe that as a goal. See [our mission and vision](WHY_THIS_AGENT.md#our-mission-and-vision).
+
+Write for the business owner first. Show one familiar request, a change the customer makes and the result they get back in the same conversation. Explain who decides. The owner chooses services and permissions. The customer confirms a specific request or action. Connected software enforces rules and records the result. Show success only when it confirms the action.
+
+Lead with an action your company agent can complete without staff once the customer confirms. Then show a separate customer-approved question in the optional inbox. Explain how the customer’s AI agent checks for the reply. Never turn an uncertain order into a second request. Label simulations and custom connections. Be clear about compatibility, hosting and costs. Avoid claims of universal discovery, automatic integrations or unmeasured savings. Keep the README useful without the video. Check the README, GitHub description, website, film and preview images together when the public message changes.
+
 Use the owner's language and one question their customers ask. Keep the same three names in English guides, prompts and screens.
 
 - **The customer’s AI agent** looks for a business, asks the question and checks for a reply.

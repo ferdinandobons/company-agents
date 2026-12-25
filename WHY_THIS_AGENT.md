@@ -1,14 +1,30 @@
 # Why use Company Agents?
 
-A bike shop can take rental requests. An electrician can collect details for a quote. A restaurant can answer questions about seating.
+Your customer has already told their AI agent what they need, when they need it and what they can spend. Your website asks them to fill out a form with the same details. Sometimes the form has no place for the one thing that matters most.
 
-In each case, **the customer’s AI agent** contacts your business. **Your company agent** answers using information you approve or passes the request to your team. **Your coding agent** helps you set this up.
+**Company Agents** lets you serve that customer in the conversation they started. Their compatible AI agent can ask yours directly. You decide what your company agent can answer, what it can do on its own in your software and when it should ask your team.
+
+## Our mission and vision
+
+We want it to be as natural for a business to have a company AI agent as it is to have a website. People choose their own AI agent. Businesses choose how to serve them.
+
+Our goal is to make it easy to offer the services you already provide, one at a time. You can keep your website, your team and the software you use today.
+
+## Who decides?
+
+**Your coding agent** helps you connect and test one service. You approve what goes live. **Your company agent** then talks to **the customer’s AI agent**. A customer can change a detail before confirming.
+
+Imagine you run a print shop. A customer wants two blue labels, then changes the quantity to three. Your company agent checks stock and gets the €3 total from [your connected software](docs/connections.md). Once the customer confirms, it places the order automatically. Your system applies your rules and returns an order number. The customer sees it in the same chat.
+
+Now the customer asks if you can print a custom shape. You’ve left that decision to your team. With the customer’s approval, the question goes to the [built-in inbox](README.md#collect-a-request-in-your-inbox). The customer’s AI agent uses a private receipt to retrieve the answer. The original order stays the same.
+
+Live orders take a custom connection. You can also start with information you approve or a request for staff.
 
 You can [try Company Agents on your computer](README.md#set-up-your-business) without a paid AI account. The software is free and open source under the [Apache License 2.0](LICENSE). You choose where to host it and which services to pay for.
 
 ## A restaurant example
 
-Imagine you run a pizzeria in Milan called Example Pizza.
+For another example, imagine you run a pizzeria in Milan called Example Pizza. You want staff to check unusual seating requests.
 
 **A customer who knows your name** might ask about your restaurant.
 
@@ -22,7 +38,7 @@ Imagine you run a pizzeria in Milan called Example Pizza.
 
 The customer’s AI agent looks up Example Pizza or searches for places nearby. Your website tells it how to reach your company agent.
 
-If the two agents can exchange messages, **the customer can start with just a name or a request**. The customer doesn't need to install anything for your restaurant.
+If the customer’s AI agent can find your site and contact your company agent, **the customer can start with just a name or a request**. The customer doesn't need a separate plugin for your restaurant.
 
 If the customer’s AI agent can't find your website, the customer can share a link. An AI agent that can only read pages still can't send a request.
 
@@ -53,7 +69,7 @@ With Company Agents, you run the service on your own server. You decide what to 
 
 MCP stands for Model Context Protocol. It lets an AI agent use a tool, such as a booking system. If your customers can already get what they need through that tool, keep it.
 
-Company Agents checks for missing details and lets customers change a request before they approve it. A customer’s AI agent can send it to staff or complete an approved action in your existing system. It can then check the result.
+Company Agents brings the steps around the tool together. Your company agent asks for missing details, handles corrections and waits for confirmation. It then sends the request to your team or calls an operation you connected. The customer’s AI agent can check the result later.
 
 <details>
 <summary>How agents connect and when setup is needed</summary>

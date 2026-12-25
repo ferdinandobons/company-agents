@@ -1,6 +1,6 @@
 # Technical reference
 
-For a quick overview, see [how it works](https://companyagents.org/#how-it-works). To install Company Agents, give the [setup prompt](../README.md#set-up-your-business) to your coding agent. Use the guides below for individual decisions and troubleshooting.
+Start with the [setup prompt](../README.md#set-up-your-business). Tell your coding agent which service to offer and who should handle the result. See how to [automate an action in your software](../README.md#take-an-action-in-your-software) and [let staff answer a separate question](../README.md#collect-a-request-in-your-inbox). Use the guides below for individual decisions and troubleshooting.
 
 | Task | Guide |
 | --- | --- |

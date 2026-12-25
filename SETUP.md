@@ -2,6 +2,8 @@
 
 Copy the [setup request](PROMPT.txt) into a coding agent with terminal access. Add your business website or project location if you have it. Your coding agent does the technical work. It explains each of the eight steps in your language and asks you to make the decisions. You can leave the dashboard closed.
 
+**Start with one service.** Tell your coding agent what your company agent can answer and when your team should step in. For example, “Collect the product, quantity and deadline for each quote. Our team sets the price.” You can try that in the built-in inbox. Live checks and orders need a [custom connection to your software](docs/connections.md). Test each action and the result the customer gets before publishing.
+
 **Keep passwords and keys out of chat.** Enter them yourself in your password manager, the private setup page or the server's own terminal. Your coding agent only needs to know whether setup worked. If a secret has appeared in chat or logs, replace it at the provider before using the installation.
 
 | Phase | What you decide | What you should see |
@@ -64,6 +66,10 @@ Run `./companyagents templates` and `./companyagents setup-schema`. For an exist
 - For a live result, [build a private adapter](docs/adapter.md) in the business project. Start with only the approved operations. Use a separate test identity with limited access. Obtain permission before probing the business system. Test failures and retries against a disposable environment. Keep real customer records out of the test.
 - For a staff decision, use an inbox request. Identify who will answer. Call a booking confirmed only after the actual calendar or authorized staff has confirmed it.
 
+**To try a [connected action](README.md#take-an-action-in-your-software)**, start with the [sample print shop](docs/adapter.md#one-definition-one-review). Its stock and order checks run in memory. In a separate test system, change the quantity before confirmation. Verify that only the approved terms reach the backend, a repeated confirmation creates no second order and the same reference reaches the customer. If you also enable staff questions, test one separately. Confirm it reaches the inbox once and that the reply leaves the order unchanged.
+
+**To try the [quote example](README.md#collect-a-request-in-your-inbox)**, use the `request_quote` template in a test workspace. Its default fields are `product`, `quantity` and `deadline`. Start with two acoustic panels. In the same conversation, change the quantity to three and supply `2027-01-14` as the deadline. Check that the inbox stays empty until the customer approves. Retry the identical confirmation and expect one entry. [Reply as the team](docs/operations.md#handle-staff-requests) and use the private receipt to retrieve the quote.
+
 For each live service, agree on [who can use it](docs/adapter.md#customer-access). A business can allow a guest to place an order and pay at pickup. For private records use the business's verified contact or account checks. Decide which details can carry into another step. Saving a request or account preferences is optional and needs the customer's permission.
 
 Use the [conversation guide](docs/conversations.md) to name tools by what they do. Ask how a customer might change a request. In an existing workspace, check `conversation_plan` in `context` for tools that take the same fields.
@@ -105,7 +111,7 @@ Show answers, changed fields, data destination and test results. Confirm the pro
 ./companyagents -w studio-example status
 ```
 
-Expect `approved`, `passed` and `enabled_locally`. Verification runs an MCP client and A2A requests against a disposable copy. It checks staff confirmation, retries and replies without sending a real request. Check `isolated_drafts` for services tested with two partial requests. Live connections appear under `connected_schema_only`. Run `connector probe` separately for authorized sample reads or quotes. Test natural questions and corrections in a test workspace if a model is enabled. If settings changed, use `retest REQUEST --version N` and review that new version. If a source expired, get a fresh approved export. Use `./companyagents -w ID evaluate` with fictional inputs. Try two customers, a missing field, a correction and a retry. The [evaluation guide](docs/evaluation.md) explains how to add the business's own cases. A successful local test does not establish internet access.
+Expect `approved`, `passed` and `enabled_locally`. Verification runs an MCP client and A2A requests against a disposable copy. It tests customer confirmation, retries and a staff reply without sending a real request. Check `isolated_drafts` for services tested with two partial requests. Live connections appear under `connected_schema_only`. Run `connector probe` separately for authorized sample reads or quotes. Test natural questions and corrections in a test workspace if a model is enabled. If settings changed, use `retest REQUEST --version N` and review that new version. If a source expired, get a fresh approved export. Use `./companyagents -w ID evaluate` with fictional inputs. Try two customers, a missing field, a correction and a retry. The [evaluation guide](docs/evaluation.md) explains how to add the business's own cases. A successful local test does not establish internet access.
 
 ## 6. Private admin access
 
