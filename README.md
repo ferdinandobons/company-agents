@@ -18,7 +18,7 @@ Different customers’ AI agents can use the same service. You can keep your web
 
 In the [40-second demo with captions](https://companyagents.org/#examples), a fictional rental shop sets two rules. Book equipment automatically after the customer confirms. Ask staff about early pickup. The demo shows a [custom connection](docs/connections.md) to the shop’s rental system.
 
-https://github.com/user-attachments/assets/6b1c2577-34fa-4ad6-9ac9-d6bb60733433
+https://github.com/user-attachments/assets/4e87fd21-9097-4220-a989-8dc338365972
 
 1. **The customer asks** their AI agent for two projectors for May 8–10. Your company agent checks stock. Only one is available on May 8.
 2. **The customer changes the dates** to May 9–11. Your company agent checks again. Both projectors are available for €90 in total.
