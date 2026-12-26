@@ -1,34 +1,37 @@
-[![Company Agents. Serve customers through their own AI agents. Free and open source · Self-hosted.](docs/brand/banner.png)](https://companyagents.org/)
+[![Company Agents. Serve customers through their own AI agents. You define your own services. Free and open source · Self-hosted.](docs/brand/banner.png)](https://companyagents.org/)
 
-**Company Agents is free, open-source software you run on your own server.** Connect a service once so customers can use it through different [compatible AI agents](https://companyagents.org/#compatibility). You choose what your company agent can do and when your team steps in.
+**You define the services your company agent offers.** The print shop and equipment rental are just examples. Start with a request your customers already make. Your agent can answer a question, send a request to your team or take action in your connected software after the customer confirms.
 
-You don’t need a Company Agents account or subscription. The [Apache License 2.0](LICENSE) lets you use, change and share the software. Hosting, AI services and custom connections may cost money.
+Company Agents is free, open-source software you run on your own server. You don’t need a Company Agents account or subscription. The [Apache License 2.0](LICENSE) lets you use, change and share the software. Hosting, AI services and custom connections may cost money.
 
-[Set up your agent](#set-up-your-business) · [Watch the 40-second demo](https://companyagents.org/#how-it-works) · [Why use Company Agents?](WHY_THIS_AGENT.md) · [FAQ](https://companyagents.org/#faq) · [Dashboard](#use-the-optional-dashboard) · [Technical guides](docs/README.md)
+[Set up your agent](#set-up-your-business) · [Explore service examples](https://companyagents.org/#services) · [Watch a rental example · 40s](https://companyagents.org/#how-it-works) · [Why use Company Agents?](WHY_THIS_AGENT.md) · [FAQ](https://companyagents.org/#faq) · [Dashboard](#use-the-optional-dashboard) · [Technical guides](docs/README.md)
 
 Latest release [v0.1.0](https://github.com/ferdinandobons/company-agents/releases/tag/v0.1.0) · [Changelog](CHANGELOG.md)
 
 ## How it works
 
-The customer’s AI agent contacts **your company agent** through your website. It can pass along details the customer has already shared, ask about alternatives and bring the result back to the same chat. The customer may need to share your website link.
+**The customer’s AI agent** contacts **your company agent** through your website. It can pass along details the customer has already shared, ask about alternatives and bring the result back to the same chat. The customer may need to share your website link.
 
-**Your coding agent** helps you connect and test one service at a time. Your existing software checks access, applies your business rules and records the result. You can keep your website and forms.
+**Your coding agent** helps you define and test one service at a time. You decide what information to use, what the agent should ask for and who can approve an action. Different [compatible AI agents](https://companyagents.org/#compatibility) can use the same service. You can keep your website and forms.
 
-| What a customer might ask | What you set up |
+### Service examples
+
+| What a customer might ask | What you decide |
 | --- | --- |
+| “Can I move my delivery to Friday?” | Connect your schedule. After the customer confirms, your system checks the time again and saves the change if the slot is still available. |
+| “Which entrance should the crew use for Hall B?” | Supply a list of entrances. Your agent looks up Hall B and replies “Use the east entrance.” |
 | “Can I get a quote?” | Collect the details in the built-in inbox for your team to price. |
 | “Any news on my ticket?” | Connect your help desk to share the latest customer update. |
 | “Is my invoice paid?” | Ask your billing system for the payment status. |
-| “Can I move my delivery to Friday?” | Offer available times and save the change after confirmation. |
-| “Can I rent two projectors?” | Check stock, quote a price and book after confirmation. |
+| “Can I rent two projectors?” | Send the request to your team for review, or connect your booking system to reserve equipment after confirmation. |
 
-These are examples. Live checks and actions need a [custom connection](docs/connections.md). For private data, [verify the customer](docs/adapter.md#customer-access) and check access to the specific record.
+You can [define your own service](docs/operations.md#a-custom-request) even if there’s no matching template. Approved answers, lists and the team inbox work without a custom connection. Live checks and actions need a [custom connection](docs/connections.md). For private data, [verify the customer](docs/adapter.md#customer-access) and check access to the specific record.
 
 ### Take an action in your software
 
-The [40-second demo with captions](https://companyagents.org/#examples) shows a fictional rental shop with a custom connection to its booking system.
+**One example is equipment rental.** In this [40-second simulation with captions](https://companyagents.org/#examples), the shop connects its booking system so its company agent can reserve equipment. The built-in rental request alone goes to the team for review and leaves the equipment unbooked.
 
-https://github.com/user-attachments/assets/49450243-2416-4869-a02f-4af5689627d5
+https://github.com/user-attachments/assets/15c2c509-4ec1-4fab-b63c-6ba3b4f7570a
 
 1. **The customer asks** their AI agent for two projectors for May 8–10. Your company agent checks stock. Only one is available on May 8.
 2. **The customer changes the dates** to May 9–11. Your company agent checks again. Both projectors are available for €90 in total.
@@ -36,20 +39,22 @@ https://github.com/user-attachments/assets/49450243-2416-4869-a02f-4af5689627d5
 
 You choose which [operations your coding agent connects](docs/adapter.md). Your business keeps its own pricing, payment provider and return policies. If a confirmation times out, [check the original operation](docs/maintenance.md#check-an-uncertain-action) before trying again.
 
+**Try a connected action locally.** The [sample print shop](docs/connections.md#try-a-connection-before-touching-the-backend) uses fictional data to check stock, quote a price and verify that replaying the same order creates a single record.
+
 ### Collect a request in your inbox
 
 The [team inbox](https://companyagents.org/#team-inbox) is optional. You choose which exceptions need a person. For example, a print shop can accept standard orders automatically but ask a person to price a custom shape.
 
 The customer approves the question before your company agent sends it to your team. Your team replies in the inbox. The customer’s AI agent can use a private receipt to bring the answer back to the same chat. A message in the inbox does not place or change an order.
 
-The [sample print shop](docs/adapter.md#one-definition-one-review) lets you try stock checks and an order locally with fictional data. You can also [try an inbox request](SETUP.md#3-business-connections) without connecting your software. Ask for a quote for two acoustic panels, change the quantity to three and confirm. Check that your team receives one request for three panels and can reply with the price.
+**[Try an inbox request](SETUP.md#3-business-connections)** without connecting your software. Ask for a quote for two acoustic panels, change the quantity to three and confirm. Check that your team receives one request for three panels and can reply with the price.
 
 ## Set up your business
 
 You can try the local example without a paid AI model. For public access you need an always-on server and HTTPS on your domain.
 
 1. **Copy the prompt below** into Codex, Claude Code or another coding agent that can download files and run commands. You can start in an empty folder.
-2. **Choose one service.** Show your coding agent your website or business project. It suggests what to offer, what to ask for and where the result should go. Choose what to automate and what needs a person.
+2. **Describe one service.** Show your coding agent your website or business project. Tell it what customers ask for and what result they should get. For example, “When a crew asks where to unload, look up the hall in our list of entrances.” Review the proposed answers, permissions and connections.
 3. **Test and approve.** Change a detail in a sample request. Check the result in your test system or inbox and in the customer’s chat. To go live, approve the services, costs and website changes. Your coding agent helps you set up the server and verify access.
 
 ```text
