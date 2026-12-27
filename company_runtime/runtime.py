@@ -219,7 +219,11 @@ def field_hint(field: Question, tool: str = "") -> str:
     if isinstance(field, ConnectedField) and field.choices and len(", ".join(field.choices)) <= 100:
         return field.label + " (" + ", ".join(field.choices) + ")"
     kind = field.format if isinstance(field, ConnectedField) else field_format(tool, field.key)
-    formats = {"date": "YYYY-MM-DD", "time": "HH:MM", "quantity": "whole number"}
+    formats = {
+        "date": "YYYY-MM-DD",
+        "time": "HH:MM",
+        "quantity": "positive whole number, up to 9 digits",
+    }
     return field.label + (f" ({formats[kind]})" if kind in formats else "")
 
 

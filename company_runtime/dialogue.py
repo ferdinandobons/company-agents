@@ -13,7 +13,7 @@ RESET = {"discard draft", "start over", "annulla bozza", "ricomincia"}
 
 SHORT_COUNT = re.compile(
     r"(?:(?:make it|just|only|actually|allora|solo|invece|facciamo)[ ,]+)*"
-    r"([1-9][0-9]{0,8}|[a-z]+)(?:[ ,]+(?:please|instead|only|thanks|solo|sola|grazie|per favore))*"
+    r"(-?[0-9]+|[a-z]+)(?:[ ,]+(?:please|instead|only|thanks|solo|sola|grazie|per favore))*"
 )
 
 
@@ -48,18 +48,32 @@ def hint(cap: DraftTool, prior: Json) -> list[str]:
     return [f.key for f in cap.fields if f.key not in prior]
 
 
-def prompt(cap: DraftTool, inputs: Json) -> str:
-    """Repeat the known date when asking for another, without inferring an interval."""
-    missing = [runtime.field_hint(f, cap.id) for f in cap.fields if f.key not in inputs]
-    dates = [
-        f
+def _date_fields(cap: DraftTool) -> list[str]:
+    return [
+        f.key
         for f in cap.fields
         if (f.format if isinstance(f, ConnectedField) else field_format(cap.id, f.key)) == "date"
     ]
-    lines: list[str] = []
-    if any(f.key not in inputs for f in dates):
-        lines.extend(f"{f.label} · {inputs[f.key]}" for f in dates if f.key in inputs)
-    return "\n".join([*lines, "Please provide " + ", ".join(missing) + "."])
+
+
+def prompt(cap: DraftTool, inputs: Json, *, clarify: list[str] | None = None) -> str:
+    """Repeat the known date when asking for another, without inferring an interval."""
+    if clarify and len(clarify) > 1:
+        names = [f.label for f in cap.fields if f.key in clarify]
+        if len({name.casefold() for name in names}) < len(names):
+            names = clarify
+        options = " or ".join(f"“{name}”" for name in names)
+        return f"Which field did you mean? Reply with {options} and the new value."
+    missing = clarify or hint(cap, inputs)
+    labels = [runtime.field_hint(f, cap.id) for f in cap.fields if f.key in missing]
+    dates = _date_fields(cap)
+    asking_for_date = bool(set(dates).intersection(missing))
+    lines = [
+        f"{f.label} · {inputs[f.key]}"
+        for f in cap.fields
+        if asking_for_date and f.key in dates and f.key in inputs
+    ]
+    return "\n".join([*lines, "Please provide " + ", ".join(labels) + "."])
 
 
 def short_answer(
@@ -70,6 +84,7 @@ def short_answer(
     count = SHORT_COUNT.fullmatch(word)
     number = _quantity(count[1]) if count else ""
     candidates: Json = {}
+    invalid_counts = []
     for f in cap.fields:
         kind = f.format if isinstance(f, ConnectedField) else field_format(cap.id, f.key)
         field = re.fullmatch(rf"(?:{re.escape(f.key)}|{re.escape(f.label)})\s*[:=]\s*(.*)", text, re.I)
@@ -95,6 +110,8 @@ def short_answer(
                 value = field_text.calendar_text(re.sub(r"^(?:on|il)\s+", "", date))
             if re.fullmatch(runtime.FORMATS[kind][0], value):
                 candidates[f.key] = value
+            elif kind == "quantity" and re.fullmatch(r"-?[0-9]+|zero", value):
+                invalid_counts.append(f.key)
     if len(candidates) > 1:
         # A single date may answer the one outstanding date field. Two equally
         # plausible dates require a label, never an arbitrary first match.
@@ -103,7 +120,8 @@ def short_answer(
             return list(missing or candidates)
         candidates = missing
     if not candidates:
-        return None
+        # A valid product code such as "0" wins over a possible invalid count.
+        return invalid_counts or None
     clean = (
         runtime.connected_inputs(cap, candidates, suggested=True)
         if isinstance(cap, Connected)
@@ -114,12 +132,7 @@ def short_answer(
 
 def ambiguous_dates(cap: DraftTool, draft: Json, values: Json) -> list[str]:
     """A model suggestion alone cannot decide which of two known dates changed."""
-    dates = [
-        field.key
-        for field in cap.fields
-        if (field.format if isinstance(field, ConnectedField) else field_format(cap.id, field.key))
-        == "date"
-    ]
+    dates = _date_fields(cap)
     if len(dates) < 2 or len(values.keys() & set(dates)) != 1:
         return []
     missing = [key for key in dates if key not in draft["inputs"]]

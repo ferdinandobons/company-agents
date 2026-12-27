@@ -438,6 +438,28 @@ class Gateway(unittest.TestCase):
                         self.assertNotEqual(current["confirmation"], preview["metadata"]["confirmation"])
         self.assertFalse(self.store.inbox())
 
+    def test_an_invalid_short_quantity_only_reopens_the_quantity(self):
+        client = self.make_client(provider="local")
+        with patch("company_runtime.language.query", side_effect=AssertionError("No inference")):
+            for text in ("0", "Just 0", "zero", "-2", "Quantity:", "Quantity: 0", "1000000000"):
+                with self.subTest(text=text):
+                    first = self.send(action("request_rental", RENTAL), client=client)
+                    ctx = first["contextId"]
+                    correction = self.send(a2a({"text": text}, ctx), client=client)
+                    partial = correction["metadata"]
+                    self.assertEqual(partial["status"], "needs_details")
+                    self.assertEqual(partial["missing"], ["quantity"])
+                    self.assertIn("positive whole number", correction["parts"][0]["text"])
+                    self.assertEqual(
+                        partial["inputs"], {k: v for k, v in RENTAL.items() if k != "quantity"}
+                    )
+                    old = {"text": "Confirm " + first["metadata"]["confirmation"]}
+                    self.send(a2a(old, ctx), 409, client)
+                    revised = self.send(a2a({"text": "Just one"}, ctx), client=client)["metadata"]
+                    self.assertEqual(revised["inputs"], {**RENTAL, "quantity": "1"})
+                    self.assertNotEqual(first["metadata"]["confirmation"], revised["confirmation"])
+        self.assertFalse(self.store.inbox())
+
     def test_conflicting_pair_and_invalid_edits_never_restore_previous_inputs(self):
         preview = self.send(action("request_rental", RENTAL))
         ctx = preview["contextId"]
@@ -467,7 +489,9 @@ class Gateway(unittest.TestCase):
             "company_runtime.language.query", side_effect=AssertionError("Model cannot choose a date")
         ):
             for answer in ("2027-01-05", "Il 5 gennaio 2027, grazie", "2027-01-05 please"):
-                unclear = self.send(a2a({"text": answer}, ctx), client=client)["metadata"]
+                reply = self.send(a2a({"text": answer}, ctx), client=client)
+                self.assertIn("“Start date” or “End date”", reply["parts"][0]["text"])
+                unclear = reply["metadata"]
                 self.assertEqual(unclear["status"], "needs_details")
                 self.assertEqual(unclear["missing"], ["start_date", "end_date"])
                 self.assertEqual(unclear["inputs"], {"item": "Screen", "quantity": "2"})

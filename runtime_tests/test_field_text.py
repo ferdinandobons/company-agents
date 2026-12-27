@@ -124,6 +124,8 @@ class Verification(unittest.TestCase):
 
     def test_verify_counts_with_context_and_restricted_choices(self):
         cap = operation({**COUNT, "choices": ["1", "2", "10"]}, ITEM)
+        numeric_code = operation(COUNT, {**ITEM, "choices": ["0", "1"], "example": "0", "aliases": {}})
+        self.assertEqual(dialogue.short_answer(numeric_code, {}, "0"), {"item": "0"})
         for text, value in (
             ("10 Model 4", "10"),
             ("two Model 4", "2"),

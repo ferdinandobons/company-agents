@@ -555,13 +555,15 @@ def process(
         draft = doc["draft"]
         keys = selection["clarify"]
         dialogue.clarify(draft, keys)
-        intro = "Which field did you mean?" if len(keys) > 1 else "Please check this field."
+        active = config.find(draft["tool"], enabled=True)
+        if not isinstance(active, (Intake, Connected)):
+            raise Problem("Start a new request for this service.", 409)
         return {
             "status": "needs_details",
             "tool": draft["tool"],
             "inputs": draft["inputs"],
             "missing": keys,
-            "text": f"{intro} Send the field name and value for " + " or ".join(keys) + ".",
+            "text": dialogue.prompt(active, draft["inputs"], clarify=keys),
         }
     doc.pop("draft", None)
     if not turn.data and turn.text.strip().casefold() in dialogue.RESET:
