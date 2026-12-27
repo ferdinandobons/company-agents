@@ -67,7 +67,8 @@ def _instructions(tools: list[Json]) -> str:
 Send the business-issued bearer credential in <code>Authorization</code> and the protected tool name in
 <code>X-Company-Tool</code> on each A2A message over HTTPS. Keep credentials out of message text and data.</p>""")
     if any(not t["readOnly"] for t in tools):
-        sections.append("""<h3>Before you confirm</h3><p>Show the customer all details and terms.
+        sections.append("""<h3>Before you confirm</h3><p>Show the customer all details and terms in
+<code>message.metadata.customer_summary</code>. Keep the confirmation code with the assistant.
 Only after approval, send <code>Confirm OK-…</code> as the next text part with the exact code,
 the same <code>contextId</code> and a new <code>messageId</code>. If anything changes, ask for a new preview.</p>""")
     if "request_status" in names:

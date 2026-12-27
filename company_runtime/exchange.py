@@ -13,7 +13,7 @@ from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import Any
 
-from . import actions, connectors, customer_memory, dialogue, language, runtime
+from . import actions, confirmation, connectors, customer_memory, dialogue, language, runtime
 from .catalog import TEMPLATES
 from .customer_access import DENIED, Customer
 from .identity import digest
@@ -425,39 +425,49 @@ def deadline(until: int, ttl: int) -> str:
     return f"{stop} ({ttl} seconds from issue)"
 
 
-def connected_reply(doc: Json, prepared: Json, revision: int, now: int) -> Json:
-    if prepared["status"] in {"offered", "unavailable", "needs_details", "answered"}:
-        doc["draft"] = {"tool": prepared["tool"], "inputs": prepared["inputs"]}
-    if prepared["status"] != "offered":
-        return prepared
-    ttl = min(confirmation_window(doc, now), prepared["expires_at"] - now)
-    if ttl <= 0:
-        raise Problem("This offer expired. Ask for a new offer.", 409)
+def _preview(
+    doc: Json,
+    cap: dialogue.DraftTool,
+    inputs: Json,
+    revision: int,
+    now: int,
+    *,
+    offer: Json | None = None,
+    previous: Json | None = None,
+) -> Json:
+    ttl = confirmation_window(doc, now)
+    if offer:
+        ttl = min(ttl, offer["expires_at"] - now)
+        if ttl <= 0:
+            raise Problem("This offer expired. Ask for a new offer.", 409)
     code = "OK-" + secrets.token_hex(8).upper()
     doc["pending"] = {
         "id": secrets.token_hex(24),
-        "tool": prepared["tool"],
-        "inputs": prepared["inputs"],
-        "offer_id": prepared["offer_id"],
-        "values": prepared["values"],
+        "tool": cap.id,
+        "inputs": inputs,
+        **({"offer_id": offer["offer_id"], "values": offer["values"]} if offer else {}),
         "until": now + ttl,
         "revision": revision,
         "code": code,
     }
-    details = json.dumps({"inputs": prepared["inputs"], "terms": prepared["values"]}, ensure_ascii=False)
+    summary = confirmation.summary(cap, inputs, offer=offer, previous=previous)
+    effect = (
+        "Approval can change business records."
+        if offer
+        else "Approval sends the request to staff for review."
+    )
     return {
-        "tool": prepared["tool"],
+        "tool": cap.id,
         "status": "awaiting_confirmation",
-        "effect": "action",
-        "inputs": prepared["inputs"],
-        "values": prepared["values"],
+        "inputs": inputs,
+        **({"effect": "action", "values": offer["values"]} if offer else {}),
+        "customer_summary": summary,
         "confirmation": code,
         "expires_at": now + ttl,
         "expires_in_seconds": ttl,
         "text": (
-            f"{prepared['text']} {details}. Nothing submitted yet. Only with customer approval, "
-            f"reply Confirm {code} in this conversation before {deadline(now + ttl, ttl)}. "
-            "This changes business records."
+            f"{summary}\n\nNothing submitted yet. {effect}\n"
+            f"Only with customer approval, reply Confirm {code} here before {deadline(now + ttl, ttl)}."
         ),
     }
 
@@ -539,7 +549,7 @@ def process(
         )
         check["reference"] = result["reference"]
         return {**result, "tool": check["tool"]}
-    doc["pending"] = None
+    previous = doc.pop("pending", None)
     if not turn.data and "clarify" in selection:
         # A bare date could refer to pickup or return. Preserve the draft, never its approval.
         draft = doc["draft"]
@@ -560,7 +570,21 @@ def process(
             "text": "Draft cleared. Existing orders and requests are unchanged.",
         }
     if prepared is not None:
-        return connected_reply(doc, prepared, scope.revision, now)
+        doc["draft"] = {"tool": prepared["tool"], "inputs": prepared["inputs"]}
+        if prepared["status"] != "offered":
+            return prepared
+        offered = config.find(prepared["tool"], enabled=True)
+        if not isinstance(offered, Connected) or offered.mode != "action":
+            raise Problem("This action is unavailable.", 404)
+        return _preview(
+            doc,
+            offered,
+            prepared["inputs"],
+            scope.revision,
+            now,
+            offer=prepared,
+            previous=actions.declined_terms(db, previous, prepared),
+        )
     tools = {t["name"]: t for t in scope.catalog(config)}
     if not turn.data and "alternatives" in selection:
         options = selection["alternatives"]
@@ -615,30 +639,7 @@ def process(
     cap = config.find(name, enabled=True)
     if not isinstance(cap, Intake) or not scope.accept or cap.paused:
         raise Problem("New requests are closed.", 409)
-    clean = runtime.normalized(cap, inputs)
-    ttl = confirmation_window(doc, now)
-    code = "OK-" + secrets.token_hex(8).upper()
-    doc["pending"] = {
-        "id": secrets.token_hex(24),
-        "code": code,
-        "inputs": clean,
-        "tool": name,
-        "until": now + ttl,
-        "revision": scope.revision,
-    }
-    return {
-        "status": "awaiting_confirmation",
-        "tool": name,
-        "inputs": clean,
-        "confirmation": code,
-        "expires_at": now + ttl,
-        "expires_in_seconds": ttl,
-        "text": (
-            f"{cap.name}. {json.dumps(clean, ensure_ascii=False)}. Nothing sent. With the customer's "
-            f"approval reply Confirm {code} in this conversation before {deadline(now + ttl, ttl)}. "
-            "Staff will review the request."
-        ),
-    }
+    return _preview(doc, cap, runtime.normalized(cap, inputs), scope.revision, now)
 
 
 def _saved_reply(store: Store, scope: Exposure, turn: Turn) -> Json | None:

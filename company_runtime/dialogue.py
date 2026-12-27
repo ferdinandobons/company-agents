@@ -56,7 +56,7 @@ def prompt(cap: DraftTool, inputs: Json) -> str:
         for f in cap.fields
         if (f.format if isinstance(f, ConnectedField) else field_format(cap.id, f.key)) == "date"
     ]
-    lines = []
+    lines: list[str] = []
     if any(f.key not in inputs for f in dates):
         lines.extend(f"{f.label} · {inputs[f.key]}" for f in dates if f.key in inputs)
     return "\n".join([*lines, "Please provide " + ", ".join(missing) + "."])

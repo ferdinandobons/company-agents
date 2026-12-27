@@ -52,7 +52,7 @@ Start with a question you hear every day. You can use approved answers, lists an
 - **Ask your team.** With the customer’s permission, your company agent sends the request to your inbox. Nothing is booked.
 - **Book after confirmation.** With a custom connection, your rental system quotes €90 for both projectors. If the customer says “Yes, book them,” your system rechecks stock and price. Once it saves the booking, the customer gets the order number in chat.
 
-Your company agent asks for missing details and keeps a separate draft for each [conversation](docs/conversations.md). Customers can change their answers before confirming. You decide when a login is required and whether customers can save a request or a preference for next time.
+Your company agent keeps a separate draft for each [conversation](docs/conversations.md). When a customer changes a detail, it keeps the answers that still fit and asks for anything missing. The customer reviews the updated [summary and terms](docs/protocols.md#confirm-an-action-in-a-business-system) before approving. You decide when a login is required and whether customers can save a request or a preference for next time.
 
 ### Collect a request in your inbox
 

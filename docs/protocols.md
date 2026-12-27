@@ -59,6 +59,10 @@ An operation marked `connected: action` needs a separately supervised [adapter](
 
 Only a reply with `awaiting_confirmation` contains an offer. Check the returned terms and expiry. Send the exact second turn described above with the customer's approval. A `confirmed` reply includes the business record ID. A `declined` reply is a definitive refusal. With `verifying`, keep the private reference and use `operation_status` with that reference and a fresh message ID. Never submit a second action to check the first. Guest receipts are private links to an outcome. A protected status check also requires the same customer account or verified contact and permission for the original action. Keep references out of logs and public messages.
 
+For both staff requests and connected actions, show the customer `message.metadata.customer_summary`. This plain-text summary uses the business’s field labels and lists the terms to review. Keep `confirmation` with the customer’s AI agent. The full reply still includes instructions for text clients. Use the original `inputs` and `values` for exact field and term comparisons.
+
+After a definitive refusal, request a new offer with the same tool and inputs in the next message in that conversation. The summary shows changes to the previous terms, including any term no longer listed. Ask the customer to approve the new offer. A change of service or inputs starts a separate comparison.
+
 Both staff previews and connected offers include `expires_at` in Unix seconds and a UTC deadline in the reply. `expires_in_seconds` is the lifetime **at issue**. Retrying the same message returns the original reply and never extends its deadline.
 
 If the service explicitly says the adapter failed before submission, retry the same confirmation with the same message ID before the deadline. After an interrupted response, keep the same message ID and body. If you have a receipt, check its status. Ask the business to [check the original action](maintenance.md#check-an-uncertain-action) before trying a new one. New status lookups are available for seven days after a confirmed or declined result. Replaying a previous message can still return its original reply until the conversation expires.
@@ -69,7 +73,7 @@ If the service explicitly says the adapter failed before submission, retry the s
 
 Open the Agent Card’s `documentationUrl` (usually `/agent`) in a [compatible browser](https://developer.chrome.com/docs/ai/webmcp/imperative-api). It registers guest tools where available. The integration checks the browser's registration API and supports the [evolving ToolManager interface](https://webmachinelearning.github.io/webmcp/#toolmanager-interface). HTML or a script tag alone cannot prove that the browser registered a tool.
 
-Use `confirm_staff_request` for staff requests or `confirm_operation` for connected actions. Both require explicit approval of the preview in the same page. If the browser blocks the dialog, the site sends no confirmation. After an interrupted reply keep that page open and retry with the same confirmation. If the page was closed, check the business outcome before starting another request.
+Use `confirm_staff_request` for staff requests or `confirm_operation` for connected actions. Both require explicit approval of the preview in the same page. The dialog shows the saved customer summary. The calling agent supplies only the code. If the browser blocks the dialog, the site sends no confirmation. After an interrupted reply keep that page open and retry with the same confirmation. If the page was closed, check the business outcome before starting another request.
 
 The browser sends the tool call through the HTTP+JSON service. The WebMCP label comes from an HTTP header. It suggests which route was used. To establish a browser invocation, also check the client's own tool history.
 

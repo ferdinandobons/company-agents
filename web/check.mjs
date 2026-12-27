@@ -871,7 +871,8 @@ async function nativeWebMCP(guide) {
     return dialog.accept();
   });
   const output = await invoke("confirm_staff_request", { confirmation: code });
-  assert(prompt?.includes("Can you help with training?") && prompt.includes(code));
+  assert(prompt?.includes("Can you help with training?") && !prompt.includes(code));
+  assert.match(prompt, /Send this request to staff for review\?/);
   assert(output.includes("pending"));
   assert.equal(size(), 2);
   const reference = output.match(/req_[a-f0-9]{40}/)?.[0];
@@ -985,12 +986,13 @@ async function departmentTools() {
               ? {
                   status: "awaiting_confirmation",
                   effect: "action",
+                  customer_summary: response === "mismatch" ? "A different offer." : details,
                   confirmation,
                   expires_in_seconds: 60,
                   expires_at: response === "old-preview" ? 1 : undefined,
                 }
               : { status: "confirmed" },
-            parts: [{ text: preview ? details : "Confirmed." }],
+            parts: [{ text: preview ? details + "\n\nConfirm " + confirmation : "Confirmed." }],
           },
         },
       });
@@ -1080,7 +1082,10 @@ async function departmentTools() {
     response = "old-preview";
     await assert.rejects(offer(), /new preview/);
     await assert.rejects(confirm("repeat"), /Review the current request/);
-    assert.equal(messages.length, 7);
+    response = "mismatch";
+    await assert.rejects(offer(), /complete preview/);
+    await assert.rejects(confirm("repeat"), /Review the current request/);
+    assert.equal(messages.length, 8);
     for (const { headers } of messages) {
       assert.equal(headers["a2a-version"], "1.0");
       assert.equal(headers["x-company-webmcp"], "1");
@@ -1122,7 +1127,7 @@ async function gateway() {
   await check(p, "customer");
   const preview = await p.evaluate(async () => {
     const r = await window.registered.leave_message.execute({ message: "What do you offer?" });
-    return { code: r.structuredContent.confirmation, text: r.content[0].text };
+    return { code: r.structuredContent.confirmation, summary: r.structuredContent.customer_summary, text: r.content[0].text };
   });
   const { code } = preview;
   assert.match(code, /^OK-/);
@@ -1136,7 +1141,9 @@ async function gateway() {
     p.evaluate((confirmation) => window.registered.confirm_staff_request.execute({ confirmation }), code),
     /not sent/,
   );
-  assert.equal(prompt, preview.text + "\n\nSend this request to staff?");
+  assert.equal(prompt, preview.summary + "\n\nSend this request to staff for review?");
+  assert(preview.text.includes(code));
+  assert(prompt.includes("What do you offer?") && !prompt.includes(code) && !prompt.includes("{"));
   assert.equal(run(["-w", "workshop", "inbox"]).length, 0);
   p.once("dialog", (dialog) => dialog.accept());
   const receipt = await p.evaluate(

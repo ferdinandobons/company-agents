@@ -282,6 +282,14 @@ class Gateway(unittest.TestCase):
         self.assertEqual(preview, self.send(request))
         self.assertEqual(preview["metadata"]["status"], "awaiting_confirmation")
         self.assertEqual(preview["metadata"]["inputs"], RENTAL)
+        summary = preview["metadata"]["customer_summary"]
+        self.assertIn("Request a rental", summary)
+        self.assertIn("Start date · " + RENTAL["start_date"], summary)
+        self.assertIn("Quantity · 2", summary)
+        self.assertNotIn(preview["metadata"]["confirmation"], summary)
+        self.assertNotIn("{", summary)
+        self.assertIn("staff", preview["parts"][0]["text"].lower())
+        self.assertIn("Confirm " + preview["metadata"]["confirmation"], preview["parts"][0]["text"])
         self.assertFalse(self.store.inbox())
         context = preview["contextId"]
         confirm = {"text": "Confirm " + preview["metadata"]["confirmation"]}

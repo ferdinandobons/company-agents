@@ -145,6 +145,8 @@ A business refusal during a read or quote can return `{"status":"unavailable","t
 
 Keep `text` within 1,600 characters. Use declared output names and short strings (up to 240 characters), booleans or integers in `values`. Use minor units for money. Omit nested data, floats, raw backend responses and private customer details. Use opaque IDs up to 160 letters, digits, dots, underscores, colons or hyphens. Keep private operation and offer IDs out of public fields.
 
+Write `text` for the customer. Include any instructions such as “Pay on arrival.” The [approval summary](protocols.md#confirm-an-action-in-a-business-system) shows this text, the requested fields and the public terms. When you return an integer `total_cents` and a three-letter uppercase `currency` without a separate `total`, the summary displays the amount in hundredths, such as EUR 24.00. Use explicit units in other field names. The original values and types still determine what the customer approves.
+
 ## Run the adapter safely
 
 - Give the adapter only the permissions it needs. Keep credentials in the business environment. Use a fixed private destination, strict timeouts and bounded replies. Never execute customer text or use a customer-supplied address. Aim for under three seconds per call.

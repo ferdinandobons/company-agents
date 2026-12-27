@@ -89,6 +89,24 @@ class Job:
         return {**public, "reference": self.reference, "tool": self.cap.id}
 
 
+def declined_terms(db: sqlite3.Connection, previous: Json | None, offer: Json) -> Json | None:
+    """Compare only an immediate re-quote after a definitive refusal in this conversation."""
+    if (
+        not previous
+        or not previous.get("reference")
+        or previous["tool"] != offer["tool"]
+        or previous["inputs"] != offer["inputs"]
+    ):
+        return None
+    row = db.execute(
+        "SELECT outcome FROM operations WHERE reference=? AND operation_id=? AND outcome IS NOT NULL",
+        (previous["reference"], previous["id"]),
+    ).fetchone()
+    if row and json.loads(row["outcome"])["status"] == "declined":
+        return dict(previous["values"])
+    return None
+
+
 def lookup(
     db: sqlite3.Connection,
     config: Config,
