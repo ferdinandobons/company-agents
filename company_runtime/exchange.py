@@ -311,7 +311,7 @@ def select_request(
         if isinstance(update, list):
             return {"clarify": update}
         if update:
-            return dialogue.extend(draft, {"tool": active.id, "inputs": update})
+            return dialogue.extend(active, draft, update)
     if scope.questions != "off":
         if len(text) > 240:
             raise Problem("Shorten the question to 240 characters or send structured data.")
@@ -354,7 +354,7 @@ def select_request(
                     if covered:
                         # Only an explicit field label or a structured edit may
                         # resolve ambiguous fields withheld from a previous turn.
-                        return dialogue.extend({"tool": active.id, "inputs": draft["inputs"]}, choice)
+                        return dialogue.extend(active, {"inputs": draft["inputs"]}, choice["inputs"])
                 elif result.get("continue_draft") is True:
                     return dialogue.carry(config, scope.allowed, draft, choice, text=text)
             return choice
@@ -390,7 +390,7 @@ def prepare_connected(store: Store, scope: Exposure, cap: Connected, clean: Json
             "tool": cap.id,
             "inputs": clean,
             "missing": [field.key for field in missing],
-            "text": "Please provide " + ", ".join(runtime.field_hint(field) for field in missing) + ".",
+            "text": dialogue.prompt(cap, clean),
         }
     return {
         **connectors.preview(store, cap, clean, customer=scope.customer),
@@ -566,6 +566,7 @@ def process(
     fields = tools[name]["inputSchema"]["properties"]
     if set(inputs) - set(fields):
         raise Problem("Use only the requested fields.")
+    service = None
     if name not in ("operation_status", "request_status"):
         service = config.find(name, enabled=True)
         if isinstance(service, Intake):
@@ -578,7 +579,9 @@ def process(
             "tool": name,
             "inputs": inputs,
             "missing": missing,
-            "text": "Please provide " + ", ".join(fields[key]["description"] for key in missing) + ".",
+            "text": dialogue.prompt(service, inputs)
+            if isinstance(service, Intake)
+            else "Please provide " + ", ".join(fields[key]["description"] for key in missing) + ".",
         }
     if name == "operation_status":
         return actions.lookup(db, config, scope.allowed, inputs, jobs, scope.customer)

@@ -318,6 +318,61 @@ class Gateway(unittest.TestCase):
         self.assertIn("item", switched["metadata"]["missing"])
         self.assertFalse(self.store.inbox())
 
+    def test_move_a_rental_one_date_at_a_time_in_either_direction(self):
+        later = {**RENTAL, "start_date": "2027-01-15", "end_date": "2027-01-17"}
+        for before, after in ((RENTAL, later), (later, RENTAL)):
+            for first, last in (("start_date", "end_date"), ("end_date", "start_date")):
+                for labelled in (True, False):
+                    with self.subTest(target=after, first=first, labelled=labelled):
+                        preview = self.send(action("request_rental", before))
+                        context = preview["contextId"]
+                        old = {"text": "Confirm " + preview["metadata"]["confirmation"]}
+                        edits = [
+                            a2a({"text": f"{key}: {after[key]}"}, context)
+                            if labelled
+                            else action("request_rental", {key: after[key]}, context=context)
+                            for key in (first, last)
+                        ]
+                        partial = self.send(edits[0])
+                        self.assertEqual(self.send(edits[0]), partial)
+                        progress = partial["metadata"]
+                        self.assertEqual(progress["inputs"][first], after[first])
+                        if (first == "start_date" and after[first] > before[last]) or (
+                            first == "end_date" and after[first] < before[last]
+                        ):
+                            self.assertEqual(progress["status"], "needs_details")
+                            self.assertEqual(progress["missing"], [last])
+                            self.assertNotIn(last, progress["inputs"])
+                            self.assertNotIn("confirmation", progress)
+                            self.assertIn(after[first], partial["parts"][0]["text"])
+                        self.send(a2a(old, context), 409)
+                        current = self.send(edits[1])["metadata"]
+                        self.assertEqual(current["status"], "awaiting_confirmation")
+                        self.assertEqual(current["inputs"], after)
+                        self.assertNotEqual(current["confirmation"], preview["metadata"]["confirmation"])
+        self.assertFalse(self.store.inbox())
+
+    def test_conflicting_pair_and_invalid_edits_never_restore_previous_inputs(self):
+        preview = self.send(action("request_rental", RENTAL))
+        ctx = preview["contextId"]
+        invalid = {"start_date": "2027-01-23", "end_date": "2027-01-20", "quantity": "3"}
+        revised = self.send(action("request_rental", invalid, context=ctx))["metadata"]
+        self.assertEqual(revised["missing"], ["start_date", "end_date"])
+        self.assertEqual(revised["inputs"], {"item": "Screen", "quantity": "3"})
+        self.send(a2a({"text": "Confirm " + preview["metadata"]["confirmation"]}, ctx), 409)
+        for key, value in (("quantity", "0"), ("quantity", 3), ("end_date", "2027-02-30")):
+            with self.subTest(key=key, value=value):
+                first = self.send(action("request_rental", RENTAL, context=ctx))["metadata"]
+                revised = self.send(action("request_rental", {key: value}, context=ctx))["metadata"]
+                self.assertEqual(revised["missing"], [key])
+                self.assertNotIn("confirmation", revised)
+                self.send(a2a({"text": "Confirm " + first["confirmation"]}, ctx), 409)
+                other = self.send(action("request_rental", {"item": "Camera"}, context=ctx))["metadata"]
+                self.assertEqual(other["missing"], [key])
+                self.assertNotIn(key, other["inputs"])
+                self.assertNotIn("confirmation", other)
+        self.assertFalse(self.store.inbox())
+
     def test_ambiguous_date_requests_a_label_and_replaces_the_confirmation(self):
         client = self.make_client(["request_rental"], provider="local")
         quote = self.send(action("request_rental", RENTAL), client=client)

@@ -212,7 +212,7 @@ class CustomerMemory(unittest.TestCase):
         self.assertEqual(self.orders, [])
 
     def test_invalid_change_never_reuses_previous_choice_or_approval(self):
-        for edit in (request(branch="North"), "branch: North"):
+        for edit in (request(branch="North"), request(branch=2), "branch: North"):
             with self.subTest(edit=edit):
                 first = self.send(request(**FIELDS))
                 context = first["context"]

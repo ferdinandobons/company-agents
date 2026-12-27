@@ -6,7 +6,7 @@ import re
 
 from . import field_text, runtime
 from .catalog import field_format
-from .models import Config, Connected, ConnectedField, Intake, Json, Problem
+from .models import Config, Connected, ConnectedField, Intake, Json
 
 DraftTool = Connected | Intake
 RESET = {"discard draft", "start over", "annulla bozza", "ricomincia"}
@@ -46,6 +46,20 @@ def _quantity(text: str) -> str:
 
 def hint(cap: DraftTool, prior: Json) -> list[str]:
     return [f.key for f in cap.fields if f.key not in prior]
+
+
+def prompt(cap: DraftTool, inputs: Json) -> str:
+    """Repeat the known date when asking for another, without inferring an interval."""
+    missing = [runtime.field_hint(f, cap.id) for f in cap.fields if f.key not in inputs]
+    dates = [
+        f
+        for f in cap.fields
+        if (f.format if isinstance(f, ConnectedField) else field_format(cap.id, f.key)) == "date"
+    ]
+    lines = []
+    if any(f.key not in inputs for f in dates):
+        lines.extend(f"{f.label} · {inputs[f.key]}" for f in dates if f.key in inputs)
+    return "\n".join([*lines, "Please provide " + ", ".join(missing) + "."])
 
 
 def short_answer(cap: DraftTool, prior: Json, text: str) -> Json | list[str] | None:
@@ -156,38 +170,34 @@ def clarify(draft: Json, keys: list[str]) -> None:
         inputs.pop(key, None)
 
 
-def extend(draft: Json, choice: Json) -> Json:
-    """Merge a trusted patch for the same operation. The caller validates the full result."""
-    if (
-        choice.get("tool") == draft.get("tool")
-        and draft
-        and isinstance(choice.get("inputs"), dict)
-        and choice["inputs"]
-    ):
-        # A direct correction, e.g. end_date, leaves the other date intact.
-        # Any other edit starts from the unambiguous fields alone.
-        held = draft.get("held", {})
-        other = held if held.keys() & choice["inputs"].keys() else {}
-        return {**choice, "inputs": {**draft["inputs"], **other, **choice["inputs"]}}
-    return choice
+def extend(cap: DraftTool, draft: Json, patch: Json) -> Json:
+    """Keep compatible values only. A rejected edit leaves that field unanswered."""
+    edited = frozenset(patch)
+    held = draft.get("held", {})
+    # Only an explicit correction can disambiguate a previously withheld field.
+    other = held if edited.intersection(held) else {}
+    merged = {**draft["inputs"], **other, **patch}
+    clean = (
+        runtime.connected_inputs(cap, merged, edited=edited)
+        if isinstance(cap, Connected)
+        else runtime.intake_inputs(cap, merged, edited=edited)
+    )
+    return {"tool": cap.id, "inputs": clean}
 
 
 def structured(config: Config, allowed: frozenset[str], draft: Json, choice: Json) -> Json:
-    merged = extend(draft, choice)
-    if merged is choice:
-        return carry(config, allowed, draft, choice)
-    # A rejected correction must never quietly reinstate the old value.
-    cap = config.find(draft["tool"], enabled=True)
-    if isinstance(cap, Connected):
-        names = {field.key for field in cap.fields}
-        for key, value in choice["inputs"].items():
-            if key not in names or not isinstance(value, str):
-                raise Problem("Use only the requested fields with string values.")
-            try:
-                runtime.connected_inputs(cap, {key: value})
-            except Problem:
-                merged["inputs"].pop(key)
-    return merged
+    if (
+        draft
+        and set(choice) == {"tool", "inputs"}
+        and choice["tool"] == draft["tool"]
+        and draft["tool"] in allowed
+        and isinstance(choice["inputs"], dict)
+        and choice["inputs"]
+    ):
+        cap = config.find(draft["tool"], enabled=True)
+        if isinstance(cap, (Connected, Intake)):
+            return extend(cap, draft, choice["inputs"])
+    return carry(config, allowed, draft, choice)
 
 
 def carry(
