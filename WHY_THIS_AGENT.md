@@ -2,15 +2,15 @@
 
 ## Websites are dead.
 
-Your customer asks their AI agent. It talks to your company agent.
+“Move my delivery to Friday afternoon. If it costs extra, ask me first.”
 
-Put a chatbot on your website and you still have to get the customer there. What happens when they’ve already told their personal AI agent exactly what they need?
+Your customer has already told their AI agent what they need. Why send them to a tracking page to say it again? Even a chatbot on that page needs the customer to visit first.
 
-“Move my delivery to Friday afternoon. If it costs extra, ask me first.” Their agent can check times and fees with yours, get the customer’s approval and bring back the confirmation. The customer never has to open your tracking page.
+Give your business an AI agent that talks to theirs. In this example, your company agent can check times and fees through a custom connection to your delivery system. Once your business verifies the customer and the customer confirms the new time, your system saves the change. The confirmation comes back in the same chat.
 
-Our bet is that people will skip more and more of your website as their agents take on everyday tasks. Your site can still help people explore what you offer. It also gives compatible agents a way to find yours.
+Our bet is that people will skip more of the forms and menus on the web as their AI agents take on everyday tasks. Your website still serves visitors. It also tells compatible agents how to reach your business directly.
 
-Company Agents is free, open-source software you run on your own server. You define your own services, decide what needs approval and connect each service once for different customers’ AI agents. You don’t need a Company Agents account or subscription.
+What would your customers ask for? With Company Agents you can define a service around that request, decide who approves it and make it available to different compatible AI agents. You run the free, open-source software on your own server. You don’t need a Company Agents account or subscription.
 
 ## Our mission and vision
 
@@ -38,7 +38,7 @@ You can [try Company Agents on your computer](README.md#set-up-your-business) wi
 
 ## A restaurant example
 
-For another example, imagine you run a pizzeria in Milan called Example Pizza. You want staff to check unusual seating requests.
+Imagine you run a pizzeria in Milan called Example Pizza. You want staff to check unusual seating requests.
 
 **A customer who knows your name** might ask about your restaurant.
 
@@ -71,7 +71,7 @@ Keep the receipt private. Anyone who has it can read the reply.
 
 ### Can it confirm a booking automatically?
 
-That takes a [connection to your booking system](docs/connections.md). The [rental demo](https://companyagents.org/#examples) shows a simulated example. After the customer says yes, the rental system creates an order and sends back the order number. Your team can start by answering requests and add this step later.
+That takes a [connection to your booking system](docs/connections.md). See the [simulated rental booking](https://companyagents.org/#examples). After the customer says yes, the rental system creates an order and sends back the order number. Your team can start by answering requests and add this step later.
 
 ## Do I need this if I already have a form or a chat service?
 
