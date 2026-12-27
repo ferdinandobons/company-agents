@@ -1,18 +1,28 @@
-[![Company Agents. Serve customers through their own AI agents. You define your own services. Free and open source · Self-hosted.](docs/brand/banner.png)](https://companyagents.org/)
+[![Company Agents. Websites are dead. Your customers have AI agents. Give your business one they can talk to. You choose which services it offers. Free and open source · Self-hosted.](docs/brand/banner.png)](https://companyagents.org/)
 
-**You define the services your company agent offers.** The print shop and equipment rental are just examples. Start with a request your customers already make. Your agent can answer a question, send a request to your team or take action in your connected software after the customer confirms.
+Your customer has already told their AI agent what they need. Why send them to your website to fill out a form?
 
-Company Agents is free, open-source software you run on your own server. You don’t need a Company Agents account or subscription. The [Apache License 2.0](LICENSE) lets you use, change and share the software. Hosting, AI services and custom connections may cost money.
+Company Agents gives your business an AI agent that talks directly to theirs. You choose which services to offer in the same chat. A list of entrances is enough to give directions. Changing a delivery takes a custom connection to your system.
 
-[Set up your agent](#set-up-your-business) · [Explore service examples](https://companyagents.org/#services) · [Watch a rental example · 40s](https://companyagents.org/#how-it-works) · [Why use Company Agents?](WHY_THIS_AGENT.md) · [FAQ](https://companyagents.org/#faq) · [Dashboard](#use-the-optional-dashboard) · [Technical guides](docs/README.md)
+It’s free, open-source software you run on your own server. No Company Agents account or subscription is required. The [Apache License 2.0](LICENSE) lets you use, change and share it. Hosting, AI services and custom connections may cost money.
+
+[Set up your agent](#set-up-your-business) · [Explore service examples](https://companyagents.org/#services) · [Why use Company Agents?](WHY_THIS_AGENT.md) · [FAQ](https://companyagents.org/#faq) · [Dashboard](#use-the-optional-dashboard) · [Technical guides](docs/README.md)
 
 Latest release [v0.1.0](https://github.com/ferdinandobons/company-agents/releases/tag/v0.1.0) · [Changelog](CHANGELOG.md)
 
 ## How it works
 
-**The customer’s AI agent** contacts **your company agent** through your website. It can pass along details the customer has already shared, ask about alternatives and bring the result back to the same chat. The customer may need to share your website link.
+> “Move my delivery to Friday afternoon.”
 
-**Your coding agent** helps you define and test one service at a time. You decide what information to use, what the agent should ask for and who can approve an action. Different [compatible AI agents](https://companyagents.org/#compatibility) can use the same service. You can keep your website and forms.
+In this [32-second simulation with captions](https://companyagents.org/#watch), the customer’s AI agent contacts the delivery company’s agent. The business verifies the customer and offers Friday from 2 to 4 pm. After the customer confirms, a custom connection lets the delivery system recheck the slot and save the change. The reply comes back in the original chat.
+
+> Delivery #218 moved to Friday, 2–4 pm.
+
+https://github.com/user-attachments/assets/fba411a6-d9ee-45a5-a322-c1b91a247afb
+
+**How do the agents meet?** Your website tells [compatible AI agents](https://companyagents.org/#compatibility) how to contact your company agent directly. Customers may need to share a link or sign in. You can keep your pages and forms for visitors.
+
+**What can your agent do?** Start with a request you hear every day. Your coding agent helps you define and test the service. You decide what information to use, what to ask for and who can approve an action. Different customers’ AI agents can use the same service.
 
 ### Service examples
 
@@ -29,9 +39,9 @@ You can [define your own service](docs/operations.md#a-custom-request) even if t
 
 ### Take an action in your software
 
-**One example is equipment rental.** In this [40-second simulation with captions](https://companyagents.org/#examples), the shop connects its booking system so its company agent can reserve equipment. The built-in rental request alone goes to the team for review and leaves the equipment unbooked.
+What if the first answer is “no”? In this [40-second rental simulation with captions](https://companyagents.org/#examples), the two agents find dates that work. A custom connection lets the shop book equipment automatically after confirmation. The built-in rental request alone goes to the team for review and leaves the equipment unbooked.
 
-https://github.com/user-attachments/assets/15c2c509-4ec1-4fab-b63c-6ba3b4f7570a
+https://github.com/user-attachments/assets/0adb55f2-a342-456b-a074-bfad6744508a
 
 1. **The customer asks** their AI agent for two projectors for May 8–10. Your company agent checks stock. Only one is available on May 8.
 2. **The customer changes the dates** to May 9–11. Your company agent checks again. Both projectors are available for €90 in total.
