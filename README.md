@@ -22,7 +22,7 @@ Latest release [v0.1.0](https://github.com/ferdinandobons/company-agents/release
 
 Watch the [50-second simulation with captions](https://companyagents.org/#watch).
 
-https://github.com/user-attachments/assets/a120c754-7693-4101-8a99-47837c071bcc
+https://github.com/user-attachments/assets/5d7fc88a-7cf5-469d-9e67-1cf25f15a758
 
 **How do the agents meet?** Your website tells [compatible AI agents](https://companyagents.org/#compatibility) how to contact your company agent directly. Customers may need to share a link or sign in. You can keep your pages and forms for visitors.
 
