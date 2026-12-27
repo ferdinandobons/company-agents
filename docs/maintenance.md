@@ -61,6 +61,8 @@ To undo a settings change, inspect `history`. Run `restore TARGET --revision CUR
 
 A missing reply tells you nothing about what the business system saved. Keep the receipt private. For a connected action, the customer’s AI agent can ask `operation_status` with the same receipt and a fresh message ID. Never submit the action again to find out.
 
+The `readiness` report lists `unresolved_actions` separately from the technical checks. A successful price preview can return `checks_passed` while a previous order still needs attention. When the count is positive, `action_review` includes the age of the oldest open action in seconds, counts by recovery method and the next steps. Reading this summary never retries an action or checks a customer’s receipt with the adapter.
+
 Start with a local report. Replace `studio-example` with the workspace ID. Add `--tool TOOL` to either command to focus on one action.
 
 ```sh

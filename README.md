@@ -140,7 +140,7 @@ Follow [business connections](SETUP.md#3-business-connections), [model choices](
 - Keep the same service account and private `COMPANY_AGENT_HOME` across updates. Use the existing installation to run `./companyagents list`. [Back up and test your data](docs/maintenance.md#update-the-software) before opening it with a new version, even to list workspaces.
 - [A2A 1.0](docs/protocols.md) supports guest services and services that require a verified customer. WebMCP and signed Poppy sessions support guest services only.
 - For live reads or actions, connect a [business adapter](docs/adapter.md) to a limited API. Choose which fields can be shared or saved, who can use each service and which requests need staff review. Customers confirm each business action.
-- Run `./companyagents -w ID readiness` for local checks. With permission, use `--probe TOOL` for a guest lookup or quote. Test sign-in and protected actions separately with test accounts.
+- Run `./companyagents -w ID readiness` for local checks. Review any [unresolved actions](docs/maintenance.md#check-an-uncertain-action) even if the checks pass. With permission, use `--probe TOOL` for a guest lookup or quote. Test sign-in and protected actions separately with test accounts.
 - Review the [hosting plan](docs/server.md#prepare-the-services) before publishing. After approval and deployment, run `./companyagents -w ID readiness --check-site BUNDLE` with the approved private bundle directory. This checks public documents and routes. Verify a sample transaction separately in a test environment.
 
 </details>
