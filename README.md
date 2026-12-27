@@ -22,7 +22,7 @@ Latest release [v0.1.0](https://github.com/ferdinandobons/company-agents/release
 
 Watch the [50-second simulation with captions](https://companyagents.org/#watch).
 
-https://github.com/user-attachments/assets/a120c754-7693-4101-8a99-47837c071bcc
+https://github.com/user-attachments/assets/5d7fc88a-7cf5-469d-9e67-1cf25f15a758
 
 **How do the agents meet?** Your website tells [compatible AI agents](https://companyagents.org/#compatibility) how to contact your company agent directly. Customers may need to share a link or sign in. You can keep your pages and forms for visitors.
 
@@ -38,12 +38,15 @@ Start with a question you hear every day. You can use approved answers, lists an
 
 ### Service examples
 
-| What a customer might ask | What you decide |
-| --- | --- |
-| “Which entrance should the crew use for Hall B?” | Supply a list of entrances. Your company agent looks up Hall B and replies “Use the east entrance.” |
-| “Do you have any blue labels left?” | Share a stock list and set how long it stays valid. |
-| “Can I get a quote?” | Choose which details to collect for your team to set a price. |
-| “Is my invoice paid?” | Connect your billing system. Have it [verify the customer](docs/adapter.md#customer-access) and check access to that invoice before sharing its status. |
+- **“Where can we unload for Hall B?”** Your company agent checks the list of entrances you approved and replies, “Use the east entrance.”
+- **“Do you have any blue labels left?”** Share a stock list and set how long each update stays valid. A live count requires a custom connection.
+- **“Can I get a quote for three acoustic panels?”** You choose which details to collect. Your team replies, “€120 for all three.” No order is placed.
+- **“Is my invoice paid?”** Connect your billing system. It [verifies the customer](docs/adapter.md#customer-access) and checks access to that invoice before sharing its status.
+
+**“I need two projectors for May 9–11.”** You choose what happens next.
+
+- **Ask your team.** With the customer’s permission, your company agent sends the request to your inbox. Nothing is booked.
+- **Book after confirmation.** With a custom connection, your rental system quotes €90 for both projectors. If the customer says “Yes, book them,” your system rechecks stock and price. Once it saves the booking, the customer gets the order number in chat.
 
 Your company agent asks for missing details and keeps a separate draft for each [conversation](docs/conversations.md). Customers can change their answers before confirming. You decide when a login is required and whether customers can save a request or a preference for next time.
 
