@@ -450,6 +450,12 @@ os.execv(sys.executable,[sys.executable,"-B","adapter.py","--socket",sys.argv[2]
         self.assertEqual(refusal["status"], "unavailable")
         offer = self.send(inputs={"copies": "2"}, context=start["context"])
         self.assertEqual(offer["values"], {"copies": 2, "color": "Blue"})
+        summary = offer["customer_summary"]
+        self.assertIn("Ready to print.", summary)
+        self.assertEqual(summary.count("Copies · 2"), 1)
+        self.assertEqual(summary.count("Color · Blue"), 1)
+        self.assertNotIn(offer["confirmation"], summary)
+        self.assertNotIn("internal-price", summary)
         changed = self.send(inputs={"color": "Green"}, context=start["context"])
         self.confirm(offer, code=409)
         self.send(confirm=changed["confirmation"], code=409)

@@ -72,7 +72,7 @@ def register(commands: Commands) -> None:
     report = commands.add(
         "readiness",
         readiness,
-        "Show separate setup, model, backend and HTTPS checks. Offline by default",
+        "Show setup, model, backend and HTTPS checks alongside unresolved actions. Offline by default",
     )
     report.add_argument(
         "--probe",

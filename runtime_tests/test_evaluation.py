@@ -86,6 +86,86 @@ class Evaluation(unittest.TestCase):
         preview.assert_not_called()
         model.assert_not_called()
 
+    def test_location_answers_complete_the_right_service_with_a_locations_faq_enabled(self):
+        workshop = Connected(
+            kind="connected",
+            id="reserve_workshop",
+            name="Reserve seats",
+            enabled=True,
+            description="Reserve seats in a workshop.",
+            build="a" * 64,
+            connector="lab",
+            mode="action",
+            fields=[
+                ConnectedField(
+                    key="location", label="Location", example="East", choices=["East", "West"]
+                )
+            ],
+            outputs=["location"],
+        )
+        job = onboarding.setup(
+            self.store,
+            onboarding.Setup.model_validate(
+                {
+                    "domain": "studio.example",
+                    "revision": self.store.read().revision,
+                    "tasks": [
+                        {"template": "locations", "answer": "Head office in East."},
+                        {
+                            "template": "request_appointment",
+                            "fields": ["service", "time", "date", "location"],
+                        },
+                        {
+                            "template": "request_rental",
+                            "fields": ["item", "quantity", "start_date", "end_date", "pickup_location"],
+                        },
+                        {
+                            "capability": workshop.model_copy(update={"enabled": False}),
+                            "tests": [{"inputs": {"location": "East"}}],
+                        },
+                    ],
+                }
+            ),
+        )
+        preparation.review(
+            self.store, job["request"], preparation.Review(action="approve", version=job["version"])
+        )
+        cases = []
+        selections = {
+            "request_appointment": ("location", "Location: West"),
+            "request_rental": ("pickup_location", "Pickup location: West"),
+            workshop.id: ("location", "location = West"),
+        }
+        for tool, (field, reply) in selections.items():
+            cases.append(
+                {
+                    "turns": [
+                        {"text": tool, "tool": tool},
+                        {"text": reply, "tool": tool, "inputs": {field: "West"}},
+                        {"text": "Where are your locations?", "tool": "locations"},
+                    ]
+                }
+            )
+        cases.append(
+            {
+                "turns": [
+                    {"text": workshop.id, "tool": workshop.id},
+                    {
+                        "text": "Location: North",
+                        "tool": workshop.id,
+                        "missing": ["location"],
+                        "clarify": True,
+                    },
+                    {"text": "West", "tool": workshop.id, "inputs": {"location": "West"}},
+                ]
+            }
+        )
+        with patch.object(connectors, "preview") as preview, patch.object(language, "query") as model:
+            report = evaluate(self.store, {"tools": [*selections, "locations"], "cases": cases})
+        self.assertTrue(report["ok"], report)
+        preview.assert_not_called()
+        model.assert_not_called()
+
     def test_model_cannot_mix_access_levels_or_adapter_builds(self):
         names = ["inventory", "account", "order", "receipt"]
         caps = [

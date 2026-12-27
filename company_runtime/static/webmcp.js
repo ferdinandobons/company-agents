@@ -41,12 +41,14 @@
     const { contextId, metadata, parts } = data.message;
     const text = parts[0].text;
     if (metadata.status === "awaiting_confirmation") {
-      const { confirmation, expires_in_seconds: seconds, expires_at: deadline } = metadata;
+      const { confirmation, customer_summary: summary, expires_in_seconds: seconds, expires_at: deadline } = metadata;
       if (
         !contextId ||
         !confirmation ||
         typeof text !== "string" ||
         !text.trim() ||
+        (summary !== undefined &&
+          (typeof summary !== "string" || !summary.trim() || !text.startsWith(summary + "\n\n"))) ||
         !Number.isSafeInteger(seconds) ||
         seconds <= 0 ||
         (deadline !== undefined && !Number.isSafeInteger(deadline))
@@ -60,7 +62,8 @@
         confirmation,
         context: contextId,
         action: metadata.effect === "action",
-        details: text,
+        // Old previews only carry text. Never accept a summary from the calling agent.
+        details: summary ?? text,
         id: crypto.randomUUID(),
         expires,
         timer: setTimeout(() => previews.delete(confirmation), expires - now),
@@ -95,7 +98,7 @@
         let approved = false;
         const ask = () => {
           check();
-          const question = action ? "Approve this action with the business?" : "Send this request to staff?";
+          const question = action ? "Approve this action with the business?" : "Send this request to staff for review?";
           approved = window.confirm?.(preview.details + "\n\n" + question) === true;
           return approved;
         };

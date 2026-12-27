@@ -13,6 +13,7 @@ from . import (
     language,
     model_access,
     onboarding,
+    operations,
     runtime,
     verification,
     website,
@@ -158,15 +159,33 @@ def report(
         "https": site,
         "note": "Only requested checks count. Skipped checks are unverified. No order, payment or customer login was attempted.",
     }
-    if state["status"] != "enabled_locally":
-        return {**result, "status": "needs_setup", "next": state["next"]}
-
     prefix = f"./companyagents -w {store.key} "
+
+    def finish(status: str, next_step: str) -> Json:
+        # A receipt can change during a probe without a settings revision.
+        # Read current counts locally. Never reconcile during a readiness check.
+        review = operations.review(store)
+        pending = review["unresolved"]
+        result["unresolved_actions"] = pending["total"]
+        if pending["total"]:
+            result["action_review"] = {
+                "oldest_seconds": max(group["oldest_seconds"] for group in pending["groups"]),
+                "guest": pending["guest"],
+                "customer_required": pending["customer_required"],
+                "configuration_changed": pending["configuration_changed"],
+                "next": review["next"],
+            }
+            if status in {"local_only", "checks_passed"}:
+                next_step = prefix + "operations"
+        return {**result, "status": status, "next": next_step}
+
+    if state["status"] != "enabled_locally":
+        return finish("needs_setup", state["next"])
     try:
         checked = verification.verify(store)
     except Problem:
         services["local_check"] = "failed"
-        return {**result, "status": "check_failed", "next": prefix + "verify"}
+        return finish("check_failed", prefix + "verify")
     services["local_check"] = checked["status"]
     services["connected_schema_only"] = checked["connected_schema_only"]
     services["requires_customer_access"] = checked["requires_customer_access"]
@@ -215,14 +234,11 @@ def report(
 
     _unchanged(store, state)
     if issues:
-        return {**result, "status": "check_failed", "next": issues[0]}
+        return finish("check_failed", issues[0])
     requested = bool(check_site or check_model or probes)
-    return {
-        **result,
-        "status": "checks_passed" if requested else "local_only",
-        "next": (
-            "Review the evidence and agree on any remaining tests with the owner."
-            if requested
-            else "Ask which model, business operations or HTTPS routes to test before going live."
-        ),
-    }
+    return finish(
+        "checks_passed" if requested else "local_only",
+        "Review the evidence and agree on any remaining tests with the owner."
+        if requested
+        else "Ask which model, business operations or HTTPS routes to test before going live.",
+    )

@@ -211,8 +211,54 @@ class CustomerMemory(unittest.TestCase):
         self.assertEqual(self.send(request("ordinary"), first["context"])["inputs"], {})
         self.assertEqual(self.orders, [])
 
+    def test_fresh_terms_after_a_decline_need_new_consent_and_compare_only_like_requests(self):
+        def decline(store, name, message):
+            if message["phase"] == "status":
+                return {
+                    "build": BUILD,
+                    "result": {
+                        "operation_id": message["operation_id"],
+                        "offer_id": message["offer_id"],
+                        "status": "declined",
+                        "text": "Terms changed.",
+                    },
+                }
+            return self.business(store, name, message)
+
+        for replacement in (
+            request(**FIELDS),
+            request(quantity="4", branch="West"),
+            request("ordinary", **FIELDS),
+        ):
+            self.cost = 45
+            first = self.send(request(**FIELDS))
+            code, ctx = first["confirmation"], first["context"]
+            with patch.object(connectors, "_request", decline):
+                refused = self.send({"confirm": code}, ctx)
+            self.assertEqual(refused["status"], "declined")
+            self.cost = 55
+            renewed = self.send(replacement, ctx)
+            summary = renewed["customer_summary"]
+            self.assertIn("Total · 55", summary)
+            self.assertEqual("(was 45)" in summary, replacement == request(**FIELDS))
+            self.assertNotIn(renewed["confirmation"], summary)
+            self.assertNotIn(refused["reference"], summary)
+            self.assertNotIn("{", renewed["reply"])
+            self.assertIn("Confirm " + renewed["confirmation"], renewed["reply"])
+            self.assertEqual(renewed["values"], {"total": 55})
+            before = len(self.orders)
+            self.send({"confirm": code}, ctx, expected=409)
+            self.assertEqual(len(self.orders), before)
+            receipt = self.send({"confirm": renewed["confirmation"]}, ctx)
+            self.assertEqual(receipt["status"], "confirmed")
+            self.assertEqual(receipt["values"], renewed["values"])
+            self.assertEqual(len(self.orders), before + 1)
+            self.cost = 60
+            next_order = self.send(replacement, ctx)
+            self.assertNotIn("was", next_order["customer_summary"])
+
     def test_invalid_change_never_reuses_previous_choice_or_approval(self):
-        for edit in (request(branch="North"), "branch: North"):
+        for edit in (request(branch="North"), request(branch=2), "branch: North"):
             with self.subTest(edit=edit):
                 first = self.send(request(**FIELDS))
                 context = first["context"]

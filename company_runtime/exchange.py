@@ -13,7 +13,7 @@ from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import Any
 
-from . import actions, connectors, customer_memory, dialogue, language, runtime
+from . import actions, confirmation, connectors, customer_memory, dialogue, language, runtime
 from .catalog import TEMPLATES
 from .customer_access import DENIED, Customer
 from .identity import digest
@@ -124,7 +124,8 @@ class Exposure:
                 schema["properties"].pop("request_id")
                 schema["required"].remove("request_id")
                 tool["description"] = (
-                    "Prepare a staff request. Review the fields before sending the separate confirmation."
+                    config.find(tool["name"], enabled=True).description
+                    + " Only a separate confirmation sends the request to staff for review."
                 )
         if any(t.get("connected") == "action" for t in rows):
             rows.append(
@@ -291,27 +292,40 @@ def select_request(
             "inputs": {"reference": receipt[1]},
         }
     choices = []
+    named = []
+    normalized = text.casefold()
     active: dialogue.DraftTool | None = None
     for cap in scope.tools(config):
         if cap.id not in scope.candidates:
             continue
         if isinstance(cap, Intake) and cap.paused:
             continue
-        if text.casefold() in (cap.id, cap.name.casefold()):
+        if normalized == cap.id:
             return dialogue.carry(config, scope.allowed, draft, {"tool": cap.id, "inputs": {}})
+        if normalized == cap.name.casefold():
+            named.append(cap.id)
         if cap.id == draft.get("tool") and isinstance(cap, (Connected, Intake)):
             active = cap
         template = TEMPLATES.get(cap.id)
         if template and re.search(template["pattern"], text, re.IGNORECASE):
             choices.append(cap)
-    if len(choices) == 1 and isinstance(choices[0], Answer):
-        return {"tool": choices[0].id, "inputs": {}}
+    answer = len(choices) == 1 and isinstance(choices[0], Answer)
     if active:
-        update = dialogue.short_answer(active, draft["inputs"], text)
+        # A labelled edit like "Location: West" answers the current question.
+        # An unlabelled request for locations can still switch services.
+        update = dialogue.short_answer(
+            active, draft["inputs"], text, labelled_only=bool(named) or answer
+        )
         if isinstance(update, list):
             return {"clarify": update}
         if update:
-            return dialogue.extend(draft, {"tool": active.id, "inputs": update})
+            return dialogue.extend(active, draft, update)
+    if len(named) > 1:
+        return {"alternatives": named}
+    if named:
+        return dialogue.carry(config, scope.allowed, draft, {"tool": named[0], "inputs": {}})
+    if answer:
+        return {"tool": choices[0].id, "inputs": {}}
     if scope.questions != "off":
         if len(text) > 240:
             raise Problem("Shorten the question to 240 characters or send structured data.")
@@ -354,7 +368,7 @@ def select_request(
                     if covered:
                         # Only an explicit field label or a structured edit may
                         # resolve ambiguous fields withheld from a previous turn.
-                        return dialogue.extend({"tool": active.id, "inputs": draft["inputs"]}, choice)
+                        return dialogue.extend(active, {"inputs": draft["inputs"]}, choice["inputs"])
                 elif result.get("continue_draft") is True:
                     return dialogue.carry(config, scope.allowed, draft, choice, text=text)
             return choice
@@ -390,7 +404,7 @@ def prepare_connected(store: Store, scope: Exposure, cap: Connected, clean: Json
             "tool": cap.id,
             "inputs": clean,
             "missing": [field.key for field in missing],
-            "text": "Please provide " + ", ".join(runtime.field_hint(field) for field in missing) + ".",
+            "text": dialogue.prompt(cap, clean),
         }
     return {
         **connectors.preview(store, cap, clean, customer=scope.customer),
@@ -411,39 +425,49 @@ def deadline(until: int, ttl: int) -> str:
     return f"{stop} ({ttl} seconds from issue)"
 
 
-def connected_reply(doc: Json, prepared: Json, revision: int, now: int) -> Json:
-    if prepared["status"] in {"offered", "unavailable", "needs_details", "answered"}:
-        doc["draft"] = {"tool": prepared["tool"], "inputs": prepared["inputs"]}
-    if prepared["status"] != "offered":
-        return prepared
-    ttl = min(confirmation_window(doc, now), prepared["expires_at"] - now)
-    if ttl <= 0:
-        raise Problem("This offer expired. Ask for a new offer.", 409)
+def _preview(
+    doc: Json,
+    cap: dialogue.DraftTool,
+    inputs: Json,
+    revision: int,
+    now: int,
+    *,
+    offer: Json | None = None,
+    previous: Json | None = None,
+) -> Json:
+    ttl = confirmation_window(doc, now)
+    if offer:
+        ttl = min(ttl, offer["expires_at"] - now)
+        if ttl <= 0:
+            raise Problem("This offer expired. Ask for a new offer.", 409)
     code = "OK-" + secrets.token_hex(8).upper()
     doc["pending"] = {
         "id": secrets.token_hex(24),
-        "tool": prepared["tool"],
-        "inputs": prepared["inputs"],
-        "offer_id": prepared["offer_id"],
-        "values": prepared["values"],
+        "tool": cap.id,
+        "inputs": inputs,
+        **({"offer_id": offer["offer_id"], "values": offer["values"]} if offer else {}),
         "until": now + ttl,
         "revision": revision,
         "code": code,
     }
-    details = json.dumps({"inputs": prepared["inputs"], "terms": prepared["values"]}, ensure_ascii=False)
+    summary = confirmation.summary(cap, inputs, offer=offer, previous=previous)
+    effect = (
+        "Approval can change business records."
+        if offer
+        else "Approval sends the request to staff for review."
+    )
     return {
-        "tool": prepared["tool"],
+        "tool": cap.id,
         "status": "awaiting_confirmation",
-        "effect": "action",
-        "inputs": prepared["inputs"],
-        "values": prepared["values"],
+        "inputs": inputs,
+        **({"effect": "action", "values": offer["values"]} if offer else {}),
+        "customer_summary": summary,
         "confirmation": code,
         "expires_at": now + ttl,
         "expires_in_seconds": ttl,
         "text": (
-            f"{prepared['text']} {details}. Nothing submitted yet. Only with customer approval, "
-            f"reply Confirm {code} in this conversation before {deadline(now + ttl, ttl)}. "
-            "This changes business records."
+            f"{summary}\n\nNothing submitted yet. {effect}\n"
+            f"Only with customer approval, reply Confirm {code} here before {deadline(now + ttl, ttl)}."
         ),
     }
 
@@ -525,19 +549,21 @@ def process(
         )
         check["reference"] = result["reference"]
         return {**result, "tool": check["tool"]}
-    doc["pending"] = None
+    previous = doc.pop("pending", None)
     if not turn.data and "clarify" in selection:
         # A bare date could refer to pickup or return. Preserve the draft, never its approval.
         draft = doc["draft"]
         keys = selection["clarify"]
         dialogue.clarify(draft, keys)
-        intro = "Which field did you mean?" if len(keys) > 1 else "Please check this field."
+        active = config.find(draft["tool"], enabled=True)
+        if not isinstance(active, (Intake, Connected)):
+            raise Problem("Start a new request for this service.", 409)
         return {
             "status": "needs_details",
             "tool": draft["tool"],
             "inputs": draft["inputs"],
             "missing": keys,
-            "text": f"{intro} Send the field name and value for " + " or ".join(keys) + ".",
+            "text": dialogue.prompt(active, draft["inputs"], clarify=keys),
         }
     doc.pop("draft", None)
     if not turn.data and turn.text.strip().casefold() in dialogue.RESET:
@@ -546,8 +572,30 @@ def process(
             "text": "Draft cleared. Existing orders and requests are unchanged.",
         }
     if prepared is not None:
-        return connected_reply(doc, prepared, scope.revision, now)
+        doc["draft"] = {"tool": prepared["tool"], "inputs": prepared["inputs"]}
+        if prepared["status"] != "offered":
+            return prepared
+        offered = config.find(prepared["tool"], enabled=True)
+        if not isinstance(offered, Connected) or offered.mode != "action":
+            raise Problem("This action is unavailable.", 404)
+        return _preview(
+            doc,
+            offered,
+            prepared["inputs"],
+            scope.revision,
+            now,
+            offer=prepared,
+            previous=actions.declined_terms(db, previous, prepared),
+        )
     tools = {t["name"]: t for t in scope.catalog(config)}
+    if not turn.data and "alternatives" in selection:
+        options = selection["alternatives"]
+        return {
+            "status": "needs_details",
+            "tools": options,
+            "text": "Which service did you mean? Reply with its ID.\n"
+            + "\n".join(f"{key} · {tools[key]['description']}" for key in options),
+        }
     if not selection:
         return {
             "status": "needs_details",
@@ -566,6 +614,7 @@ def process(
     fields = tools[name]["inputSchema"]["properties"]
     if set(inputs) - set(fields):
         raise Problem("Use only the requested fields.")
+    service = None
     if name not in ("operation_status", "request_status"):
         service = config.find(name, enabled=True)
         if isinstance(service, Intake):
@@ -578,7 +627,9 @@ def process(
             "tool": name,
             "inputs": inputs,
             "missing": missing,
-            "text": "Please provide " + ", ".join(fields[key]["description"] for key in missing) + ".",
+            "text": dialogue.prompt(service, inputs)
+            if isinstance(service, Intake)
+            else "Please provide " + ", ".join(fields[key]["description"] for key in missing) + ".",
         }
     if name == "operation_status":
         return actions.lookup(db, config, scope.allowed, inputs, jobs, scope.customer)
@@ -590,30 +641,7 @@ def process(
     cap = config.find(name, enabled=True)
     if not isinstance(cap, Intake) or not scope.accept or cap.paused:
         raise Problem("New requests are closed.", 409)
-    clean = runtime.normalized(cap, inputs)
-    ttl = confirmation_window(doc, now)
-    code = "OK-" + secrets.token_hex(8).upper()
-    doc["pending"] = {
-        "id": secrets.token_hex(24),
-        "code": code,
-        "inputs": clean,
-        "tool": name,
-        "until": now + ttl,
-        "revision": scope.revision,
-    }
-    return {
-        "status": "awaiting_confirmation",
-        "tool": name,
-        "inputs": clean,
-        "confirmation": code,
-        "expires_at": now + ttl,
-        "expires_in_seconds": ttl,
-        "text": (
-            f"{cap.name}. {json.dumps(clean, ensure_ascii=False)}. Nothing sent. With the customer's "
-            f"approval reply Confirm {code} in this conversation before {deadline(now + ttl, ttl)}. "
-            "Staff will review the request."
-        ),
-    }
+    return _preview(doc, cap, runtime.normalized(cap, inputs), scope.revision, now)
 
 
 def _saved_reply(store: Store, scope: Exposure, turn: Turn) -> Json | None:

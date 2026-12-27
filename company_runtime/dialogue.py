@@ -6,14 +6,14 @@ import re
 
 from . import field_text, runtime
 from .catalog import field_format
-from .models import Config, Connected, ConnectedField, Intake, Json, Problem
+from .models import Config, Connected, ConnectedField, Intake, Json
 
 DraftTool = Connected | Intake
 RESET = {"discard draft", "start over", "annulla bozza", "ricomincia"}
 
 SHORT_COUNT = re.compile(
     r"(?:(?:make it|just|only|actually|allora|solo|invece|facciamo)[ ,]+)*"
-    r"([1-9][0-9]{0,8}|[a-z]+)(?:[ ,]+(?:please|instead|only|thanks|solo|sola|grazie|per favore))*"
+    r"(-?[0-9]+|[a-z]+)(?:[ ,]+(?:please|instead|only|thanks|solo|sola|grazie|per favore))*"
 )
 
 
@@ -48,15 +48,46 @@ def hint(cap: DraftTool, prior: Json) -> list[str]:
     return [f.key for f in cap.fields if f.key not in prior]
 
 
-def short_answer(cap: DraftTool, prior: Json, text: str) -> Json | list[str] | None:
+def _date_fields(cap: DraftTool) -> list[str]:
+    return [
+        f.key
+        for f in cap.fields
+        if (f.format if isinstance(f, ConnectedField) else field_format(cap.id, f.key)) == "date"
+    ]
+
+
+def prompt(cap: DraftTool, inputs: Json, *, clarify: list[str] | None = None) -> str:
+    """Repeat the known date when asking for another, without inferring an interval."""
+    if clarify and len(clarify) > 1:
+        names = [f.label for f in cap.fields if f.key in clarify]
+        if len({name.casefold() for name in names}) < len(names):
+            names = clarify
+        options = " or ".join(f"“{name}”" for name in names)
+        return f"Which field did you mean? Reply with {options} and the new value."
+    missing = clarify or hint(cap, inputs)
+    labels = [runtime.field_hint(f, cap.id) for f in cap.fields if f.key in missing]
+    dates = _date_fields(cap)
+    asking_for_date = bool(set(dates).intersection(missing))
+    lines = [
+        f"{f.label} · {inputs[f.key]}"
+        for f in cap.fields
+        if asking_for_date and f.key in dates and f.key in inputs
+    ]
+    return "\n".join([*lines, "Please provide " + ", ".join(labels) + "."])
+
+
+def short_answer(
+    cap: DraftTool, prior: Json, text: str, *, labelled_only: bool = False
+) -> Json | list[str] | None:
     """Return one validated edit, field names to clarify, or None for a new question."""
     word = text.casefold().rstrip(".! ").strip()
     count = SHORT_COUNT.fullmatch(word)
     number = _quantity(count[1]) if count else ""
     candidates: Json = {}
+    invalid_counts = []
     for f in cap.fields:
         kind = f.format if isinstance(f, ConnectedField) else field_format(cap.id, f.key)
-        field = re.fullmatch(rf"(?:{re.escape(f.key)}|{re.escape(f.label)})\s*[:=]\s*(.+)", text, re.I)
+        field = re.fullmatch(rf"(?:{re.escape(f.key)}|{re.escape(f.label)})\s*[:=]\s*(.*)", text, re.I)
         if field:
             value = field[1].strip()
             if isinstance(f, ConnectedField) and f.choices and kind == "text":
@@ -66,6 +97,8 @@ def short_answer(cap: DraftTool, prior: Json, text: str) -> Json | list[str] | N
             elif kind == "date":
                 value = field_text.calendar_text(value)
             candidates[f.key] = value
+        elif labelled_only:
+            continue
         elif isinstance(f, ConnectedField) and f.choices and kind == "text":
             if selected := field_text.choice(f, word):
                 candidates[f.key] = selected
@@ -77,6 +110,8 @@ def short_answer(cap: DraftTool, prior: Json, text: str) -> Json | list[str] | N
                 value = field_text.calendar_text(re.sub(r"^(?:on|il)\s+", "", date))
             if re.fullmatch(runtime.FORMATS[kind][0], value):
                 candidates[f.key] = value
+            elif kind == "quantity" and re.fullmatch(r"-?[0-9]+|zero", value):
+                invalid_counts.append(f.key)
     if len(candidates) > 1:
         # A single date may answer the one outstanding date field. Two equally
         # plausible dates require a label, never an arbitrary first match.
@@ -85,7 +120,8 @@ def short_answer(cap: DraftTool, prior: Json, text: str) -> Json | list[str] | N
             return list(missing or candidates)
         candidates = missing
     if not candidates:
-        return None
+        # A valid product code such as "0" wins over a possible invalid count.
+        return invalid_counts or None
     clean = (
         runtime.connected_inputs(cap, candidates, suggested=True)
         if isinstance(cap, Connected)
@@ -96,12 +132,7 @@ def short_answer(cap: DraftTool, prior: Json, text: str) -> Json | list[str] | N
 
 def ambiguous_dates(cap: DraftTool, draft: Json, values: Json) -> list[str]:
     """A model suggestion alone cannot decide which of two known dates changed."""
-    dates = [
-        field.key
-        for field in cap.fields
-        if (field.format if isinstance(field, ConnectedField) else field_format(cap.id, field.key))
-        == "date"
-    ]
+    dates = _date_fields(cap)
     if len(dates) < 2 or len(values.keys() & set(dates)) != 1:
         return []
     missing = [key for key in dates if key not in draft["inputs"]]
@@ -156,38 +187,34 @@ def clarify(draft: Json, keys: list[str]) -> None:
         inputs.pop(key, None)
 
 
-def extend(draft: Json, choice: Json) -> Json:
-    """Merge a trusted patch for the same operation. The caller validates the full result."""
-    if (
-        choice.get("tool") == draft.get("tool")
-        and draft
-        and isinstance(choice.get("inputs"), dict)
-        and choice["inputs"]
-    ):
-        # A direct correction, e.g. end_date, leaves the other date intact.
-        # Any other edit starts from the unambiguous fields alone.
-        held = draft.get("held", {})
-        other = held if held.keys() & choice["inputs"].keys() else {}
-        return {**choice, "inputs": {**draft["inputs"], **other, **choice["inputs"]}}
-    return choice
+def extend(cap: DraftTool, draft: Json, patch: Json) -> Json:
+    """Keep compatible values only. A rejected edit leaves that field unanswered."""
+    edited = frozenset(patch)
+    held = draft.get("held", {})
+    # Only an explicit correction can disambiguate a previously withheld field.
+    other = held if edited.intersection(held) else {}
+    merged = {**draft["inputs"], **other, **patch}
+    clean = (
+        runtime.connected_inputs(cap, merged, edited=edited)
+        if isinstance(cap, Connected)
+        else runtime.intake_inputs(cap, merged, edited=edited)
+    )
+    return {"tool": cap.id, "inputs": clean}
 
 
 def structured(config: Config, allowed: frozenset[str], draft: Json, choice: Json) -> Json:
-    merged = extend(draft, choice)
-    if merged is choice:
-        return carry(config, allowed, draft, choice)
-    # A rejected correction must never quietly reinstate the old value.
-    cap = config.find(draft["tool"], enabled=True)
-    if isinstance(cap, Connected):
-        names = {field.key for field in cap.fields}
-        for key, value in choice["inputs"].items():
-            if key not in names or not isinstance(value, str):
-                raise Problem("Use only the requested fields with string values.")
-            try:
-                runtime.connected_inputs(cap, {key: value})
-            except Problem:
-                merged["inputs"].pop(key)
-    return merged
+    if (
+        draft
+        and set(choice) == {"tool", "inputs"}
+        and choice["tool"] == draft["tool"]
+        and draft["tool"] in allowed
+        and isinstance(choice["inputs"], dict)
+        and choice["inputs"]
+    ):
+        cap = config.find(draft["tool"], enabled=True)
+        if isinstance(cap, (Connected, Intake)):
+            return extend(cap, draft, choice["inputs"])
+    return carry(config, allowed, draft, choice)
 
 
 def carry(

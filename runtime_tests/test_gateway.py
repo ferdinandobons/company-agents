@@ -184,6 +184,84 @@ class Gateway(unittest.TestCase):
         with self.assertRaises(Problem):
             self.make_client(["request_rental"], accept=False)
 
+    def test_labelled_replies_belong_to_the_draft_but_new_questions_switch_tools(self):
+        client = self.make_client(provider="local")
+        questions = ["What are your opening hours?", "Opening hours"]
+        with patch("company_runtime.language.query", side_effect=AssertionError("No inference")):
+            for question in questions:
+                context = self.send(action("leave_message", {}), client=client)["contextId"]
+                edited = self.send(a2a({"text": f"Message: {question}"}, context), client=client)
+                self.assertEqual(edited["metadata"]["inputs"], {"message": question})
+                self.assertEqual(edited["metadata"]["status"], "awaiting_confirmation")
+                changed = self.send(a2a({"text": question}, context), client=client)
+                self.assertEqual(changed["metadata"]["tool"], "opening_hours")
+                self.assertEqual(changed["parts"][0]["text"], HOURS)
+                old = {"text": "Confirm " + edited["metadata"]["confirmation"]}
+                self.send(a2a(old, context), 409, client)
+        descriptions = {s["id"]: s["description"] for s in client.get(CARD).json()["skills"]}
+        for key in ("leave_message", "request_rental"):
+            self.assertIn(self.store.read().config.find(key).description, descriptions[key])
+            self.assertIn("confirmation", descriptions[key])
+        self.assertFalse(self.store.inbox())
+
+    def test_same_service_title_requires_a_choice_independent_of_order(self):
+        def desk(key):
+            return {
+                "capability": {
+                    "id": key,
+                    "kind": "answer",
+                    "name": "Pickup hours",
+                    "description": f"Hours at the {key} desk.",
+                    "answer": f"Hours for {key}.",
+                },
+                "tests": [{"inputs": {}, "contains": key}],
+            }
+
+        proposal = onboarding.setup(
+            self.store,
+            onboarding.Setup.model_validate(
+                {
+                    "domain": "studio.example",
+                    "revision": self.store.read().revision,
+                    "tasks": [desk("east"), desk("west")],
+                }
+            ),
+        )
+        preparation.review(
+            self.store,
+            proposal["request"],
+            preparation.Review(action="approve", version=proposal["version"]),
+        )
+        for _ in range(2):
+            client = self.make_client(provider="local")
+            with patch("company_runtime.language.query", side_effect=AssertionError("No inference")):
+                choice = self.send(a2a({"text": "PICKUP hours"}), client=client)
+                self.assertEqual(choice["metadata"]["status"], "needs_details")
+                self.assertCountEqual(choice["metadata"]["tools"], ["east", "west"])
+                self.assertNotIn("tool", choice["metadata"])
+                for key in ("east", "west"):
+                    self.assertIn(f"Hours at the {key} desk.", choice["parts"][0]["text"])
+                self.assertEqual(
+                    self.send(a2a({"text": "west"}, choice["contextId"]), client=client)["metadata"][
+                        "tool"
+                    ],
+                    "west",
+                )
+                self.assertEqual(
+                    self.send(action("east", {}), client=client)["metadata"]["tool"], "east"
+                )
+                only = self.make_client(["west"])
+                self.assertEqual(
+                    self.send(a2a({"text": "Pickup hours"}), client=only)["metadata"]["tool"], "west"
+                )
+            current = self.store.read()
+            current.config.capabilities.reverse()
+            self.store.save(current)
+        plan = preparation.conversation_plan(self.store.read())
+        self.assertIn(["east", "west"], plan["test_separately"])
+        for report in proposal["reports"]:
+            self.assertIn("same title", report["effect"])
+
     def test_duration_is_not_a_request_for_opening_hours(self):
         client = self.make_client(["request_rental", "opening_hours"], provider="local")
         route = {"tool": "request_rental", "inputs": {"item": "screens", "quantity": "2"}}
@@ -204,6 +282,14 @@ class Gateway(unittest.TestCase):
         self.assertEqual(preview, self.send(request))
         self.assertEqual(preview["metadata"]["status"], "awaiting_confirmation")
         self.assertEqual(preview["metadata"]["inputs"], RENTAL)
+        summary = preview["metadata"]["customer_summary"]
+        self.assertIn("Request a rental", summary)
+        self.assertIn("Start date · " + RENTAL["start_date"], summary)
+        self.assertIn("Quantity · 2", summary)
+        self.assertNotIn(preview["metadata"]["confirmation"], summary)
+        self.assertNotIn("{", summary)
+        self.assertIn("staff", preview["parts"][0]["text"].lower())
+        self.assertIn("Confirm " + preview["metadata"]["confirmation"], preview["parts"][0]["text"])
         self.assertFalse(self.store.inbox())
         context = preview["contextId"]
         confirm = {"text": "Confirm " + preview["metadata"]["confirmation"]}
@@ -318,6 +404,83 @@ class Gateway(unittest.TestCase):
         self.assertIn("item", switched["metadata"]["missing"])
         self.assertFalse(self.store.inbox())
 
+    def test_move_a_rental_one_date_at_a_time_in_either_direction(self):
+        later = {**RENTAL, "start_date": "2027-01-15", "end_date": "2027-01-17"}
+        for before, after in ((RENTAL, later), (later, RENTAL)):
+            for first, last in (("start_date", "end_date"), ("end_date", "start_date")):
+                for labelled in (True, False):
+                    with self.subTest(target=after, first=first, labelled=labelled):
+                        preview = self.send(action("request_rental", before))
+                        context = preview["contextId"]
+                        old = {"text": "Confirm " + preview["metadata"]["confirmation"]}
+                        edits = [
+                            a2a({"text": f"{key}: {after[key]}"}, context)
+                            if labelled
+                            else action("request_rental", {key: after[key]}, context=context)
+                            for key in (first, last)
+                        ]
+                        partial = self.send(edits[0])
+                        self.assertEqual(self.send(edits[0]), partial)
+                        progress = partial["metadata"]
+                        self.assertEqual(progress["inputs"][first], after[first])
+                        if (first == "start_date" and after[first] > before[last]) or (
+                            first == "end_date" and after[first] < before[last]
+                        ):
+                            self.assertEqual(progress["status"], "needs_details")
+                            self.assertEqual(progress["missing"], [last])
+                            self.assertNotIn(last, progress["inputs"])
+                            self.assertNotIn("confirmation", progress)
+                            self.assertIn(after[first], partial["parts"][0]["text"])
+                        self.send(a2a(old, context), 409)
+                        current = self.send(edits[1])["metadata"]
+                        self.assertEqual(current["status"], "awaiting_confirmation")
+                        self.assertEqual(current["inputs"], after)
+                        self.assertNotEqual(current["confirmation"], preview["metadata"]["confirmation"])
+        self.assertFalse(self.store.inbox())
+
+    def test_an_invalid_short_quantity_only_reopens_the_quantity(self):
+        client = self.make_client(provider="local")
+        with patch("company_runtime.language.query", side_effect=AssertionError("No inference")):
+            for text in ("0", "Just 0", "zero", "-2", "Quantity:", "Quantity: 0", "1000000000"):
+                with self.subTest(text=text):
+                    first = self.send(action("request_rental", RENTAL), client=client)
+                    ctx = first["contextId"]
+                    correction = self.send(a2a({"text": text}, ctx), client=client)
+                    partial = correction["metadata"]
+                    self.assertEqual(partial["status"], "needs_details")
+                    self.assertEqual(partial["missing"], ["quantity"])
+                    self.assertIn("positive whole number", correction["parts"][0]["text"])
+                    self.assertEqual(
+                        partial["inputs"], {k: v for k, v in RENTAL.items() if k != "quantity"}
+                    )
+                    old = {"text": "Confirm " + first["metadata"]["confirmation"]}
+                    self.send(a2a(old, ctx), 409, client)
+                    revised = self.send(a2a({"text": "Just one"}, ctx), client=client)["metadata"]
+                    self.assertEqual(revised["inputs"], {**RENTAL, "quantity": "1"})
+                    self.assertNotEqual(first["metadata"]["confirmation"], revised["confirmation"])
+        self.assertFalse(self.store.inbox())
+
+    def test_conflicting_pair_and_invalid_edits_never_restore_previous_inputs(self):
+        preview = self.send(action("request_rental", RENTAL))
+        ctx = preview["contextId"]
+        invalid = {"start_date": "2027-01-23", "end_date": "2027-01-20", "quantity": "3"}
+        revised = self.send(action("request_rental", invalid, context=ctx))["metadata"]
+        self.assertEqual(revised["missing"], ["start_date", "end_date"])
+        self.assertEqual(revised["inputs"], {"item": "Screen", "quantity": "3"})
+        self.send(a2a({"text": "Confirm " + preview["metadata"]["confirmation"]}, ctx), 409)
+        for key, value in (("quantity", "0"), ("quantity", 3), ("end_date", "2027-02-30")):
+            with self.subTest(key=key, value=value):
+                first = self.send(action("request_rental", RENTAL, context=ctx))["metadata"]
+                revised = self.send(action("request_rental", {key: value}, context=ctx))["metadata"]
+                self.assertEqual(revised["missing"], [key])
+                self.assertNotIn("confirmation", revised)
+                self.send(a2a({"text": "Confirm " + first["confirmation"]}, ctx), 409)
+                other = self.send(action("request_rental", {"item": "Camera"}, context=ctx))["metadata"]
+                self.assertEqual(other["missing"], [key])
+                self.assertNotIn(key, other["inputs"])
+                self.assertNotIn("confirmation", other)
+        self.assertFalse(self.store.inbox())
+
     def test_ambiguous_date_requests_a_label_and_replaces_the_confirmation(self):
         client = self.make_client(["request_rental"], provider="local")
         quote = self.send(action("request_rental", RENTAL), client=client)
@@ -326,7 +489,9 @@ class Gateway(unittest.TestCase):
             "company_runtime.language.query", side_effect=AssertionError("Model cannot choose a date")
         ):
             for answer in ("2027-01-05", "Il 5 gennaio 2027, grazie", "2027-01-05 please"):
-                unclear = self.send(a2a({"text": answer}, ctx), client=client)["metadata"]
+                reply = self.send(a2a({"text": answer}, ctx), client=client)
+                self.assertIn("“Start date” or “End date”", reply["parts"][0]["text"])
+                unclear = reply["metadata"]
                 self.assertEqual(unclear["status"], "needs_details")
                 self.assertEqual(unclear["missing"], ["start_date", "end_date"])
                 self.assertEqual(unclear["inputs"], {"item": "Screen", "quantity": "2"})

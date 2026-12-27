@@ -469,7 +469,7 @@ class CustomerAccess(unittest.TestCase):
         self.assertNotEqual(first["context"], fresh["context"])
 
     def test_owner_never_contacts_an_adapter_on_behalf_of_a_customer(self):
-        from company_runtime import actions, operations
+        from company_runtime import actions, operations, readiness, verification
 
         offer = self.send(self.alice)
         with patch.object(actions.Job, "status", lambda job, _store, _customer: job.pending()):
@@ -480,9 +480,24 @@ class CustomerAccess(unittest.TestCase):
         previous = self.calls()
         report = operations.review(self.store, limit=5)
         self.assertEqual(report["unresolved"]["customer_required"], 1)
+        with patch.object(
+            verification,
+            "verify",
+            return_value={
+                "status": "passed",
+                "connected_schema_only": [],
+                "requires_customer_access": [TOOL],
+            },
+        ):
+            local = readiness.report(self.store)
+        self.assertEqual(local["unresolved_actions"], 1)
+        self.assertEqual(local["action_review"]["customer_required"], 1)
+        self.assertIn("same customer", " ".join(local["action_review"]["next"]))
+        self.assertNotIn("--reconcile", str(local))
         self.assertEqual(self.calls(), previous)
         for value in (pending["reference"], self.alice, "demo_alice"):
             self.assertNotIn(value, json.dumps(report))
+            self.assertNotIn(value, json.dumps(local))
         status = {"tool": "operation_status", "inputs": {"reference": pending["reference"]}}
         self.send(self.bob, data=status, expected=404)
         self.assertEqual(self.send(self.alice, data=status)["status"], "confirmed")

@@ -27,6 +27,7 @@ from .models import (
     Json,
     Lookup,
     Problem,
+    Question,
     Source,
     text,
 )
@@ -188,8 +189,10 @@ def field_value(value: object) -> str:
     return clean
 
 
-def connected_inputs(cap: Connected, fields: Json, *, suggested: bool = False) -> Json:
-    """Validate a partial draft. Only free-text suggestions may drop an uncertain value."""
+def connected_inputs(
+    cap: Connected, fields: Json, *, suggested: bool = False, edited: frozenset[str] = frozenset()
+) -> Json:
+    """Keep initial structured input strict. Ask again for rejected edits."""
     if not fields.keys() <= {field.key for field in cap.fields}:
         raise Problem("Use only the requested fields.")
     clean: Json = {}
@@ -205,21 +208,28 @@ def connected_inputs(cap: Connected, fields: Json, *, suggested: bool = False) -
                 value = matches[0]
             check_format(field.label, field.format, value)
         except Problem:
-            if suggested:
+            if suggested or field.key in edited:
                 continue
             raise
         clean[field.key] = value
     return clean
 
 
-def field_hint(field: ConnectedField) -> str:
-    if field.choices and len(", ".join(field.choices)) <= 100:
+def field_hint(field: Question, tool: str = "") -> str:
+    if isinstance(field, ConnectedField) and field.choices and len(", ".join(field.choices)) <= 100:
         return field.label + " (" + ", ".join(field.choices) + ")"
-    formats = {"date": "YYYY-MM-DD", "time": "HH:MM", "quantity": "whole number"}
-    return field.label + (f" ({formats[field.format]})" if field.format in formats else "")
+    kind = field.format if isinstance(field, ConnectedField) else field_format(tool, field.key)
+    formats = {
+        "date": "YYYY-MM-DD",
+        "time": "HH:MM",
+        "quantity": "positive whole number, up to 9 digits",
+    }
+    return field.label + (f" ({formats[kind]})" if kind in formats else "")
 
 
-def intake_inputs(cap: Intake, fields: Json, *, suggested: bool = False) -> Json:
+def intake_inputs(
+    cap: Intake, fields: Json, *, suggested: bool = False, edited: frozenset[str] = frozenset()
+) -> Json:
     """Validate a staff request even when the customer supplies one field at a time."""
     if not fields.keys() <= {field.key for field in cap.fields}:
         raise Problem("Use only the requested fields.")
@@ -231,7 +241,7 @@ def intake_inputs(cap: Intake, fields: Json, *, suggested: bool = False) -> Json
             value = field_value(fields[field.key])
             check_format(field.label, field_format(cap.id, field.key), value)
         except Problem:
-            if suggested:
+            if suggested or field.key in edited:
                 continue
             raise
         clean[field.key] = value
@@ -241,7 +251,14 @@ def intake_inputs(cap: Intake, fields: Json, *, suggested: bool = False) -> Json
         and "end_date" in clean
         and clean["end_date"] < clean["start_date"]
     ):
-        if suggested:
+        # A new boundary supersedes an incompatible old one. If both were
+        # supplied together there is no evidence for choosing either one.
+        if edited.intersection({"start_date", "end_date"}):
+            if "end_date" in edited:
+                del clean["start_date"]
+            if "start_date" in edited:
+                del clean["end_date"]
+        elif suggested:
             del clean["end_date"]
         else:
             raise Problem("Choose an end date on or after the rental start date.")

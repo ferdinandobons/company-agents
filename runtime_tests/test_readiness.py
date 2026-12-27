@@ -117,6 +117,8 @@ class Readiness(unittest.TestCase):
         self.assertEqual(self.cli()["verification"]["command"], "./companyagents -w supply readiness")
         result = self.cli("readiness")
         self.assertEqual(result["status"], "local_only")
+        self.assertEqual(result["unresolved_actions"], 0)
+        self.assertNotIn("action_review", result)
         self.assertEqual(result["services"]["local_check"], "passed")
         self.assertEqual(result["services"]["requires_customer_access"], ["account"])
         self.assertEqual(result["backend"]["account"]["status"], "requires_customer")
@@ -150,6 +152,47 @@ class Readiness(unittest.TestCase):
             self.assertEqual(result["backend"]["reserve"]["status"], "offered")
             for value in ("private-offer", "Paper", "In stock."):
                 self.assertNotIn(value, str(result))
+
+    def test_open_actions_are_reported_separately_even_after_a_successful_probe(self):
+        now = int(time.time())
+        with self.local_pass(), patch("time.time", return_value=now):
+
+            def preview(*args):
+                # The receipt arrived while the check was running.
+                with self.store.connect(write=True) as db:
+                    db.executemany(
+                        "INSERT INTO operations(reference,operation_id,tool,connector,build,offer,terms,created) "
+                        "VALUES (?,?,'reserve','supply',?,'private-offer','{}',?)",
+                        [
+                            ("receipt-one", "op-one", "a" * 64, now - 60),
+                            ("receipt-two", "op-two", "a" * 64, now - 240),
+                            ("receipt-three", "op-three", "b" * 64, now - 180),
+                        ],
+                    )
+                return {"status": "offered"}
+
+            with (
+                patch.object(connectors, "preview", side_effect=preview),
+                patch.object(connectors, "_request") as call,
+            ):
+                report = readiness.report(self.store, probes=["reserve"])
+                self.assertEqual(report["status"], "checks_passed")
+                self.assertEqual(report["unresolved_actions"], 3)
+                self.assertEqual(report["next"], "./companyagents -w supply operations")
+                review = report["action_review"]
+                self.assertEqual(review["oldest_seconds"], 240)
+                self.assertEqual(review["guest"], 2)
+                self.assertEqual(review["configuration_changed"], 1)
+                self.assertIn("original business system", " ".join(review["next"]))
+                self.assertIn("approval", " ".join(review["next"]))
+                self.assertNotIn("receipt-one", json.dumps(report))
+                self.assertNotIn("private-offer", json.dumps(report))
+                with patch.object(verification, "verify", side_effect=Problem("Check failed")):
+                    failed = readiness.report(self.store)
+                self.assertEqual(failed["status"], "check_failed")
+                self.assertEqual(failed["next"], "./companyagents -w supply verify")
+                self.assertEqual(failed["action_review"], review)
+                call.assert_not_called()
 
     def test_all_flags_are_validated_before_external_work(self):
         self.approve()

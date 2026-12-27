@@ -52,7 +52,7 @@ Start with a question you hear every day. You can use approved answers, lists an
 - **Ask your team.** With the customer’s permission, your company agent sends the request to your inbox. Nothing is booked.
 - **Book after confirmation.** With a custom connection, your rental system quotes €90 for both projectors. If the customer says “Yes, book them,” your system rechecks stock and price. Once it saves the booking, the customer gets the order number in chat.
 
-Your company agent asks for missing details and keeps a separate draft for each [conversation](docs/conversations.md). Customers can change their answers before confirming. You decide when a login is required and whether customers can save a request or a preference for next time.
+Your company agent keeps a separate draft for each [conversation](docs/conversations.md). When a customer changes a detail, it keeps the answers that still fit and asks for anything missing. The customer reviews the updated [summary and terms](docs/protocols.md#confirm-an-action-in-a-business-system) before approving. You decide when a login is required and whether customers can save a request or a preference for next time.
 
 ### Collect a request in your inbox
 
@@ -140,7 +140,7 @@ Follow [business connections](SETUP.md#3-business-connections), [model choices](
 - Keep the same service account and private `COMPANY_AGENT_HOME` across updates. Use the existing installation to run `./companyagents list`. [Back up and test your data](docs/maintenance.md#update-the-software) before opening it with a new version, even to list workspaces.
 - [A2A 1.0](docs/protocols.md#test-a2a-over-http) supports both guests and verified customers. [WebMCP](docs/protocols.md#webmcp) and [signed Poppy sessions](docs/protocols.md#signed-poppy-sessions) support guest services only. [Local MCP clients](docs/protocols.md#local-mcp-clients) can use selected guest tools or help you configure your agent.
 - For live reads or actions, connect a [business adapter](docs/adapter.md) to a limited API. Choose which fields can be shared or saved, who can use each service and which requests need staff review. Customers confirm each business action.
-- Run `./companyagents -w ID readiness` for local checks. With permission, use `--probe TOOL` for a guest lookup or quote. Test sign-in and protected actions separately with test accounts.
+- Run `./companyagents -w ID readiness` for local checks. Review any [unresolved actions](docs/maintenance.md#check-an-uncertain-action) even if the checks pass. With permission, use `--probe TOOL` for a guest lookup or quote. Test sign-in and protected actions separately with test accounts.
 - Review the [hosting plan](docs/server.md#prepare-the-services) before publishing. After approval and deployment, run `./companyagents -w ID readiness --check-site BUNDLE` with the approved private bundle directory. This checks public documents and routes. Verify a sample transaction separately in a test environment.
 
 </details>
