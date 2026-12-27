@@ -1,10 +1,16 @@
 # Why use Company Agents?
 
-**Company Agents is free, open-source software you run on your own server.** You connect a service once and make it available to different customers’ AI agents. You don’t need a Company Agents account or subscription.
+## Websites are dead.
 
-Suppose a customer has already told their AI agent what they need, when they need it and what they can spend. Your form asks them to start over. It may have no field for the detail that matters most.
+Your customer asks their AI agent. It talks to your company agent.
 
-Their compatible AI agent can ask your company agent directly. You decide which questions it can answer, which tasks it can complete in your software and when to ask your team. The customer gets the result in the conversation they started.
+Put a chatbot on your website and you still have to get the customer there. What happens when they’ve already told their personal AI agent exactly what they need?
+
+“Move my delivery to Friday afternoon. If it costs extra, ask me first.” Their agent can check times and fees with yours, get the customer’s approval and bring back the confirmation. The customer never has to open your tracking page.
+
+Our bet is that people will skip more and more of your website as their agents take on everyday tasks. Your site can still help people explore what you offer. It also gives compatible agents a way to find yours.
+
+Company Agents is free, open-source software you run on your own server. You define your own services, decide what needs approval and connect each service once for different customers’ AI agents. You don’t need a Company Agents account or subscription.
 
 ## Our mission and vision
 

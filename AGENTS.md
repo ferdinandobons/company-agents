@@ -13,7 +13,7 @@
 
 ## How to explain Company Agents
 
-Our shared headline is **Serve customers through their own AI agents.** Our mission is to make it easy for businesses to offer their existing services through the AI agents customers choose. Our vision is a web where having a company agent feels as natural as having a website. Describe that as a goal. See [our mission and vision](WHY_THIS_AGENT.md#our-mission-and-vision).
+Our shared headline is **Websites are dead.** Follow it immediately with “Your customer asks their AI agent. It talks to your company agent.” Explain the prediction with a task the customer can finish in their own chat. The website can still serve visitors and help compatible agents find the business. Our mission is to make it easy for businesses to offer their existing services through the AI agents customers choose. See [our mission and vision](WHY_THIS_AGENT.md#our-mission-and-vision).
 
 Make ownership clear in the first screen or paragraph. Company Agents is free, open-source software that each business runs on its own server. No Company Agents account or subscription is required. Hosting, AI services and custom connections may cost money. A business can connect a service once for different compatible AI agents. Its existing systems set prices, check access, apply policies and handle payments. Keep examples across industries distinct from built-in features.
 

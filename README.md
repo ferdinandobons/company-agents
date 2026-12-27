@@ -1,6 +1,12 @@
-[![Company Agents. Serve customers through their own AI agents. You define your own services. Free and open source · Self-hosted.](docs/brand/banner.png)](https://companyagents.org/)
+[![Company Agents. Websites are dead. Your customer asks their AI agent. It talks to your company agent. You define your own services. Free and open source · Self-hosted.](docs/brand/banner.png)](https://companyagents.org/)
 
-**You define the services your company agent offers.** The print shop and equipment rental are just examples. Start with a request your customers already make. Your agent can answer a question, send a request to your team or take action in your connected software after the customer confirms.
+Why open a website, find the right form and type everything in when you can just ask?
+
+Imagine a customer telling their personal AI agent, “Move my delivery to Friday afternoon.” It asks your company agent for an available time. The customer confirms, your delivery system saves the change and a message arrives in the same chat.
+
+> Delivery moved to Friday, 2–4 pm.
+
+You define your own services. Delivery, printing and equipment rental are examples. Your company agent can answer questions, send requests to your team or act in your connected software after the customer confirms. Rescheduling a delivery requires a custom connection and customer verification.
 
 Company Agents is free, open-source software you run on your own server. You don’t need a Company Agents account or subscription. The [Apache License 2.0](LICENSE) lets you use, change and share the software. Hosting, AI services and custom connections may cost money.
 
@@ -10,7 +16,7 @@ Latest release [v0.1.0](https://github.com/ferdinandobons/company-agents/release
 
 ## How it works
 
-**The customer’s AI agent** contacts **your company agent** through your website. It can pass along details the customer has already shared, ask about alternatives and bring the result back to the same chat. The customer may need to share your website link.
+**The customer’s AI agent** uses your website to find **your company agent**. The two agents talk directly. They can work out the details without anyone clicking through your pages. Some customers may need to share your link or sign in.
 
 **Your coding agent** helps you define and test one service at a time. You decide what information to use, what the agent should ask for and who can approve an action. Different [compatible AI agents](https://companyagents.org/#compatibility) can use the same service. You can keep your website and forms.
 
@@ -29,9 +35,9 @@ You can [define your own service](docs/operations.md#a-custom-request) even if t
 
 ### Take an action in your software
 
-**One example is equipment rental.** In this [40-second simulation with captions](https://companyagents.org/#examples), the shop connects its booking system so its company agent can reserve equipment. The built-in rental request alone goes to the team for review and leaves the equipment unbooked.
+**One order. No checkout page.** In this [40-second simulation with captions](https://companyagents.org/#examples), a rental shop uses a custom connection to its booking system so its company agent can reserve equipment. The built-in rental request alone goes to the team for review and leaves the equipment unbooked.
 
-https://github.com/user-attachments/assets/15c2c509-4ec1-4fab-b63c-6ba3b4f7570a
+https://github.com/user-attachments/assets/dc0d54d2-1f94-4ec1-9fd6-f59914338d81
 
 1. **The customer asks** their AI agent for two projectors for May 8–10. Your company agent checks stock. Only one is available on May 8.
 2. **The customer changes the dates** to May 9–11. Your company agent checks again. Both projectors are available for €90 in total.
