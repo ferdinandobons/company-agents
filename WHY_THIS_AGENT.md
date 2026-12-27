@@ -71,7 +71,7 @@ Keep the receipt private. Anyone who has it can read the reply.
 
 ### Can it confirm a booking automatically?
 
-That takes a [connection to your booking system](docs/connections.md). See the [simulated rental booking](https://companyagents.org/#examples). After the customer says yes, the rental system creates an order and sends back the order number. Your team can start by answering requests and add this step later.
+Yes, with a [custom connection to your booking system](docs/connections.md). If the customer confirms the ground-floor table for four at 9 pm, your system checks availability again. If the table is still free, it saves the booking and returns a confirmation number. The customer sees the same number in the original chat.
 
 ## Do I need this if I already have a form or a chat service?
 

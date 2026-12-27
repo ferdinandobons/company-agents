@@ -14,57 +14,51 @@ Latest release [v0.1.0](https://github.com/ferdinandobons/company-agents/release
 
 > “Move my delivery to Friday afternoon.”
 
-In this [36-second simulation with captions](https://companyagents.org/#watch), the customer’s AI agent contacts the delivery company’s agent. The business verifies the customer and offers Friday from 2 to 4 pm. After the customer confirms, a custom connection lets the delivery system recheck the slot and save the change. The reply comes back in the original chat.
+1. **The request.** The customer’s AI agent asks your company agent for a new time. Your company agent contacts your delivery system through a custom connection.
+2. **The offer.** Your system checks the customer’s login and permission to change delivery #218. It offers Friday from 2 to 4 pm. Both agents pass the offer to the customer and bring back their “yes.”
+3. **The receipt.** Your system rechecks availability and saves the change automatically. The receipt returns through both agents to the original chat.
 
 > Delivery #218 moved to Friday, 2–4 pm.
 
-https://github.com/user-attachments/assets/b34fdcb6-3f4a-4053-b2d9-edb7321ff0fe
+Watch the [50-second simulation with captions](https://companyagents.org/#watch).
+
+https://github.com/user-attachments/assets/a120c754-7693-4101-8a99-47837c071bcc
 
 **How do the agents meet?** Your website tells [compatible AI agents](https://companyagents.org/#compatibility) how to contact your company agent directly. Customers may need to share a link or sign in. You can keep your pages and forms for visitors.
 
-**What can your agent do?** Start with a request you hear every day. Your coding agent helps you define and test the service. You decide what information to use, what to ask for and who can approve an action. Different customers’ AI agents can use the same service.
+### Take an action in your software
+
+Live checks and actions need a [custom connection](docs/connections.md). You choose [what your company agent can do](docs/adapter.md) and who can approve each action. Your software still sets prices, handles payments and applies your return policies.
+
+Your coding agent builds the connection in your business project and can reuse it for several services without changing Company Agents. Different compatible AI agents can use the same service.
+
+## What can my company agent do?
+
+Start with a question you hear every day. You can use approved answers, lists and the team inbox without a custom connection. You can also [define your own service](docs/operations.md#a-custom-request) if there’s no matching template.
 
 ### Service examples
 
 | What a customer might ask | What you decide |
 | --- | --- |
-| “Can I move my delivery to Friday?” | Connect your schedule. After the customer confirms, your system checks the time again and saves the change if the slot is still available. |
-| “Which entrance should the crew use for Hall B?” | Supply a list of entrances. Your agent looks up Hall B and replies “Use the east entrance.” |
-| “Can I get a quote?” | Collect the details in the built-in inbox for your team to price. |
-| “Any news on my ticket?” | Connect your help desk to share the latest customer update. |
-| “Is my invoice paid?” | Ask your billing system for the payment status. |
-| “Can I rent two projectors?” | Send the request to your team for review, or connect your booking system to reserve equipment after confirmation. |
+| “Which entrance should the crew use for Hall B?” | Supply a list of entrances. Your company agent looks up Hall B and replies “Use the east entrance.” |
+| “Do you have any blue labels left?” | Share a stock list and set how long it stays valid. |
+| “Can I get a quote?” | Choose which details to collect for your team to set a price. |
+| “Is my invoice paid?” | Connect your billing system. Have it [verify the customer](docs/adapter.md#customer-access) and check access to that invoice before sharing its status. |
 
-You can [define your own service](docs/operations.md#a-custom-request) even if there’s no matching template. Approved answers, lists and the team inbox work without a custom connection. Live checks and actions need a [custom connection](docs/connections.md). For private data, [verify the customer](docs/adapter.md#customer-access) and check access to the specific record.
-
-### Take an action in your software
-
-What if the first answer is “no”? In this [40-second rental simulation with captions](https://companyagents.org/#examples), the two agents find dates that work. A custom connection lets the shop book equipment automatically after confirmation. The built-in rental request alone goes to the team for review and leaves the equipment unbooked.
-
-https://github.com/user-attachments/assets/0adb55f2-a342-456b-a074-bfad6744508a
-
-1. **The customer asks** their AI agent for two projectors for May 8–10. Your company agent checks stock. Only one is available on May 8.
-2. **The customer changes the dates** to May 9–11. Your company agent checks again. Both projectors are available for €90 in total.
-3. **The customer confirms.** Your company agent places the order without waiting for staff. Your system saves **#1042**. The customer sees the same number, dates, total and noon pickup time in the original chat.
-
-You choose which [operations your coding agent connects](docs/adapter.md). Your business keeps its own pricing, payment provider and return policies. If a confirmation times out, [check the original operation](docs/maintenance.md#check-an-uncertain-action) before trying again.
-
-**Try a connected action locally.** The [sample print shop](docs/connections.md#try-a-connection-before-touching-the-backend) uses fictional data to check stock, quote a price and verify that replaying the same order creates a single record.
+Your company agent asks for missing details and keeps a separate draft for each [conversation](docs/conversations.md). Customers can change their answers before confirming. You decide when a login is required and whether customers can save a request or a preference for next time.
 
 ### Collect a request in your inbox
 
-The [team inbox](https://companyagents.org/#team-inbox) is optional. You choose which exceptions need a person. For example, a print shop can accept standard orders automatically but ask a person to price a custom shape.
+Use the optional [team inbox](https://companyagents.org/#team-inbox) when a request needs a person. A print shop might ask a staff member to price a custom shape. Your team can also review requests for rentals or appointments.
 
 The customer approves the question before your company agent sends it to your team. Your team replies in the inbox. The customer’s AI agent can use a private receipt to bring the answer back to the same chat. A message in the inbox does not place or change an order.
 
-**[Try an inbox request](SETUP.md#3-business-connections)** without connecting your software. Ask for a quote for two acoustic panels, change the quantity to three and confirm. Check that your team receives one request for three panels and can reply with the price.
-
 ## Set up your business
 
-You can try the local example without a paid AI model. For public access you need an always-on server and HTTPS on your domain.
+You can test Company Agents on your computer without a paid AI model. For public access you need an always-on server and HTTPS on your domain.
 
 1. **Copy the prompt below** into Codex, Claude Code or another coding agent that can download files and run commands. You can start in an empty folder.
-2. **Describe one service.** Show your coding agent your website or business project. Tell it what customers ask for and what result they should get. For example, “When a crew asks where to unload, look up the hall in our list of entrances.” Review the proposed answers, permissions and connections.
+2. **Describe one service.** Show your coding agent your website or business project. Tell it what customers ask for and what result they should get. Review the proposed answers, permissions and connections.
 3. **Test and approve.** Change a detail in a sample request. Check the result in your test system or inbox and in the customer’s chat. To go live, approve the services, costs and website changes. Your coding agent helps you set up the server and verify access.
 
 ```text
@@ -89,7 +83,7 @@ Verify the result and prepare my project for future changes.
 **Enter passwords and keys privately. Never paste them into chat.**
 
 <details>
-<summary>Install manually and try a local example</summary>
+<summary>Install manually and check your setup</summary>
 
 Use a terminal on macOS, Linux or WSL. Start in an empty folder. If you already have this project, open it and run `./companyagents` to resume.
 
@@ -102,7 +96,7 @@ cd company-agents
 
 Check that the version is `0.1.0`. The launcher sets up Python and the required packages. If you do not have Git, follow the [ZIP instructions](SETUP.md#start-with-an-empty-computer). On a clean installation, look for `first_setup` and a passing example.
 
-**Try a fictional business.** This example needs no AI key, dashboard, DNS change or external service.
+**Check the installation with fictional data.** This local check needs no AI key, dashboard, DNS change or external service.
 
 ```sh
 ./companyagents setup examples/company.json
@@ -129,7 +123,7 @@ Follow [business connections](SETUP.md#3-business-connections), [model choices](
 
 - **For a test**, your coding agent can download the [public repository](https://github.com/ferdinandobons/company-agents) without a GitHub account. You can use macOS, Linux or Windows with the Windows Subsystem for Linux (WSL).
 - **For customers to reach you**, use an always-on server with private, persistent storage and HTTPS. Your coding agent needs [access to that server](docs/server.md#what-runs-where). Your business software can stay where it runs.
-- **For customers’ AI agents to find you**, use your existing domain. If your website can forward requests, keep the agent at `/agent`. If you can only upload files, agree on a separate agent host before setup. Your coding agent prepares [four public files and an optional website link](docs/hosting.md#publish-the-public-documents). A [compatible AI agent](https://companyagents.org/#compatibility) can contact yours directly. The customer may need to share your website link.
+- **For customers’ AI agents to find you**, use your existing domain. If your website can forward requests, keep the agent at `/agent`. If you can only upload files, agree on a separate agent host before setup. Your coding agent prepares [four public files and an optional website link](docs/hosting.md#publish-the-public-documents).
 - **For questions in everyday language**, you can run an AI model on your server or pay to use DeepSeek. Requests that already include the right fields can work without a model.
 
 <details>
@@ -153,30 +147,18 @@ Ask your coding agent **“Open my Company Agents dashboard and tell me where to
 
 The first visit includes a [guided tour of every page](docs/hosting.md#use-the-dashboard). Try both outcomes of a sample request without changing your business. Open **? → Explain this page** for the current page or **Replay tutorial** to start again.
 
-**If your agent is online**, private drafts leave customer conversations open. An approved edit to the text of an existing answer can take effect immediately. Changes to live tools, permissions or connections need a [planned restart](docs/server.md#reuse-the-public-settings).
-
-## What can my company agent do?
-
-- Answer questions using details you approve, like opening hours and locations.
-- Check a stock list you choose to share. You decide how long the information stays valid.
-- Ask for missing details and update a request when a customer changes their mind. Each [conversation](docs/conversations.md) keeps its own draft.
-- Let a customer save a request or remember a choice for next time. You decide [which services need a login](docs/adapter.md#customer-access) and what can be saved.
-- Collect requests for quotes, rentals or appointments. Your team decides whether to accept.
-- [Connect your existing systems](docs/connections.md) for live answers or actions. Your coding agent builds the connection in your business project. It can reuse the same connection for several services without changing Company Agents.
-
 ## Change something later
 
 Ask your coding agent in your usual business project.
 
 - “We close at 7 pm on weekdays now. Keep Saturday as it is.”
 - “Let customers ask for a quote. Show me what my team will receive.”
-- “Where can I sign in to the dashboard?”
 
 Your coding agent shows you the change, waits for approval and checks that it works. With your permission, it can leave a short note in the project for next time.
 
 ## Keep your agent running
 
-**When changing your setup**, check the impact before approval. Drafts and edits to existing answer text or lookup values keep conversations open. Changes to active services, permissions or connections need a planned restart. [See which changes take effect immediately](docs/maintenance.md).
+**When changing your setup**, check the impact before approval. Drafts and edits to existing answer text or lookup values keep conversations open. Changes to active services, permissions or connections need a [planned restart](docs/server.md#reuse-the-public-settings). [See which changes take effect immediately](docs/maintenance.md).
 
 **If a reply goes missing**, ask “Did the action go through?” Your coding agent can [check the original result](docs/maintenance.md#check-an-uncertain-action) without repeating the action. The dashboard flags pending results in **Connections**. Your business system must be able to look up each action by its original ID.
 
