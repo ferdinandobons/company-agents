@@ -217,6 +217,14 @@ def details(store: Store, key: str) -> Json:
         return {**dialogue(row), "proposal": package, "outdated": outdated, **impact}
 
 
+def _shared_titles(config: Config) -> list[list[str]]:
+    titles: dict[str, list[str]] = {}
+    for cap in config.capabilities:
+        if cap.enabled and not (isinstance(cap, Intake) and cap.paused):
+            titles.setdefault(cap.name.casefold(), []).append(cap.id)
+    return [group for group in titles.values() if len(group) > 1]
+
+
 def conversation_plan(snapshot: Snapshot) -> Json:
     """Derive a coding agent's test plan from public field names, without sample or customer values."""
     services: list[Json] = []
@@ -236,11 +244,13 @@ def conversation_plan(snapshot: Snapshot) -> Json:
         services.append(service)
         if fields:
             groups.setdefault(tuple(sorted(fields)), []).append(cap.id)
+    separate = [group for group in groups.values() if len(group) > 1]
+    separate.extend(group for group in _shared_titles(snapshot.config) if group not in separate)
     return {
         "guide": "docs/conversations.md",
         "revision": snapshot.revision,
         "services": services,
-        "test_separately": [group for group in groups.values() if len(group) > 1],
+        "test_separately": separate,
         "verify": f"./companyagents -w {snapshot.workspace} verify",
         "instruction": "Test similar tools with distinct questions. Interleave two fictional customers. Change one detail and check the new summary before approval. Verify live integrations separately in a test system.",
     }
@@ -397,6 +407,13 @@ def evaluate(db: sqlite3.Connection | None, current: Snapshot, plan: Proposal) -
         {**current.config.model_dump(), "capabilities": [i.model_dump() for i in active.values()]}
     )
     check_connector_builds(current.config, data)
+    for group in _shared_titles(data):
+        for report in reports:
+            if report["id"] in group:
+                report["effect"] += (
+                    f" These services have the same title — {', '.join(group)}."
+                    " Give each one a distinct name so customers can choose."
+                )
     package = {"plan": plan.model_dump(), "reports": reports}
     if len(serialize(package).encode()) > 1_800_000:
         raise Problem("The proposal is too large to review. Split the changes.")

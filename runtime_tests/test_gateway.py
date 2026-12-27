@@ -184,6 +184,84 @@ class Gateway(unittest.TestCase):
         with self.assertRaises(Problem):
             self.make_client(["request_rental"], accept=False)
 
+    def test_labelled_replies_belong_to_the_draft_but_new_questions_switch_tools(self):
+        client = self.make_client(provider="local")
+        questions = ["What are your opening hours?", "Opening hours"]
+        with patch("company_runtime.language.query", side_effect=AssertionError("No inference")):
+            for question in questions:
+                context = self.send(action("leave_message", {}), client=client)["contextId"]
+                edited = self.send(a2a({"text": f"Message: {question}"}, context), client=client)
+                self.assertEqual(edited["metadata"]["inputs"], {"message": question})
+                self.assertEqual(edited["metadata"]["status"], "awaiting_confirmation")
+                changed = self.send(a2a({"text": question}, context), client=client)
+                self.assertEqual(changed["metadata"]["tool"], "opening_hours")
+                self.assertEqual(changed["parts"][0]["text"], HOURS)
+                old = {"text": "Confirm " + edited["metadata"]["confirmation"]}
+                self.send(a2a(old, context), 409, client)
+        descriptions = {s["id"]: s["description"] for s in client.get(CARD).json()["skills"]}
+        for key in ("leave_message", "request_rental"):
+            self.assertIn(self.store.read().config.find(key).description, descriptions[key])
+            self.assertIn("confirmation", descriptions[key])
+        self.assertFalse(self.store.inbox())
+
+    def test_same_service_title_requires_a_choice_independent_of_order(self):
+        def desk(key):
+            return {
+                "capability": {
+                    "id": key,
+                    "kind": "answer",
+                    "name": "Pickup hours",
+                    "description": f"Hours at the {key} desk.",
+                    "answer": f"Hours for {key}.",
+                },
+                "tests": [{"inputs": {}, "contains": key}],
+            }
+
+        proposal = onboarding.setup(
+            self.store,
+            onboarding.Setup.model_validate(
+                {
+                    "domain": "studio.example",
+                    "revision": self.store.read().revision,
+                    "tasks": [desk("east"), desk("west")],
+                }
+            ),
+        )
+        preparation.review(
+            self.store,
+            proposal["request"],
+            preparation.Review(action="approve", version=proposal["version"]),
+        )
+        for _ in range(2):
+            client = self.make_client(provider="local")
+            with patch("company_runtime.language.query", side_effect=AssertionError("No inference")):
+                choice = self.send(a2a({"text": "PICKUP hours"}), client=client)
+                self.assertEqual(choice["metadata"]["status"], "needs_details")
+                self.assertCountEqual(choice["metadata"]["tools"], ["east", "west"])
+                self.assertNotIn("tool", choice["metadata"])
+                for key in ("east", "west"):
+                    self.assertIn(f"Hours at the {key} desk.", choice["parts"][0]["text"])
+                self.assertEqual(
+                    self.send(a2a({"text": "west"}, choice["contextId"]), client=client)["metadata"][
+                        "tool"
+                    ],
+                    "west",
+                )
+                self.assertEqual(
+                    self.send(action("east", {}), client=client)["metadata"]["tool"], "east"
+                )
+                only = self.make_client(["west"])
+                self.assertEqual(
+                    self.send(a2a({"text": "Pickup hours"}), client=only)["metadata"]["tool"], "west"
+                )
+            current = self.store.read()
+            current.config.capabilities.reverse()
+            self.store.save(current)
+        plan = preparation.conversation_plan(self.store.read())
+        self.assertIn(["east", "west"], plan["test_separately"])
+        for report in proposal["reports"]:
+            self.assertIn("same title", report["effect"])
+
     def test_duration_is_not_a_request_for_opening_hours(self):
         client = self.make_client(["request_rental", "opening_hours"], provider="local")
         route = {"tool": "request_rental", "inputs": {"item": "screens", "quantity": "2"}}

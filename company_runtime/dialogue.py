@@ -62,7 +62,9 @@ def prompt(cap: DraftTool, inputs: Json) -> str:
     return "\n".join([*lines, "Please provide " + ", ".join(missing) + "."])
 
 
-def short_answer(cap: DraftTool, prior: Json, text: str) -> Json | list[str] | None:
+def short_answer(
+    cap: DraftTool, prior: Json, text: str, *, labelled_only: bool = False
+) -> Json | list[str] | None:
     """Return one validated edit, field names to clarify, or None for a new question."""
     word = text.casefold().rstrip(".! ").strip()
     count = SHORT_COUNT.fullmatch(word)
@@ -70,7 +72,7 @@ def short_answer(cap: DraftTool, prior: Json, text: str) -> Json | list[str] | N
     candidates: Json = {}
     for f in cap.fields:
         kind = f.format if isinstance(f, ConnectedField) else field_format(cap.id, f.key)
-        field = re.fullmatch(rf"(?:{re.escape(f.key)}|{re.escape(f.label)})\s*[:=]\s*(.+)", text, re.I)
+        field = re.fullmatch(rf"(?:{re.escape(f.key)}|{re.escape(f.label)})\s*[:=]\s*(.*)", text, re.I)
         if field:
             value = field[1].strip()
             if isinstance(f, ConnectedField) and f.choices and kind == "text":
@@ -80,6 +82,8 @@ def short_answer(cap: DraftTool, prior: Json, text: str) -> Json | list[str] | N
             elif kind == "date":
                 value = field_text.calendar_text(value)
             candidates[f.key] = value
+        elif labelled_only:
+            continue
         elif isinstance(f, ConnectedField) and f.choices and kind == "text":
             if selected := field_text.choice(f, word):
                 candidates[f.key] = selected

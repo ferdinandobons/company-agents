@@ -124,7 +124,8 @@ class Exposure:
                 schema["properties"].pop("request_id")
                 schema["required"].remove("request_id")
                 tool["description"] = (
-                    "Prepare a staff request. Review the fields before sending the separate confirmation."
+                    config.find(tool["name"], enabled=True).description
+                    + " Only a separate confirmation sends the request to staff for review."
                 )
         if any(t.get("connected") == "action" for t in rows):
             rows.append(
@@ -291,27 +292,40 @@ def select_request(
             "inputs": {"reference": receipt[1]},
         }
     choices = []
+    named = []
+    normalized = text.casefold()
     active: dialogue.DraftTool | None = None
     for cap in scope.tools(config):
         if cap.id not in scope.candidates:
             continue
         if isinstance(cap, Intake) and cap.paused:
             continue
-        if text.casefold() in (cap.id, cap.name.casefold()):
+        if normalized == cap.id:
             return dialogue.carry(config, scope.allowed, draft, {"tool": cap.id, "inputs": {}})
+        if normalized == cap.name.casefold():
+            named.append(cap.id)
         if cap.id == draft.get("tool") and isinstance(cap, (Connected, Intake)):
             active = cap
         template = TEMPLATES.get(cap.id)
         if template and re.search(template["pattern"], text, re.IGNORECASE):
             choices.append(cap)
-    if len(choices) == 1 and isinstance(choices[0], Answer):
-        return {"tool": choices[0].id, "inputs": {}}
+    answer = len(choices) == 1 and isinstance(choices[0], Answer)
     if active:
-        update = dialogue.short_answer(active, draft["inputs"], text)
+        # A labelled edit like "Location: West" answers the current question.
+        # An unlabelled request for locations can still switch services.
+        update = dialogue.short_answer(
+            active, draft["inputs"], text, labelled_only=bool(named) or answer
+        )
         if isinstance(update, list):
             return {"clarify": update}
         if update:
             return dialogue.extend(active, draft, update)
+    if len(named) > 1:
+        return {"alternatives": named}
+    if named:
+        return dialogue.carry(config, scope.allowed, draft, {"tool": named[0], "inputs": {}})
+    if answer:
+        return {"tool": choices[0].id, "inputs": {}}
     if scope.questions != "off":
         if len(text) > 240:
             raise Problem("Shorten the question to 240 characters or send structured data.")
@@ -548,6 +562,14 @@ def process(
     if prepared is not None:
         return connected_reply(doc, prepared, scope.revision, now)
     tools = {t["name"]: t for t in scope.catalog(config)}
+    if not turn.data and "alternatives" in selection:
+        options = selection["alternatives"]
+        return {
+            "status": "needs_details",
+            "tools": options,
+            "text": "Which service did you mean? Reply with its ID.\n"
+            + "\n".join(f"{key} · {tools[key]['description']}" for key in options),
+        }
     if not selection:
         return {
             "status": "needs_details",
