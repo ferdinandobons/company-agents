@@ -12,7 +12,7 @@ Latest release [v0.1.0](https://github.com/ferdinandobons/company-agents/release
 
 The more people rely on personal AI agents, the less they’ll need to visit websites. Navigating menus and forms designed for people slows agents down.
 
-We believe your customer’s agent can get things done faster by talking directly to yours. Your agent follows your rules. Your customer gets the result in the same chat.
+That’s why we put [Agent2Agent (A2A)](docs/protocols.md) first. Your customer’s AI agent can ask yours to handle a request directly, without navigating your website. Your agent follows your rules. Your customer gets the result in the same chat.
 
 ## How it works
 
@@ -28,7 +28,7 @@ Watch the [50-second simulation with captions](https://companyagents.org/#watch)
 
 https://github.com/user-attachments/assets/5d7fc88a-7cf5-469d-9e67-1cf25f15a758
 
-**How do the agents meet?** Your website tells [compatible AI agents](https://companyagents.org/#compatibility) how to contact your company agent directly. Customers may need to share a link or sign in. You can keep your pages and forms for visitors.
+**How do the agents meet?** Your website tells [compatible AI agents](https://companyagents.org/#compatibility) where to find yours. Customers may need to share a link or sign in. You can keep your pages and forms for visitors.
 
 ### Take an action in your software
 
@@ -138,7 +138,7 @@ Follow [business connections](SETUP.md#3-business-connections), [model choices](
 
 - The launcher sets up Python 3.13 and the locked dependencies. The dashboard comes built. See the [installation requirements](SETUP.md#2-server-and-installation) for a minimal server.
 - Keep the same service account and private `COMPANY_AGENT_HOME` across updates. Use the existing installation to run `./companyagents list`. [Back up and test your data](docs/maintenance.md#update-the-software) before opening it with a new version, even to list workspaces.
-- [A2A 1.0](docs/protocols.md) supports guest services and services that require a verified customer. WebMCP and signed Poppy sessions support guest services only.
+- [A2A 1.0](docs/protocols.md#test-a2a-over-http) supports both guests and verified customers. [WebMCP](docs/protocols.md#webmcp) and [signed Poppy sessions](docs/protocols.md#signed-poppy-sessions) support guest services only. [Local MCP clients](docs/protocols.md#local-mcp-clients) can use selected guest tools or help you configure your agent.
 - For live reads or actions, connect a [business adapter](docs/adapter.md) to a limited API. Choose which fields can be shared or saved, who can use each service and which requests need staff review. Customers confirm each business action.
 - Run `./companyagents -w ID readiness` for local checks. With permission, use `--probe TOOL` for a guest lookup or quote. Test sign-in and protected actions separately with test accounts.
 - Review the [hosting plan](docs/server.md#prepare-the-services) before publishing. After approval and deployment, run `./companyagents -w ID readiness --check-site BUNDLE` with the approved private bundle directory. This checks public documents and routes. Verify a sample transaction separately in a test environment.
