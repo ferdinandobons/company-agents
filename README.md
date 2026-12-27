@@ -1,3 +1,5 @@
+On [December 22, 2026](https://github.com/ferdinandobons/company-agents/commit/e41e086343022500c6c0131709b5e23af0dd8fe2), we published [our first design](https://github.com/ferdinandobons/company-agents/blob/e41e086343022500c6c0131709b5e23af0dd8fe2/README.md) for a business AI agent that talks directly to customers’ personal AI agents.
+
 [![Company Agents. Websites are dead. Your customers have AI agents. Give your business one they can talk to. You choose which services it offers. Free and open source · Self-hosted.](docs/brand/banner.png)](https://companyagents.org/)
 
 Your customer has already told their AI agent what they need. Why send them to your website to fill out a form?
