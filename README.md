@@ -1,14 +1,18 @@
 [![Company Agents. Websites are dead. Your customers have AI agents. Give your business one they can talk to. You choose which services it offers. Free and open source · Self-hosted.](docs/brand/banner.png)](https://companyagents.org/)
 
-Your customer has already told their AI agent what they need. Why send them to your website to fill out a form?
-
-Company Agents gives your business an AI agent that talks directly to theirs. You choose which services to offer in the same chat. A list of entrances is enough to give directions. Changing a delivery takes a custom connection to your system.
+Company Agents gives your business an AI agent that talks directly to your customers’ AI agents. You choose which services it offers. A list of entrances is enough to give directions. Changing a delivery takes a custom connection to your system.
 
 It’s free, open-source software you run on your own server. No Company Agents account or subscription is required. The [Apache License 2.0](LICENSE) lets you use, change and share it. Hosting, AI services and custom connections may cost money.
 
 [Set up your agent](#set-up-your-business) · [Explore service examples](https://companyagents.org/#services) · [Why use Company Agents?](WHY_THIS_AGENT.md) · [FAQ](https://companyagents.org/#faq) · [Dashboard](#use-the-optional-dashboard) · [Technical guides](docs/README.md)
 
 Latest release [v0.1.0](https://github.com/ferdinandobons/company-agents/releases/tag/v0.1.0) · [Changelog](CHANGELOG.md)
+
+## Why we’re building Company Agents
+
+The more people rely on personal AI agents, the less they’ll need to visit websites. Navigating menus and forms designed for people slows agents down.
+
+We believe your customer’s agent can get things done faster by talking directly to yours. Your agent follows your rules. Your customer gets the result in the same chat.
 
 ## How it works
 
