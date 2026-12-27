@@ -16,11 +16,11 @@ Latest release [v0.1.0](https://github.com/ferdinandobons/company-agents/release
 
 > “Move my delivery to Friday afternoon.”
 
-In this [32-second simulation with captions](https://companyagents.org/#watch), the customer’s AI agent contacts the delivery company’s agent. The business verifies the customer and offers Friday from 2 to 4 pm. After the customer confirms, a custom connection lets the delivery system recheck the slot and save the change. The reply comes back in the original chat.
+In this [36-second simulation with captions](https://companyagents.org/#watch), the customer’s AI agent contacts the delivery company’s agent. The business verifies the customer and offers Friday from 2 to 4 pm. After the customer confirms, a custom connection lets the delivery system recheck the slot and save the change. The reply comes back in the original chat.
 
 > Delivery #218 moved to Friday, 2–4 pm.
 
-https://github.com/user-attachments/assets/fba411a6-d9ee-45a5-a322-c1b91a247afb
+https://github.com/user-attachments/assets/b34fdcb6-3f4a-4053-b2d9-edb7321ff0fe
 
 **How do the agents meet?** Your website tells [compatible AI agents](https://companyagents.org/#compatibility) how to contact your company agent directly. Customers may need to share a link or sign in. You can keep your pages and forms for visitors.
 
