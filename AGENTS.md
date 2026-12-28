@@ -13,7 +13,7 @@
 
 ## How to explain Company Agents
 
-Our shared headline is **Websites are dead.** Explain why a customer who has already asked their own AI agent might skip a form. Give the business a role in that conversation. Its company agent talks directly to the customer’s agent and offers the services the owner chooses. The website can still serve visitors and help compatible agents find the business. Our mission is to make it easy for businesses to offer their existing services through the AI agents customers choose. See [our mission and vision](WHY_THIS_AGENT.md#our-mission-and-vision).
+Follow **Websites are dead.** with “Your customer’s AI can ask. Your company agent can get it done.” on the website, README banner and GitHub preview. Explain why a customer who has already asked their own AI agent might skip a form. The company agent talks directly to the customer’s agent and offers the services the owner chooses. The website can still serve visitors and help compatible agents find the business. Our mission is to make it easy for businesses to offer their existing services through the AI agents customers choose. See [our mission and vision](WHY_THIS_AGENT.md#our-mission-and-vision).
 
 Make ownership clear in the first screen or paragraph. Company Agents is free, open-source software that each business runs on its own server. No Company Agents account or subscription is required. Hosting, AI services and custom connections may cost money. A business can connect a service once for different compatible AI agents. Its existing systems set prices, check access, apply policies and handle payments. Keep examples across industries distinct from built-in features.
 

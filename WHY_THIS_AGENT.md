@@ -2,11 +2,13 @@
 
 ## Websites are dead.
 
+Your customer’s AI can ask. Your company agent can get it done.
+
 “Move my delivery to Friday afternoon. If it costs extra, ask me first.”
 
 Your customer has already told their AI agent what they need. Why send them to a tracking page to say it again? Even a chatbot on that page needs the customer to visit first.
 
-Give your business an AI agent that talks to theirs. In this example, your company agent can check times and fees through a custom connection to your delivery system. Once your business verifies the customer and the customer confirms the new time, your system saves the change. The confirmation comes back in the same chat.
+In this example, your company agent checks times and fees through a custom connection to your delivery system. Once your business verifies the customer and the customer confirms the new time, your system saves the change. The confirmation comes back in the same chat.
 
 Our bet is that people will skip more of the forms and menus on the web as their AI agents take on everyday tasks. Your website still serves visitors. It also tells compatible agents how to reach your business directly.
 
