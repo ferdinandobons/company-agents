@@ -1,6 +1,8 @@
 [![Company Agents. Websites are dead. Your customer’s AI can ask. Your company agent can get it done. You choose which services it offers. Free and open source · Self-hosted.](docs/brand/banner.png)](https://companyagents.org/)
 
-With Company Agents, you choose which services to offer through your customers’ AI agents. Your company agent can give directions from a list of entrances you approve. With a custom connection to your delivery system, it can reschedule a delivery once the customer confirms.
+Company Agents connects your business to the AI agents your customers use. You choose which services to offer and when your agent needs approval.
+
+For example, your agent can give directions from a list of entrances you provide. With a custom connection to your delivery system, it can reschedule a delivery once the customer confirms.
 
 It’s free, open-source software you run on your own server. No Company Agents account or subscription is required. The [Apache License 2.0](LICENSE) lets you use, change and share it. Hosting, AI services and custom connections may cost money.
 
@@ -10,9 +12,9 @@ Latest release [v0.1.0](https://github.com/ferdinandobons/company-agents/release
 
 ## Why we’re building Company Agents
 
-The more people rely on personal AI agents, the less they’ll need to visit websites. Navigating menus and forms designed for people slows agents down.
+Your customer already told their AI what they need. Why make them start over on your website?
 
-That’s why we put [Agent2Agent (A2A)](docs/protocols.md) first. Your customer’s AI agent can ask yours to handle a request directly, without navigating your website. Your agent follows your rules. Your customer gets the result in the same chat.
+As more people rely on personal AI agents, we believe they’ll stop visiting websites for everyday tasks. That’s why we put [Agent2Agent (A2A)](docs/protocols.md) first. Your customer’s AI can skip the forms and talk directly to yours. Your agent follows your rules and sends the result back to the same chat.
 
 ## How it works
 

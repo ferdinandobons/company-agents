@@ -6,7 +6,7 @@ Your customer’s AI can ask. Your company agent can get it done.
 
 “Move my delivery to Friday afternoon. If it costs extra, ask me first.”
 
-Your customer has already told their AI agent what they need. Why send them to a tracking page to say it again? Even a chatbot on that page needs the customer to visit first.
+Your customer already told their AI what they need. Why make them start over on your website? Even a chatbot on your tracking page needs the customer to visit first.
 
 In this example, your company agent checks times and fees through a custom connection to your delivery system. Once your business verifies the customer and the customer confirms the new time, your system saves the change. The confirmation comes back in the same chat.
 
