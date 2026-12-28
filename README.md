@@ -1,6 +1,6 @@
-[![Company Agents. Websites are dead. Your customers have AI agents. Give your business one they can talk to. You choose which services it offers. Free and open source · Self-hosted.](docs/brand/banner.png)](https://companyagents.org/)
+[![Company Agents. Websites are dead. Your customer’s AI can ask. Your company agent can get it done. You choose which services it offers. Free and open source · Self-hosted.](docs/brand/banner.png)](https://companyagents.org/)
 
-Company Agents gives your business an AI agent that talks directly to your customers’ AI agents. You choose which services it offers. A list of entrances is enough to give directions. Changing a delivery takes a custom connection to your system.
+With Company Agents, you choose which services to offer through your customers’ AI agents. Your company agent can give directions from a list of entrances you approve. With a custom connection to your delivery system, it can reschedule a delivery once the customer confirms.
 
 It’s free, open-source software you run on your own server. No Company Agents account or subscription is required. The [Apache License 2.0](LICENSE) lets you use, change and share it. Hosting, AI services and custom connections may cost money.
 
